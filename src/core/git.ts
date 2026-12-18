@@ -1,0 +1,181 @@
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { capture } from './exec.js';
+
+async function git(cwd: string, ...args: string[]): Promise<string> {
+  const res = await capture('git', args, { cwd });
+  if (res.code !== 0) throw new Error(`git ${args.join(' ')} failed: ${res.stderr.trim() || res.stdout.trim()}`);
+  return res.stdout.trim();
+}
+
+export async function repoRoot(cwd: string): Promise<string> {
+  return git(cwd, 'rev-parse', '--show-toplevel');
+}
+
+export async function currentBranch(repo: string): Promise<string> {
+  return git(repo, 'rev-parse', '--abbrev-ref', 'HEAD');
+}
+
+export async function isClean(repo: string): Promise<boolean> {
+  return (await git(repo, 'status', '--porcelain')).length === 0;
+}
+
+/** One isolated checkout per run. Not a security boundary, but it keeps parallel work apart. */
+let worktreeLock: Promise<unknown> = Promise.resolve();
+
+/**
+ * One isolated checkout per run. Not a security boundary, but it keeps parallel work apart.
+ * `base` lets a dependent subtask start from the branch of the work it builds on.
+ * Creation is serialised: parallel `git worktree add` calls race on git's ref locks.
+ */
+export function createWorktree(repo: string, runId: string, base = 'HEAD'): Promise<{ path: string; branch: string }> {
+  const next = worktreeLock.then(async () => {
+    const branch = `kaizen/${runId}`;
+    const path = join(repo, '.kaizen', 'worktrees', runId);
+    await mkdir(join(repo, '.kaizen', 'worktrees'), { recursive: true });
+    await git(repo, 'worktree', 'add', '-b', branch, path, base);
+    return { path, branch };
+  });
+  worktreeLock = next.catch(() => undefined);
+  return next;
+}
+
+/** Bring another run's branch into this checkout (a subtask that depends on two earlier ones). */
+export async function mergeInto(cwd: string, branch: string): Promise<void> {
+  await git(cwd, '-c', 'user.name=Ellery', '-c', 'user.email=kaizen@localhost', 'merge', '--no-edit', '-q', branch);
+}
+
+/** Commit whatever the agent changed so the run is a reviewable, mergeable unit. */
+export async function commitAll(cwd: string, message: string): Promise<boolean> {
+  await git(cwd, 'add', '-A');
+  if ((await git(cwd, 'status', '--porcelain')).length === 0) return false;
+  await git(cwd, '-c', 'user.name=Ellery', '-c', 'user.email=kaizen@localhost', 'commit', '-q', '-m', message);
+  return true;
+}
+
+/** Save tracked and untracked edits without changing the abandoned checkout or its index. */
+export async function snapshotWorktree(cwd: string, branch: string): Promise<string | undefined> {
+  if (await currentBranch(cwd) !== branch) throw new Error('The interrupted checkout is on a different branch.');
+  if (await isClean(cwd)) return undefined;
+  const head = await revParse(cwd, 'HEAD');
+  const scratch = await mkdtemp(join(tmpdir(), 'ellery-index-'));
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') };
+    const indexed = async (...args: string[]): Promise<string> => {
+      const result = await capture('git', args, { cwd, env });
+      if (result.code !== 0) throw new Error(result.stderr.trim() || 'Could not save the interrupted checkout.');
+      return result.stdout.trim();
+    };
+    await indexed('read-tree', head);
+    await indexed('add', '-A');
+    const tree = await indexed('write-tree');
+    if (tree === await indexed('rev-parse', '--verify', head + '^{tree}')) return undefined;
+    return indexed('-c', 'user.name=Ellery', '-c', 'user.email=kaizen@localhost',
+      'commit-tree', tree, '-p', head, '-m', 'ellery: recover interrupted edits');
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+export async function diffStat(repo: string, base: string, branch: string): Promise<{ files: number; insertions: number; deletions: number }> {
+  const out = await git(repo, 'diff', '--shortstat', `${base}...${branch}`);
+  const num = (re: RegExp) => Number(out.match(re)?.[1] ?? 0);
+  return { files: num(/(\d+) files? changed/), insertions: num(/(\d+) insertions?/), deletions: num(/(\d+) deletions?/) };
+}
+
+/** The full diff of a run's checkout since `from`, for a reviewer to read. */
+export async function diffText(cwd: string, from: string): Promise<string> {
+  return git(cwd, 'diff', '--no-color', '--no-ext-diff', from, 'HEAD');
+}
+
+export async function mergeBase(repo: string, base: string, head: string): Promise<string> {
+  return git(repo, 'merge-base', base, head);
+}
+
+export async function mergeBranch(repo: string, branch: string): Promise<void> {
+  await git(repo, '-c', 'user.name=Ellery', '-c', 'user.email=kaizen@localhost', 'merge', '--no-ff', '-q', '-m', `kaizen: merge ${branch}`, branch);
+}
+
+/** Apply the whole prepared result in one Git operation. A diverged target fails cleanly. */
+export async function applyPreparedMerge(repo: string, head: string): Promise<void> {
+  await git(repo, 'merge', '--ff-only', '-q', head);
+}
+
+export async function removeWorktree(repo: string, runId: string, branch: string, deleteBranch: boolean): Promise<void> {
+  const path = join(repo, '.kaizen', 'worktrees', runId);
+  await capture('git', ['worktree', 'remove', '--force', path], { cwd: repo });
+  if (deleteBranch) await capture('git', ['branch', '-D', branch], { cwd: repo });
+}
+
+/**
+ * Merge `branches` in order onto a scratch checkout of HEAD, without touching the real one.
+ * Says which branch would conflict, and on which files, before anything is merged for real.
+ */
+export async function trialMerge(repo: string, branches: string[], id: string, verify?: (checkout: string) => Promise<void>): Promise<{ ok: true; head: string } | { ok: false; branch: string; files: string[] }> {
+  const path = join(repo, '.kaizen', 'worktrees', `trial-${id}`);
+  await mkdir(join(repo, '.kaizen', 'worktrees'), { recursive: true });
+  await git(repo, 'worktree', 'add', '--detach', path, 'HEAD');
+  try {
+    for (const b of branches) {
+      const r = await capture('git', ['-c', 'user.name=Ellery', '-c', 'user.email=kaizen@localhost', 'merge', '--no-ff', '--no-edit', '-q', b], { cwd: path });
+      if (r.code !== 0) {
+        const files = (await capture('git', ['diff', '--name-only', '--diff-filter=U'], { cwd: path })).stdout.split('\n').filter(Boolean);
+        await capture('git', ['merge', '--abort'], { cwd: path });
+        return { ok: false, branch: b, files };
+      }
+    }
+    const head = await revParse(path, 'HEAD');
+    if (verify) {
+      await verify(path);
+      if (await revParse(path, 'HEAD') !== head) throw new Error('Verification moved the prepared commit. Nothing was merged.');
+    }
+    return { ok: true, head };
+  } finally {
+    await capture('git', ['worktree', 'remove', '--force', path], { cwd: repo });
+  }
+}
+
+/** Merge, and if it conflicts, commit the conflict markers so an agent can resolve them. Returns the conflicted files. */
+export async function mergeKeepingMarkers(cwd: string, branch: string): Promise<string[]> {
+  const r = await capture('git', ['-c', 'user.name=Ellery', '-c', 'user.email=kaizen@localhost', 'merge', '--no-ff', '--no-edit', '-q', branch], { cwd });
+  if (r.code === 0) return [];
+  const files = (await capture('git', ['diff', '--name-only', '--diff-filter=U'], { cwd })).stdout.split('\n').filter(Boolean);
+  await git(cwd, 'add', '-A');
+  await git(cwd, '-c', 'user.name=Ellery', '-c', 'user.email=kaizen@localhost', 'commit', '-q', '--no-verify', '-m', `kaizen: merge ${branch} (conflicts left for the agent)`);
+  return files;
+}
+
+// ---------- moving work between Ellery nodes ----------
+
+export async function revParse(repo: string, ref: string): Promise<string> {
+  return git(repo, 'rev-parse', '--verify', `${ref}^{commit}`);
+}
+
+export async function hasCommit(repo: string, sha: string): Promise<boolean> {
+  if (!/^[0-9a-f]{7,64}$/i.test(sha)) return false;
+  return (await capture('git', ['cat-file', '-e', `${sha}^{commit}`], { cwd: repo })).code === 0;
+}
+
+/**
+ * Write a git bundle holding `sha` (and its history, minus `exclude`) under a temporary ref, so a
+ * node can fetch it without a shared remote such as GitHub.
+ */
+export async function bundleCommit(repo: string, sha: string, file: string, exclude?: string): Promise<void> {
+  const ref = `refs/kaizen-out/${sha.slice(0, 12)}-${Date.now().toString(36)}`;
+  await git(repo, 'update-ref', ref, sha);
+  try {
+    await git(repo, 'bundle', 'create', '-q', file, ref, ...(exclude ? [`^${exclude}`] : []));
+  } finally {
+    await capture('git', ['update-ref', '-d', ref], { cwd: repo });
+  }
+}
+
+/** Fetch every ref in a bundle into `refs/<prefix>/…`; returns the commit the bundle's first ref points at. */
+export async function fetchBundle(repo: string, file: string, prefix: string): Promise<string> {
+  await git(repo, 'bundle', 'verify', '-q', file);
+  const heads = (await git(repo, 'bundle', 'list-heads', file)).split('\n').filter(Boolean);
+  if (!heads.length) throw new Error('empty bundle');
+  await git(repo, 'fetch', '-q', '--no-tags', file, `+refs/*:refs/${prefix}/*`);
+  return heads[0]!.split(/\s+/)[0]!;
+}

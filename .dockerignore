@@ -1,0 +1,15 @@
+node_modules
+dist
+.kaizen
+.git
+app/node_modules
+app/release
+app/kaizen
+.DS_Store
+HANDOFF.md
+
+.claude
+.env
+.env.*
+**/.env
+**/.env.*

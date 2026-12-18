@@ -1,0 +1,68 @@
+{
+  "skill": "usage-limits",
+  "about": "Each case calls fn from module with args. A result passes when it contains everything in expected. null means the function returned nothing.",
+  "evals": [
+    {
+      "name": "claude-limit",
+      "module": "src/core/limits.ts",
+      "fn": "detectLimit",
+      "args": [
+        "You've hit your weekly limit · resets 10:30pm (Asia/Calcutta)"
+      ],
+      "expected": {
+        "text": "You've hit your weekly limit · resets 10:30pm (Asia/Calcutta)"
+      },
+      "why": "Claude Code's own words"
+    },
+    {
+      "name": "quoted-in-code",
+      "module": "src/core/limits.ts",
+      "fn": "detectLimit",
+      "args": [
+        "+    assert.ok(detectLimit(\"You've hit your usage limit\"));"
+      ],
+      "expected": null,
+      "why": "An agent editing a test about limits is not out of usage"
+    },
+    {
+      "name": "short-wait",
+      "module": "src/core/limits.ts",
+      "fn": "detectLimit",
+      "args": [
+        "rate limited, retrying in 3s"
+      ],
+      "expected": null,
+      "why": "This passes by itself"
+    },
+    {
+      "name": "stopped-early",
+      "module": "src/core/limits.ts",
+      "fn": "unfinished",
+      "args": [
+        "I stopped this part without finishing it: the review may not write files."
+      ],
+      "expected": true,
+      "why": "A clean exit, but the agent says it did not finish"
+    },
+    {
+      "name": "work-left",
+      "module": "src/core/limits.ts",
+      "fn": "unfinished",
+      "args": [
+        "Built the schema.\n\n**Left to do:**\n- tests\n- docs"
+      ],
+      "expected": true,
+      "why": "The handoff lists work that remains"
+    },
+    {
+      "name": "nothing-left",
+      "module": "src/core/limits.ts",
+      "fn": "unfinished",
+      "args": [
+        "Left to do: none"
+      ],
+      "expected": false,
+      "why": "The heading alone does not mean work remains"
+    }
+  ]
+}

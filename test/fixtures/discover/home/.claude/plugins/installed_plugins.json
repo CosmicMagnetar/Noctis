@@ -1,0 +1,5 @@
+{"version":2,"plugins":{
+ "caveman@caveman":[{"scope":"user","installPath":"PLUGIN_ROOT/caveman","version":"1.0.0"}],
+ "offplug@market":[{"scope":"user","installPath":"PLUGIN_ROOT/offplug","version":"1.0.0"}],
+ "otherrepo@market":[{"scope":"project","projectPath":"/somewhere/else","installPath":"PLUGIN_ROOT/otherrepo","version":"1.0.0"}]
+}}

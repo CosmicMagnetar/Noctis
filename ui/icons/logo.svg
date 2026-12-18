@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Ellery relay seal</title>
+  <defs>
+    <linearGradient id="enamel" x2="0" y2="1">
+      <stop stop-color="#233333"/>
+      <stop offset="1" stop-color="#101a20"/>
+    </linearGradient>
+    <linearGradient id="brass" x2="1" y2="1">
+      <stop stop-color="#fff0c7"/>
+      <stop offset="1" stop-color="#bf8850"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#101a20"/>
+  <rect x="4" y="4" width="120" height="120" rx="24" fill="url(#enamel)" stroke="#8e7250" stroke-opacity=".48"/>
+  <circle cx="64" cy="64" r="46" fill="none" stroke="#ad8b60" stroke-opacity=".48"/>
+  <path d="M25 56a40 40 0 0 1 37-32m41 48a40 40 0 0 1-37 32" fill="none" stroke="url(#brass)" stroke-width="2" stroke-linecap="round"/>
+  <path fill="url(#brass)" d="M32 55h25l16-16h22L69 65H44zM96 73H71L55 89H33l26-26h25z"/>
+  <path d="m64 57 7 7-7 7-7-7z" fill="#b8e1cc" stroke="#18282b" stroke-width="2"/>
+  <path d="M22 64h5m74 0h5M64 18v5m0 82v5" stroke="#e0bc84" stroke-width="1.5" stroke-linecap="round"/>
+</svg>

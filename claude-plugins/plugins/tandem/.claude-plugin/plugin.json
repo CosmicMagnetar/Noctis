@@ -1,0 +1,1 @@
+{ "name": "tandem", "version": "0.1.0", "description": "Makes installed mods work together: orders and trims the rows above the prompt, and gives one cheat sheet of every mod command", "types": "./types/index.d.ts", "license": "MIT" }

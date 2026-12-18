@@ -1,0 +1,1 @@
+{ "name": "bench-format-bytes", "type": "module", "scripts": { "test": "node --test" } }

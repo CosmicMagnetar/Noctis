@@ -1,0 +1,16 @@
+{
+  "name": "chrome-profile",
+  "version": "0.1.0",
+  "description": "Use a running Chrome profile for authorized work. Chrome asks before attaching.",
+  "mcp": {
+    "chrome-profile": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@1.17.0",
+        "--autoConnect",
+        "--no-usage-statistics"
+      ]
+    }
+  }
+}

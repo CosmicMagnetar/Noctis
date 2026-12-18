@@ -1,0 +1,1 @@
+{ "name": "bench-markdown-table", "type": "module", "scripts": { "test": "node --test" } }

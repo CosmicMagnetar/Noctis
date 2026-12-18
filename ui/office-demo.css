@@ -1,0 +1,5 @@
+:root { --glow-text:#fff7eb; --glass:#1a2135e8; --glass-line:#f5e6cc38; --sans:system-ui,sans-serif; }
+html, body { margin:0; height:100%; background:#151a2a; color:var(--glow-text); font:14px var(--sans); }
+.o-stage { position:relative; height:100%; overflow:hidden; }
+.demo-toolbar { position:absolute; inset:12px auto auto 12px; z-index:5; display:flex; align-items:center; gap:8px; background:var(--glass); border-radius:8px; padding:7px 10px; }
+.o3-arrange { display:none !important; }

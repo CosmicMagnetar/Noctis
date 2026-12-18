@@ -1,0 +1,1 @@
+{"kind": "mechanical", "prompt": "utils.js has grown too big. Move the string helpers (capitalize, truncate) into strings.js and the number helpers (clamp, round) into numbers.js. utils.js should only re-export them so existing imports keep working. Behaviour must not change. Do not change the tests.", "verify": "node --test"}

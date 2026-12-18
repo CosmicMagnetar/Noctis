@@ -1,0 +1,126 @@
+{
+  "skill": "kai-planning",
+  "about": "Each case calls fn from module with args. A result passes when it contains everything in expected. null means the function returned nothing.",
+  "evals": [
+    {
+      "name": "reply-about-the-plan",
+      "module": "src/core/turn.ts",
+      "fn": "repliesToKai",
+      "args": [
+        "Give me the three-part plan now",
+        [
+          {
+            "role": "user",
+            "text": "Review the app, then fix it"
+          },
+          {
+            "role": "kai",
+            "text": "Codex is out, so I am holding all three parts."
+          }
+        ],
+        [
+          "claude",
+          "codex"
+        ]
+      ],
+      "expected": true,
+      "why": "Sized alone, this looked like one small job and skipped planning"
+    },
+    {
+      "name": "reply-naming-an-agent",
+      "module": "src/core/turn.ts",
+      "fn": "repliesToKai",
+      "args": [
+        "fix it with Claude instead",
+        [
+          {
+            "role": "user",
+            "text": "Review the app, then fix it"
+          },
+          {
+            "role": "kai",
+            "text": "Codex is out, so I am holding all three parts."
+          }
+        ],
+        [
+          "claude",
+          "codex"
+        ]
+      ],
+      "expected": true,
+      "why": "Saying who does what belongs to the conversation"
+    },
+    {
+      "name": "new-small-job",
+      "module": "src/core/turn.ts",
+      "fn": "repliesToKai",
+      "args": [
+        "Fix the typo in README.md",
+        [
+          {
+            "role": "user",
+            "text": "Review the app, then fix it"
+          },
+          {
+            "role": "kai",
+            "text": "Codex is out, so I am holding all three parts."
+          }
+        ],
+        [
+          "claude",
+          "codex"
+        ]
+      ],
+      "expected": false,
+      "why": "A clear new job stays quick, even after Kai has spoken"
+    },
+    {
+      "name": "first-message",
+      "module": "src/core/turn.ts",
+      "fn": "repliesToKai",
+      "args": [
+        "add a plan page to the site",
+        [],
+        [
+          "claude"
+        ]
+      ],
+      "expected": false,
+      "why": "Nothing was said yet, so it cannot be a reply"
+    },
+    {
+      "name": "small-and-clear",
+      "module": "src/core/adapt.ts",
+      "fn": "sizeOf",
+      "args": [
+        "Fix the typo in README.md"
+      ],
+      "expected": {
+        "size": "small"
+      },
+      "why": "One named file and one action"
+    },
+    {
+      "name": "asked-to-split",
+      "module": "src/core/adapt.ts",
+      "fn": "sizeOf",
+      "args": [
+        "Build the settings page and split it across Codex and Claude"
+      ],
+      "expected": {
+        "size": "large"
+      },
+      "why": "The person asked for several agents"
+    },
+    {
+      "name": "unclear-target",
+      "module": "src/core/adapt.ts",
+      "fn": "isClear",
+      "args": [
+        "fix this"
+      ],
+      "expected": false,
+      "why": "Nothing says what 'this' is, so Kai asks"
+    }
+  ]
+}

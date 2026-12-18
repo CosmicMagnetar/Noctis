@@ -1,0 +1,1 @@
+{ "name": "bench-unique-by", "type": "module", "scripts": { "test": "node --test" } }

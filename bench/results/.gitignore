@@ -1,0 +1,2 @@
+# Dry runs test the bench, not agents: keep them out of git. Real reports may be committed.
+dry-run-*

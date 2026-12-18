@@ -1,0 +1,1 @@
+{ "kind": "implement", "prompt": "Implement fizzbuzz(n) in fizzbuzz.js: return an array of strings for 1..n, with 'Fizz' for multiples of 3, 'Buzz' for multiples of 5 and 'FizzBuzz' for both. Do not change the tests.", "verify": "node --test" }

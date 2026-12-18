@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createCart } from '../cart.js';
+import { applyCode } from '../discounts.js';
+import { total } from '../pricing.js';
+test('codes, rounding, free shipping, removal', () => {
+  assert.equal(applyCode(999, 'SAVE10', []), 99);
+  assert.equal(applyCode(300, 'fiveoff', []), 300);
+  assert.equal(applyCode(0, undefined, []), 0);
+  assert.throws(() => applyCode(100, 'FREE', []));
+  const c = createCart();
+  c.add('tee', 2000, 5);
+  c.add('cap', 1500);
+  assert.equal(applyCode(11500, 'bogo-tee', c.lines), 4000);
+  const t = total(c, { code: 'BOGO-tee', taxRate: 0.0825, shipping: 700 });
+  assert.deepEqual(t, { subtotal: 11500, discount: 4000, tax: 619, shipping: 0, total: 8119 });
+  c.remove('tee', 5);
+  assert.deepEqual(c.lines.map((l) => l.sku), ['cap']);
+  c.remove('cap', 1);
+  c.remove('nothing');
+  assert.equal(c.lines.length, 0);
+  const d = createCart();
+  d.add('pen', 105);
+  assert.equal(total(d, { taxRate: 0.1, shipping: 300 }).tax, 11, '10.5 rounds half up');
+  assert.equal(total(d, { taxRate: 0.1, shipping: 300 }).shipping, 300);
+});

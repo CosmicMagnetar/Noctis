@@ -1,0 +1,1 @@
+{ "name": "bench-slugify", "type": "module", "scripts": { "test": "node --test" } }

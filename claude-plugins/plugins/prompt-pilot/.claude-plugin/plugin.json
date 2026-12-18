@@ -1,0 +1,1 @@
+{ "name": "prompt-pilot", "version": "0.2.0", "description": "Routes each prompt: adds a short hidden brief (task type, curated + auto-discovered skills, which mods to use) and auto-opens the right mod pane", "license": "MIT" }

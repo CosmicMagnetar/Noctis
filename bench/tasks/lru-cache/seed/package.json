@@ -1,0 +1,1 @@
+{ "name": "bench-lru-cache", "type": "module", "scripts": { "test": "node --test" } }

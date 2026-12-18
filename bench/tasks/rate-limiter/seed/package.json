@@ -1,0 +1,1 @@
+{ "name": "bench-rate-limiter", "type": "module", "scripts": { "test": "node --test" } }

@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { memoizeAsync } from '../memo.js';
+test('failures retry, clear forgets', async () => {
+  let calls = 0;
+  let fail = true;
+  const m = memoizeAsync(async (k) => { calls++; if (fail) throw new Error('boom'); return k; });
+  await assert.rejects(m('a'), /boom/);
+  fail = false;
+  assert.equal(await m('a'), 'a');
+  assert.equal(calls, 2);
+  assert.equal(await m('a'), 'a');
+  assert.equal(calls, 2);
+  m.clear('a');
+  await m('a');
+  assert.equal(calls, 3);
+  await m('b');
+  m.clear();
+  await m('a');
+  await m('b');
+  assert.equal(calls, 6);
+});

@@ -1,0 +1,1 @@
+{"name": "build-notes-cli", "type": "module", "scripts": {"test": "node --test"}}

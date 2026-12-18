@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f1e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171819" media="(prefers-color-scheme: dark)">
+<title>Noctis</title>
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/office.css">
+<link rel="stylesheet" href="/map.css">
+<link rel="stylesheet" href="/studio.css">
+<link rel="stylesheet" href="/work.css">
+<link rel="stylesheet" href="/face.css">
+<link rel="stylesheet" href="/result.css">
+<script src="/face.js" defer></script>
+<script src="/portrait-layers.js" defer></script>
+<script src="/mascot.js" defer></script>
+<script src="/office.js" defer></script>
+<link rel="stylesheet" href="/office3d.css">
+
+<script src="/map.js" defer></script>
+<script src="/speech.js" defer></script>
+<script src="/features.js" defer></script>
+<script src="/call.js" defer></script>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Noctis">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="/phone.js" defer></script>
+<script src="/app.js" defer></script>
+<script src="/work.js" defer></script>
+<script src="/result.js" defer></script>
+<script src="/fuel.js" defer></script>
+<script src="/crew.js" defer></script>
+<script src="/keys.js" defer></script>
+<script src="/pool.js" defer></script>
+</head>
+<body data-layout="panes" data-view="chat">
+<a class="skip" href="#composer-input">Skip to message box</a>
+
+<header class="top">
+  <button class="icon-btn" id="open-side" aria-label="Projects and conversations" aria-expanded="false">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+  </button>
+  <div class="brand" id="ellery-brand">
+    <img class="product-mark" src="/icons/noctis.svg" alt="" width="28" height="28">
+    <span class="brand-name">Noctis</span>
+    <span class="crumb" id="crumb"></span>
+  </div>
+  <nav class="views" aria-label="View">
+    <button id="view-chat" aria-pressed="true">Chat</button>
+    <button id="view-result" class="only-slim" aria-pressed="false">Result</button>
+    <button id="view-inbox" aria-pressed="false">Inbox <span class="count" id="desktop-inbox-count" hidden></span></button>
+    <button id="view-work" aria-pressed="false" title="Work board (W)">Work <span class="count" id="work-count" hidden></span></button>
+    <button id="view-agents" aria-pressed="false" title="Agents and skills (A)">Agents</button>
+    <button id="view-team" aria-pressed="false">Office <span class="dot-live" id="team-live" hidden></span></button>
+  </nav>
+  <div class="top-actions">
+    <button class="icon-btn only-wide" id="toggle-layout" aria-label="Show or hide the result beside the chat" title="Show or hide the result">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13M13 3.5v13"/></svg>
+    </button>
+    <button class="icon-btn" id="toggle-board" aria-label="Usage, drafts, automations and runs" aria-expanded="false" title="Usage, drafts and runs">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M13 3.5v13"/></svg>
+    </button>
+    <button class="icon-btn" id="toggle-theme" aria-label="Switch to light mode" title="Switch to light mode">
+      <svg viewBox="0 0 20 20" aria-hidden="true" class="theme-moon"><path d="M10 3a7 7 0 1 0 7 7 5.5 5.5 0 0 1-7-7Z"/></svg><svg viewBox="0 0 20 20" aria-hidden="true" class="theme-sun"><circle cx="10" cy="10" r="3"/><path d="M10 1.5v2m0 13v2m8.5-8.5h-2m-13 0h-2m14.5-6-1.4 1.4m-9.2 9.2L4 16m12 0-1.4-1.4M5.4 5.4 4 4"/></svg>
+    </button>
+    <button class="icon-btn me-btn" id="open-mascot" aria-label="Customize Kai’s anime portrait" title="Customize Kai’s anime portrait"><span class="me-avatar" id="me-avatar" aria-hidden="true"></span></button>
+    <button class="icon-btn" id="open-phone" aria-label="Phone: pair, notifications, devices" title="Phone">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="2.5" width="8" height="15" rx="1.8"/><path d="M9 15h2"/></svg>
+    </button>
+    <button class="icon-btn" id="open-settings" aria-label="Settings and setup" title="Settings">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/><path d="M7 3v4M13 8v4M9 13v4" stroke-width="2.5"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="shell">
+  <!-- Left: projects, conversations, linked machines -->
+  <aside class="side" id="side" aria-label="Projects and conversations">
+    <section class="side-block">
+      <div class="side-head"><h2>Projects</h2><button class="text-btn" id="add-project">Add</button></div>
+      <ul class="list" id="projects"></ul>
+    </section>
+    <section class="side-block grow">
+      <div class="side-head"><h2>Conversations</h2><button class="text-btn" id="new-convo">New chat</button></div>
+      <ul class="list" id="convos"></ul>
+    </section>
+    <details class="side-block side-sessions" id="side-sessions">
+      <summary>Sessions</summary>
+      <ul class="list lanes-side" id="session-lanes"></ul>
+    </details>
+    <section class="side-block">
+      <div class="side-head"><h2>Devices</h2><button class="text-btn" id="link-node">Manage</button></div>
+      <ul class="list" id="nodes"></ul>
+    </section>
+    <section class="side-block">
+      <div class="side-head"><h2>Agents</h2><button class="text-btn" id="manage-agents">Manage</button></div>
+      <ul class="list compact" id="agents"></ul>
+    </section>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <!-- Center: chat, or the team board -->
+  <main class="center" id="center">
+    <section class="chat" id="chat" aria-label="Conversation with Kai">
+      <div class="thread" id="thread" aria-live="polite"><div class="thread-inner" id="msgs"></div></div>
+      <form class="composer" id="composer" autocomplete="off">
+        <section class="composer-budget" id="composer-budget" aria-label="Plan budget" hidden>
+          <span id="composer-budget-label">Plan tokens</span>
+          <progress id="composer-budget-meter" aria-labelledby="composer-budget-label"></progress>
+          <span id="composer-budget-count"></span>
+        </section>
+        <div class="box" id="box">
+          <div class="composer-top"><div class="composer-lanes" role="group" aria-label="Conversation mode">
+            <button type="button" data-intent="auto" aria-pressed="true">Auto</button>
+            <button type="button" data-intent="chat" aria-pressed="false">Chat</button>
+            <button type="button" data-intent="work" aria-pressed="false">Work</button>
+          </div><span class="composer-context" id="composer-context">Chooses a mode from your request</span></div>
+          <textarea id="composer-input" rows="1" placeholder="Ask anything, or say what you want done" aria-label="Message Kai"></textarea>
+          <div class="tools">
+            <div class="seg" role="group" aria-label="How Kai thinks">
+              <button type="button" id="m-think" aria-pressed="false" title="Think harder: two models argue, Kai decides">Think<span class="only-wide-text"> harder</span></button>
+              <button type="button" id="m-talk" aria-pressed="false" title="Hands-free: speak, Kai answers aloud, then listens again">Talk</button>
+              <button type="button" id="chat-call-kai" title="Open an interruptible voice call">Call Kai</button>
+            </div>
+            <label class="shape-pick" title="Solo: Kai codes with one agent, no planning call. Team: Kai plans and splits the work. Adaptive picks per request and learns."><span class="sr">How Kai works on this</span><select id="shape"><option value="">Adaptive</option><option value="solo">Solo</option><option value="team">Team</option></select></label>
+            <span class="spacer"></span>
+            <button type="button" class="icon-btn" id="mic" aria-label="Speak a message" title="Speak (Wispr Flow and system dictation also work)">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5"/></svg>
+            </button>
+            <button type="button" class="icon-btn" id="spk" aria-label="Read replies aloud" aria-pressed="false" title="Read Kai's replies aloud">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 8h3l4-3.5v11l-4-3.5h-3z"/><path class="wave" d="M13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5.5a6.5 6.5 0 0 1 0 9"/></svg>
+            </button>
+            <button type="submit" class="send" id="send" aria-label="Send">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg>
+            </button>
+          </div>
+        </div>
+        <p class="hint" id="hint">Enter sends · Shift+Enter new line · ↑ last message · ⌘K or / to jump here</p>
+      </form>
+    </section>
+
+    <section class="work" id="work" aria-label="Work board" hidden>
+      <div class="work-head">
+        <div><h2>Work</h2><p class="muted" id="work-sum"></p></div>
+        <p class="work-hint"><kbd>h</kbd><kbd>l</kbd> lane <kbd>j</kbd><kbd>k</kbd> card <kbd>enter</kbd> review <kbd>?</kbd> keys</p>
+      </div>
+      <div class="work-keys" id="work-keys" hidden>
+        <p><kbd>W</kbd> open this board from anywhere · <kbd>h</kbd>/<kbd>l</kbd> lanes · <kbd>j</kbd>/<kbd>k</kbd> cards · <kbd>enter</kbd> review</p>
+        <p>In review: <kbd>j</kbd>/<kbd>k</kbd> files · <kbd>[</kbd>/<kbd>]</kbd> parts · <kbd>space</kbd> tick a part to keep · <kbd>K</kbd> keep · <kbd>D</kbd> drop · <kbd>esc</kbd> close</p>
+      </div>
+      <div class="lanes" id="lanes"></div>
+      <div class="rpane" id="review" tabindex="-1" role="dialog" aria-label="Review" hidden></div>
+    </section>
+
+    <section class="crew" id="crew" aria-label="Agents and skills" hidden></section>
+
+    <section class="team" id="team" aria-label="Office" hidden>
+      <div class="team-head">
+        <div>
+          <h2 id="team-title">No plan running</h2>
+          <p class="muted" id="team-sub">When Kai runs a plan, the team appears here: who is working on what, and who is asking whom.</p>
+        </div>
+        <div class="team-stats" id="team-stats"></div>
+        <button type="button" class="text-btn" id="edit-office-characters">Edit 3D characters</button>
+        <div class="seg team-show" role="group" aria-label="Office view">
+          <button type="button" data-show="office" aria-pressed="true">Office</button>
+          <button type="button" data-show="map" aria-pressed="false">Map</button>
+          <button type="button" data-show="timeline" aria-pressed="false">Timeline</button>
+        </div>
+      </div>
+      <div class="office-entry">
+        <p class="muted">See your agents in the animated office.</p>
+        <button type="button" class="btn" id="enable-character-office">Open character office</button>
+      </div>
+      <div class="office" id="office" aria-label="The office: click anyone to open their panel"></div>
+      <div class="floor" id="floor">
+        <svg class="wires" id="wires" aria-hidden="true"></svg>
+        <div class="desk manager" id="desk-kai">
+          <span class="kai-face face kai-md" data-char="kai" id="team-kai" aria-hidden="true"></span>
+          <div><b>Kai</b><small id="kai-role">manager</small></div>
+        </div>
+        <div class="desks" id="desks"></div>
+      </div>
+      <div class="feed-wrap" tabindex="0" aria-label="Conversation between agents">
+        <h3>Conversation between agents</h3>
+        <ol class="feed" id="feed" aria-live="polite"></ol>
+      </div>
+      <aside class="agent-panel" id="agent-panel" aria-label="Agent" hidden></aside>
+    </section>
+
+    <!-- Phone: everything waiting on the person, one hand, big targets -->
+    <section class="inbox" id="inbox" aria-label="Needs you" hidden>
+      <div class="inbox-inner">
+        <div class="inbox-head"><h2>Inbox</h2><button class="text-btn" id="inbox-refresh">Refresh</button></div>
+        <p class="note" id="inbox-status" role="status"></p>
+        <div class="inbox-tools">
+          <button type="button" class="btn" id="inbox-call-kai">Talk to Kai</button>
+          <div class="inbox-agent-picker">
+            <form id="inbox-agent-form" class="inbox-agent-form">
+              <label for="inbox-agent">Agent</label>
+              <select id="inbox-agent" disabled><option>Finding available agents…</option></select>
+              <button type="submit" class="btn" id="inbox-agent-compose" disabled>Write a task</button>
+            </form>
+          </div>
+        </div>
+        <p class="empty-note" id="inbox-empty" hidden>You're caught up. New approvals and questions will appear here.</p>
+        <details class="card big-card" id="direct-panel">
+          <summary>Live terminal sessions</summary>
+          <form id="direct-start">
+            <label for="direct-agent">Agent</label>
+            <select id="direct-agent"><option value="codex">Codex</option><option value="claude">Claude</option></select>
+            <button class="btn" type="submit">Open live session</button>
+            <p class="note">Codex and Claude support live terminal sessions. Assign an agent above for other harnesses.</p>
+          </form>
+          <p id="direct-status" role="status"></p>
+          <pre id="direct-text" tabindex="0" aria-label="Live agent transcript" hidden></pre>
+          <form id="direct-send" hidden>
+            <label for="direct-message">Message</label>
+            <textarea id="direct-message" rows="2" maxlength="12000" required></textarea>
+            <div><button class="btn primary" type="submit">Send</button>
+              <button class="btn" id="direct-interrupt" type="button">Interrupt</button>
+              <button class="btn" id="direct-close" type="button">Close session</button></div>
+          </form>
+        </details>
+        <div id="inbox-approvals"></div>
+        <div id="inbox-asks"></div>
+        <div id="inbox-plan"></div>
+        <div id="inbox-drafts"></div>
+        <details class="inbox-usage">
+          <summary>Provider usage</summary>
+          <ul class="fuel-list" id="inbox-fuel"></ul>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <!-- Right: what the team made (result.js) -->
+  <section class="result" id="result" tabindex="-1" aria-label="Review"></section>
+
+  <!-- Drawer: usage, plan, drafts, automations and runs -->
+  <aside class="board" id="board" aria-label="Plan board">
+    <div class="board-head"><h2>Fuel</h2><button class="text-btn" id="fuel-refresh" title="Check limits again">Check</button><button class="icon-btn only-drawer" id="close-board" aria-label="Close plan board"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></div>
+    <section class="fuel-block" id="fuel-block" aria-label="Usage limits">
+      <p class="fu-sum" id="fuel-sum">Reading limits…</p>
+      <ul class="fu-list" id="fuel-list"></ul>
+    </section>
+    <div class="board-head"><h2>Plan</h2></div>
+    <div id="plan-board" class="plan-board"><p class="empty-note">Plans appear here as Kai makes them. Parts, agents and checks update live.</p></div>
+    <section id="drafts-block" class="drafts-block" hidden>
+      <div class="board-head"><h2>Drafts <span class="count" id="drafts-count"></span></h2></div>
+      <p class="note">Agents asked to do these. Nothing has been sent yet.</p>
+      <ul class="list drafts" id="drafts"></ul>
+    </section>
+    <section id="automations-block" class="automations-block" hidden>
+      <div class="board-head"><h2>Automations</h2></div>
+      <p class="note">Kai runs these on its own. What they draft waits above.</p>
+      <ul class="list automations" id="automations"></ul>
+    </section>
+    <div class="board-head"><h2>Recent runs</h2></div>
+    <ul class="list runs" id="runs"></ul>
+  </aside>
+</div>
+
+<!-- Run detail -->
+<dialog class="sheet" id="run-sheet" aria-labelledby="run-title">
+  <div class="sheet-head"><h2 id="run-title">Run</h2><button class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></div>
+  <div class="sheet-body" id="run-body"></div>
+</dialog>
+
+<!-- Link a machine -->
+<dialog class="sheet small" id="node-sheet" aria-labelledby="node-title">
+  <form method="dialog" id="node-form">
+    <div class="sheet-head"><h2 id="node-title">Link a machine</h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></div>
+    <div class="sheet-body">
+      <p class="muted">A VPS, a Windows PC or another Mac running Noctis. Kai can then give it parts of a plan. Results are always checked here.</p>
+      <label>Name <input name="name" required pattern="[a-z0-9][a-z0-9\-]{0,30}" placeholder="vps"></label>
+      <label>Address <input name="url" required type="url" placeholder="https://kaizen.example.com"></label>
+      <label>Token <input name="token" required type="password" autocomplete="off" placeholder="printed by kaizen serve on that machine"></label>
+      <p class="form-error" id="node-error" role="alert"></p>
+      <div class="row-end"><button type="submit" class="btn primary">Link</button></div>
+    </div>
+  </form>
+</dialog>
+
+<!-- Add a project -->
+<dialog class="sheet small" id="project-sheet" aria-labelledby="project-title">
+  <form method="dialog" id="project-form">
+    <div class="sheet-head"><h2 id="project-title">Add a project</h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></div>
+    <div class="sheet-body">
+      <p class="muted">Any folder inside a git repository on this machine. In the Mac and Windows app you can also use File → Add Project.</p>
+      <label>Folder <input name="path" required placeholder="/Users/you/code/my-app"></label>
+      <p class="form-error" id="project-error" role="alert"></p>
+      <div class="row-end"><button type="submit" class="btn primary">Add</button></div>
+    </div>
+  </form>
+</dialog>
+
+<!-- First run and settings -->
+<dialog class="sheet" id="plugins-sheet" aria-labelledby="plugins-title">
+  <div class="sheet-head"><h2 id="plugins-title">Plugins</h2><button type="button" class="icon-btn" data-close aria-label="Close">×</button></div>
+  <div class="sheet-body" id="plugins-body"></div>
+</dialog>
+<dialog class="sheet" id="provider-switch" aria-labelledby="provider-switch-title">
+  <div class="sheet-head"><h2 id="provider-switch-title">Switch providers?</h2></div>
+  <div class="sheet-body">
+    <p id="provider-switch-summary"></p>
+    <p class="muted">If you approve, the next provider receives the context it needs to continue this work.</p>
+    <p class="note" id="provider-switch-error" role="status"></p>
+    <div class="choice-cards">
+      <button type="button" data-switch="allow-once">Accept once</button>
+      <button type="button" data-switch="deny-once">Reject once</button>
+      <button type="button" data-switch="always-allow">Accept &amp; remember</button>
+      <button type="button" data-switch="always-deny">Reject &amp; remember</button>
+      <button type="button" data-switch="allow-and-auto">Accept &amp; enable Auto</button>
+    </div>
+  </div>
+</dialog>
+<dialog class="sheet" id="setup" aria-labelledby="setup-title">
+  <div class="sheet-head"><h2 id="setup-title">Welcome to Noctis</h2><button class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></div>
+  <ol class="steps" id="setup-steps" aria-label="Setup steps"></ol>
+  <div class="sheet-body" id="setup-body"></div>
+  <div class="sheet-foot"><button class="btn" id="setup-back">Back</button><span class="spacer"></span><button class="btn primary" id="setup-next">Next</button></div>
+</dialog>
+
+<!-- Devices: the pool, pairing without a cable, sharing this computer -->
+<dialog class="sheet" id="devices-sheet" aria-labelledby="devices-title">
+  <div class="sheet-head"><h2 id="devices-title">Devices</h2><button class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></div>
+  <div class="sheet-body devices" id="devices-body"></div>
+  <div class="sheet-foot"><button class="text-btn" id="devices-url">Link a VPS by address instead</button></div>
+</dialog>
+
+<!-- Kai’s illustrated portrait -->
+<dialog class="sheet" id="mascot-sheet" aria-labelledby="mascot-title">
+  <div class="sheet-head"><h2 id="mascot-title">Kai’s anime portrait</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
+  <div class="sheet-body" id="mascot-body"></div>
+  <div class="sheet-foot"><button type="button" class="btn" id="mascot-kai">Restore original</button><span class="muted" id="mascot-msg" role="status"></span></div>
+</dialog>
+
+<dialog class="sheet" id="office-looks-sheet" aria-labelledby="office-looks-title">
+  <div class="sheet-head"><h2 id="office-looks-title">Office characters</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
+  <div class="sheet-body looks" id="looks-body"></div>
+</dialog>
+
+<!-- Phone: pair a phone (computer) or this phone's notifications and devices -->
+<dialog class="sheet small" id="phone-sheet" aria-labelledby="phone-title">
+  <div class="sheet-head"><h2 id="phone-title">Phone</h2><button class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></div>
+  <div class="sheet-body" id="phone-body"></div>
+</dialog>
+
+<!-- Sign in to this server (browser and phone) -->
+<dialog class="sheet small" id="login" aria-labelledby="login-title">
+  <form method="dialog" id="login-form">
+    <div class="sheet-head"><h2 id="login-title">Connect to Noctis</h2></div>
+    <div class="sheet-body">
+      <p class="muted">Paste the token that <code>noctis serve</code> printed on your computer.</p>
+      <label>Token <input name="token" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="row-end"><button type="submit" class="btn primary">Connect</button></div>
+    </div>
+  </form>
+  <form id="pair-form" class="pair-form">
+    <div class="sheet-body">
+      <p class="muted">On your computer, open Noctis and choose Phone. Scan the QR code with your phone’s camera or enter the code here.</p>
+      <label>Pairing code <input name="code" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" inputmode="text"></label>
+      <p class="form-error" id="pair-error" role="alert"></p>
+      <div class="row-end"><button type="submit" class="btn primary">Pair this phone</button></div>
+    </div>
+  </form>
+</dialog>
+
+<nav class="tabs only-narrow" aria-label="Sections">
+  <button id="tab-chat" aria-pressed="true">Chat</button>
+  <button id="tab-work" aria-pressed="false">Work</button>
+  <button id="tab-team" aria-pressed="false">Office</button>
+  <button id="tab-inbox" aria-pressed="false">Inbox <span class="count" id="inbox-count" hidden></span></button>
+  <button id="tab-plan" aria-pressed="false">Result</button>
+</nav>
+</body>
+</html>

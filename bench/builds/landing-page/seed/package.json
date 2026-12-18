@@ -1,0 +1,1 @@
+{"name": "build-landing-page", "type": "module", "scripts": {"test": "node --test"}}

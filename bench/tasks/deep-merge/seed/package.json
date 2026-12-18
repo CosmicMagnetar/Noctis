@@ -1,0 +1,1 @@
+{ "name": "bench-deep-merge", "type": "module", "scripts": { "test": "node --test" } }

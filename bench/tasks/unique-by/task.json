@@ -1,0 +1,1 @@
+{"kind": "debug", "prompt": "uniqueBy(items, key) in unique.js should drop later items whose key was already seen, keeping the first one and the original order. key is a property name or a function. It keeps the last duplicate instead and treats keys 1 and '1' as the same. Fix it; NaN keys count as equal to each other. Do not change the tests.", "verify": "node --test"}

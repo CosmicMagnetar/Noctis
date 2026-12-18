@@ -1,0 +1,1 @@
+{ "name": "bench-json-pointer", "type": "module", "scripts": { "test": "node --test" } }

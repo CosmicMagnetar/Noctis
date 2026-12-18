@@ -1,0 +1,1 @@
+{"name": "build-static-blog", "type": "module", "scripts": {"test": "node --test"}}

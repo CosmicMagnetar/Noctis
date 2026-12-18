@@ -1,0 +1,1 @@
+{ "name": "bench-memoize-async", "type": "module", "scripts": { "test": "node --test" } }

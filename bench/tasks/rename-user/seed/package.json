@@ -1,0 +1,1 @@
+{ "name": "bench-rename-user", "type": "module", "scripts": { "test": "node --test" } }

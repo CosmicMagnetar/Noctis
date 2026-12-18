@@ -1,0 +1,1 @@
+{ "kind": "implement", "prompt": "Implement the LRU class in lru.js: new LRU(capacity), get(key) returns the value or undefined and marks the key as recently used, set(key, value) inserts or updates and evicts the least recently used key when over capacity, and size is the number of keys. Do not change the tests.", "verify": "node --test" }

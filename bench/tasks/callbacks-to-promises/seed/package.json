@@ -1,0 +1,1 @@
+{ "name": "bench-callbacks-to-promises", "type": "module", "scripts": { "test": "node --test" } }

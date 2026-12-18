@@ -26,4 +26,8 @@ The installer checks the bundle’s checksum and includes its own runtime. Open 
 
 Desktop installers for macOS, Windows, and Linux are pending platform checks. In a supported workspace with a reachable address, open **Phone** on your computer and scan the QR code to use Inbox from your phone.
 
-This repository is the public download and documentation hub for Noctis.
+## Contribute
+
+The desktop app, terminal UI, local server, adapters, tests, and launch site are maintained here. [Read the contribution guide](CONTRIBUTING.md) or [browse issues](https://github.com/CosmicMagnetar/Noctis/issues).
+
+[Visit the Noctis website](https://noctis-launch.vercel.app/).

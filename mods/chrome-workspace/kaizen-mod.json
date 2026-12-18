@@ -1,0 +1,16 @@
+{
+  "name": "chrome-workspace",
+  "version": "0.1.0",
+  "description": "Open a temporary Chrome profile for browser work and UI verification.",
+  "mcp": {
+    "chrome-workspace": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@1.17.0",
+        "--isolated",
+        "--no-usage-statistics"
+      ]
+    }
+  }
+}

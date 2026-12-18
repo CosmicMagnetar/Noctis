@@ -1,0 +1,1 @@
+{ "kind": "debug", "prompt": "sumTo(n) in math.js should return 1 + 2 + ... + n, but the tests fail. Fix the bug. Do not change the tests.", "verify": "node --test" }

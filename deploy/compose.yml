@@ -1,0 +1,38 @@
+# Noctis node + Caddy (automatic HTTPS). Set KAIZEN_DOMAIN to a name that points at this server.
+#   KAIZEN_DOMAIN=kaizen.example.com docker compose -f deploy/compose.yml up -d --build
+services:
+  kaizen:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        AGENTS: ${KAIZEN_AGENTS:-claude codex opencode}
+    restart: unless-stopped
+    # Optional API keys for agents that use them; leave unset to sign in with your accounts instead.
+    environment:
+      - ANTHROPIC_API_KEY
+      - OPENAI_API_KEY
+      - OPENROUTER_API_KEY
+    volumes:
+      - home:/home/node
+      - work:/work
+    expose:
+      - "4317"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [kaizen]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - KAIZEN_DOMAIN=${KAIZEN_DOMAIN:?set KAIZEN_DOMAIN to your domain}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+volumes:
+  home: {}
+  work: {}
+  caddy: {}

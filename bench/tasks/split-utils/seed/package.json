@@ -1,0 +1,1 @@
+{ "name": "bench-split-utils", "type": "module", "scripts": { "test": "node --test" } }

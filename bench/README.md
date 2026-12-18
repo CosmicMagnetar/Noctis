@@ -1,0 +1,100 @@
+# Ellery bench
+
+`ellery bench` asks one question: does Ellery's routing beat running one agent on its own, by more than rerun noise?
+
+- `tasks/<name>/` holds one self-contained task:
+  - `seed/`: the starting repo, with its own visible tests.
+  - `task.json`: `prompt`, `verify`, `kind`, and optionally `heldOutVerify`.
+  - `held-out/`: tests the agent never sees.
+  - `solution/`: a reference fix, used only by Ellery's own test suite to prove the task is solvable.
+- Each task runs `--k` times (default 3) under every configuration: each installed agent alone, Ellery's manager with the rule router, and the manager with the learning router.
+- Every trial starts from a fresh git copy of the seed.
+- The report goes to `results/`. It has pass rate, cost, tokens and wall time for each configuration, and a 95% noise floor next to every difference.
+
+## Hidden grading
+
+A trial passes only if it passes twice:
+
+1. **Ellery's own verify**, inside the run, as a person would see it.
+2. **Hidden grading**, after the run, outside the agent's reach:
+   - The run's branch is checked out in a separate worktree.
+   - The seed's own test files are put back, so editing or deleting them gains nothing.
+   - The held-out tests are copied in.
+   - `heldOutVerify` (default: `verify`) is run.
+
+The report counts "false passes caught": runs whose own verify said pass and the hidden grading did not. That number is the point of Ellery's verify and reviewer, so it is reported for every configuration alike.
+
+Held-out tests check only what the prompt asks for (edge cases it states, inputs it implies), never a behaviour the prompt leaves open.
+
+## The tasks
+
+The suite has 40 tasks:
+
+- **debug:** a failing function with a stated bug.
+- **implement:** a function or class from a spec.
+- **mechanical:** renames, splits and API migrations across files.
+- **Multi-file features:** `todo-priority`, `config-env`, `migration-email`, `cart-pricing`.
+- **Longer tasks:** `cart-pricing`, `line-diff`, `semver-compare`. These are the ones most likely to fail a first try.
+
+## Running it
+
+Runs go one at a time, on your machine, through the agent CLIs you are signed in to: they use your plans' usage windows, not API credits. Start small:
+
+```sh
+ellery bench --k 1 --agents claude,codex --tasks fizzbuzz,slugify,csv-quotes,todo-priority,cart-pricing
+```
+
+That smoke run is 15 agent runs (each agent alone, and Ellery). `--agents` limits both the solo runs and what Ellery may route to. The learning router joins only once it has enough history to route differently from the rule router.
+
+Real runs spend your agents' usage. The command prints how many agent runs to expect and asks before it starts.
+
+`ellery bench --dry-run` runs the stand-in agents from `test/fixtures/bin` instead. It exercises the bench itself and says nothing about real agents. Dry-run reports stay out of git.
+
+## Builds: small real products
+
+`ellery bench --suite builds` runs a second suite from `builds/`. Each one starts from an empty project and a written brief:
+
+- a notes CLI
+- a link-shortener API
+- a static blog generator
+- a bakery landing page
+
+The agents write the code and their own tests. Hidden acceptance tests in `held-out/acceptance/` then grade the result: they run the CLI, start the server, build the blog, and check the page's structure.
+
+## Open-weight models
+
+Builds and tasks can run on open models through OpenRouter, without your Claude or ChatGPT plans:
+
+```sh
+ellery bench --free-models                 # free models that can call tools, right now
+export OPENROUTER_API_KEY=...              # in the shell, never in a file or chat
+ellery bench --suite builds --k 1 \
+  --coder nvidia/nemotron-3-ultra-550b-a55b:free --manager google/gemma-4-31b-it:free
+```
+
+- OpenCode on the coder model is the "agent alone" baseline.
+- Ellery uses the same coder model for the work, and the manager model to plan and review. Pick a different model family for the manager, so the review is a real second opinion.
+- Free OpenRouter models are rate limited: about 50 requests a day on a free account, and about 1,000 a day once $10 of credit has been bought. One build takes very roughly 30 to 100 requests.
+
+## Adding a task
+
+- Keep it small and runnable with `node --test` and no dependencies.
+- End the prompt with `Do not change the tests.`
+- Add `held-out/` tests for what the prompt states, and a `solution/`.
+- `npm test` then checks three things:
+  - the seed fails;
+  - the seed with the held-out tests still fails;
+  - the seed with the solution passes both sets of tests.
+
+## Cascade benchmark
+
+`ellery bench --cascade [--k 10] [--live --small <url> --big <url>]` compares small-only, small-vote, big-only and the adaptive cascade (default and learned thresholds) on the labelled routing decisions in `decisions/decisions.json`. Simulated by default; see `docs/testing.md` for the latest numbers and what they do and do not show.
+
+Run the simulated comparison from a built checkout:
+
+```bash
+npm run build
+node dist/src/cli/main.js bench --cascade --k 10
+```
+
+The report and JSON artifact include accuracy, simulated cost per 1,000 decisions, calls per decision, big-model calls per decision, and latency. The learned strategy evaluates held-out tasks. This dataset measures routing, classification, and difficulty judgments. It has no labels for generated plans.

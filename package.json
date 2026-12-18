@@ -1,0 +1,67 @@
+{
+  "name": "@cosmicmagnetar/noctis",
+  "version": "0.3.0",
+  "description": "Noctis: an open-source manager for the AI agents on your computer. Asks what you mean, hands each part to the agent best at it, builds a makeshift one when none fits, answers their questions for you, and checks the work.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "noctis": "dist/src/cli/main.js",
+    "ellery": "dist/src/cli/main.js",
+    "kaizen": "dist/src/cli/main.js",
+    "kz": "dist/src/cli/main.js"
+  },
+  "files": [
+    "dist/src",
+    "ui",
+    "skills",
+    "mods",
+    "assets/codex-pet",
+    "assets/kai-sheet.png",
+    "bench/tasks",
+    "bench/builds",
+    "bench/decisions",
+    "test/fixtures/bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "build": "tsc -p . && node -e \"require('fs').chmodSync('dist/src/cli/main.js',0o755)\"",
+    "postbuild": "node scripts/path-hint.cjs",
+    "typecheck": "tsc -p . --noEmit",
+    "test": "npm run build && node --test --no-warnings \"dist/test/**/*.test.js\"",
+    "verify": "npm run test",
+    "site:export": "node scripts/export-site.mjs",
+    "vendor:three": "node scripts/vendor-three.mjs",
+    "bench:kaggle-src": "git archive --format=zip --prefix=kaizen-os/ -o kaizen-os-src.zip HEAD -- . ':!ui' ':!docs' ':!.claude' ':!research_notes' ':!reports' ':!app'"
+  },
+  "dependencies": {
+    "ink": "^5.1.0",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.12",
+    "three": "0.187.0",
+    "typescript": "^5.7.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CosmicMagnetar/Noctis.git"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "orchestrator",
+    "claude-code",
+    "codex",
+    "opencode",
+    "gemini",
+    "acp",
+    "mcp",
+    "tui",
+    "harness"
+  ]
+}

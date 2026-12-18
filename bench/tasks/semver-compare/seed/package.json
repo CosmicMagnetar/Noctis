@@ -1,0 +1,1 @@
+{ "name": "bench-semver-compare", "type": "module", "scripts": { "test": "node --test" } }

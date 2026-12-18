@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { get, set } from '../pointer.js';
+test('escapes, arrays, purity', () => {
+  const doc = { 'a/b': 1, 'm~n': 2, '': 3, list: [10, 20], n: null };
+  assert.equal(get(doc, '/a~1b'), 1);
+  assert.equal(get(doc, '/m~0n'), 2);
+  assert.equal(get(doc, '/'), 3);
+  assert.equal(get(doc, ''), doc);
+  assert.equal(get(doc, '/list/01'), undefined);
+  assert.equal(get(doc, '/list/5'), undefined);
+  assert.equal(get(doc, '/n/x'), undefined);
+  assert.equal(get(doc, '/missing/deep'), undefined);
+  assert.equal(get({ '~1': 'x' }, '/~01'), 'x');
+  assert.throws(() => get(doc, 'a'));
+  const out = set(doc, '/list/-', 30);
+  assert.deepEqual(out.list, [10, 20, 30]);
+  assert.deepEqual(doc.list, [10, 20]);
+  assert.deepEqual(set({}, '/x/y/z', 1), { x: { y: { z: 1 } } });
+  assert.deepEqual(set({ l: [1, 2] }, '/l/0', 9), { l: [9, 2] });
+});

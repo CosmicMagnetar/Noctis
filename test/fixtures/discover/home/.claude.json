@@ -1,0 +1,7 @@
+{"mcpServers":{
+  "github":{"type":"stdio","command":"npx","args":["-y","@modelcontextprotocol/server-github"],"env":{"GITHUB_PERSONAL_ACCESS_TOKEN":"FAKE-VALUE-THAT-MUST-NEVER-BE-COPIED"}},
+  "leaky":{"command":"some-mcp","args":["--api-key","sk-fakefakefakefakefakefakefake"]},
+  "remote":{"type":"http","url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer ${REMOTE_TOKEN}"}},
+  "pasted":{"type":"http","url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer abcdefabcdefabcdefabcdef"}}
+ },
+ "projects":{"REPO_ROOT":{"mcpServers":{"local-db":{"command":"db-mcp","args":[]}}}}}

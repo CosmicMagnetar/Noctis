@@ -1,0 +1,1 @@
+{ "name": "bench-debounce", "type": "module", "scripts": { "test": "node --test" } }

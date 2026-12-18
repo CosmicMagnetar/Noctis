@@ -1,0 +1,211 @@
+#!/usr/bin/env node
+// Stand-in for Claude Code used by tests. Two behaviours:
+//  - chat (called with --system-prompt): streams a reply as partial messages, shaped by its debate role
+//  - task: speaks stream-json and fixes slug.js
+import fs from 'node:fs';
+const a = process.argv.slice(2);
+const out = (o) => console.log(JSON.stringify(o));
+if (a.includes('--help')) {
+  console.log('--mcp-config --effort --max-budget-usd --append-system-prompt --permission-mode --system-prompt --tools --include-partial-messages --no-session-persistence --disable-slash-commands --strict-mcp-config');
+  process.exit(0);
+}
+if (a[0] === 'auth' && a[1] === 'status') { out({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty' }); process.exit(0); }
+if (a.includes('--version')) { console.log('9.9.9 (stand-in)'); process.exit(0); }
+
+const sys = a.includes('--system-prompt') ? a[a.indexOf('--system-prompt') + 1] : undefined;
+const finish = (reply) => {
+  out({ type: 'result', subtype: 'success', result: reply, total_cost_usd: 0.0001, usage: { input_tokens: 20, output_tokens: 10 } });
+  process.exit(0);
+};
+if (sys !== undefined && /the manager inside Ellery/.test(sys)) {
+  // The manager: ask when the request is vague, otherwise plan two parallel parts and one that needs both.
+  const prompt = a[a.indexOf('-p') + 1] ?? '';
+  const last = prompt.split('\n').at(-1);
+  if (/vague/.test(last)) finish('Sure. ' + JSON.stringify({ action: 'ask', text: 'Two quick things first.', questions: [{ q: 'Which page?', options: ['Home', 'Settings'] }] }));
+  const scenario = last.match(/scenario (\w+)/)?.[1];
+  const part = (id, prompt, extra = {}) => ({ id, title: `Part ${id}`, kind: 'implement', harness: 'claude', prompt, ...extra });
+  const plans = {
+    // Same file: must run one after the other.
+    overlap: [part('a', 'WRITE shared.txt AS first', { files: ['shared.txt'] }), part('b', 'WRITE other.txt', { files: ['./shared.txt'] })],
+    // Different declared files, same real file with different content: both pass, then conflict.
+    conflict: [part('a', 'WRITE same.txt AS alpha', { files: ['a-area'] }), part('b', 'WRITE same.txt AS beta', { files: ['b-area'] })],
+    retry: [part('a', 'FAIL WRITE a.txt')],
+    giveup: [part('a', 'FAILALWAYS WRITE a.txt')],
+    addwork: [part('a', 'NEED base.txt WRITE a.txt')],
+    budget: [part('a', 'WRITE a.txt'), part('b', 'WRITE b.txt', { dependsOn: ['a'] }), part('c', 'WRITE c.txt', { dependsOn: ['a'] })],
+    // One part on a linked node (its agent asks a question back), one here that builds on it.
+    remote: [part('a', 'ASK Which colour should the button be? WRITE r.txt', { node: 'box', files: ['r.txt'] }), part('b', 'NEED r.txt WRITE s.txt', { dependsOn: ['a'], files: ['s.txt'] })],
+    // Automations: a task job that reads mail and tries to send a reply (the gate drafts it); one that runs out of usage.
+    maildraft: [part('a', 'MAILDRAFT WRITE notes.md', { job: 'task', connectors: ['mail'] })],
+    limit: [part('a', 'LIMIT WRITE a.txt')],
+  };
+  if (plans[scenario]) finish(JSON.stringify({ action: 'plan', text: `Scenario ${scenario}.`, subtasks: plans[scenario], ...(scenario === 'overlap' ? { forget: ['Notes live in notes/'] } : {}) }));
+  if (/hello/i.test(last)) finish(JSON.stringify({ action: 'reply', text: 'Hello! What are we building today?', remember: ['The person likes short answers'] }));
+  finish('```json\n' + JSON.stringify({ action: 'plan', text: 'Three parts: two in parallel, then one that joins them.', remember: ['Notes live in notes/'], subtasks: [
+    { id: 'a', title: 'Write a', kind: 'implement', harness: 'claude', prompt: 'WRITE a.txt', files: ['a.txt'] },
+    { id: 'b', title: 'Write b', kind: 'implement', harness: 'claude', prompt: /ASK/.test(last) ? 'ASK Which colour should the button be? WRITE b.txt' : 'WRITE b.txt', files: ['b.txt'] },
+    { id: 'c', title: 'Join', kind: 'implement', harness: 'nonexistent', prompt: 'NEED a.txt NEED b.txt WRITE c.txt', dependsOn: ['a', 'b', 'zzz'] },
+  ] }) + '\n```');
+}
+if (sys !== undefined && /An agent working on one subtask asks you/.test(sys)) {
+  const prompt = a[a.indexOf('-p') + 1] ?? '';
+  finish(/colour/.test(prompt) ? JSON.stringify({ escalate: 'Which colour for the button? a) blue b) red' }) : JSON.stringify({ answer: 'Use dashes.' }));
+}
+if (sys !== undefined && /Rewrite the person's answer/.test(sys)) finish('Make the button blue.');
+// The reviewers grade every "done" check: the task-job one passes when a draft was queued, the
+// code one fails a diff that leaves a TODO behind.
+const doneChecks = (prompt) => (prompt.split('Done checks:\n')[1] ?? '').split('\n\n')[0].split('\n').map((l) => l.replace(/^\d+\.\s*/, '')).filter(Boolean);
+if (sys !== undefined && /You check work done by an AI agent/.test(sys)) {
+  const prompt = a[a.indexOf('-p') + 1] ?? '';
+  const ok = /d-[a-z0-9]+:/.test(prompt);
+  finish(JSON.stringify({ checks: doneChecks(prompt).map((check) => ({ check, met: ok, why: ok ? 'drafted' : 'no draft' })), passed: ok, reason: ok ? 'The reply is drafted.' : 'Nothing was drafted.' }));
+}
+if (sys !== undefined && /You are a skeptical reviewer/.test(sys)) {
+  const prompt = a[a.indexOf('-p') + 1] ?? '';
+  const ok = !/^\+.*TODO/m.test(prompt.split('Diff:\n')[1] ?? '');
+  finish(JSON.stringify({ checks: doneChecks(prompt).map((check) => ({ check, met: ok, why: ok ? 'in the diff' : 'a TODO is left' })), passed: ok, reason: ok ? 'Every check is met in the diff.' : 'The change leaves a TODO instead of the feature.' }));
+}
+if (sys !== undefined && /One part of your plan failed/.test(sys)) {
+  // The manager re-planning a failed part.
+  const failure = a[a.indexOf('-p') + 1] ?? '';
+  if (/FAILALWAYS/.test(failure)) finish(JSON.stringify({ action: 'retry', prompt: 'FAILALWAYS WRITE a.txt', note: 'Trying the same again.' }));
+  if (/missing impl\.txt/.test(failure)) finish(JSON.stringify({ action: 'retry', prompt: 'NEED impl.txt WRITE impl.test.txt', after: ['a', 'nonexistent'], note: 'The tests need the implementation; starting from its branch.' }));
+  if (/missing base\.txt/.test(failure)) finish(JSON.stringify({ action: 'add', note: 'base.txt has to exist first.', subtasks: [{ id: 'base', title: 'Make base', kind: 'implement', prompt: 'WRITE base.txt' }] }));
+  finish(JSON.stringify({ action: 'retry', prompt: 'WRITE a.txt', harness: 'claude', note: 'Dropped the step that broke it.' }));
+}
+if (sys !== undefined) {
+  const model = a[a.indexOf('--model') + 1];
+  const prompt = a[a.indexOf('-p') + 1] ?? '';
+  const reply = /ADVOCATE/.test(sys) ? `Advocate (${model}): go with SQLite, it is simple and local.`
+    : /CRITIC/.test(sys) ? `Critic (${model}): Postgres scales better; SQLite locks on concurrent writes.`
+    : /MANAGER/.test(sys) ? `Use SQLite now and keep the data layer thin, so moving to Postgres later is cheap. (${model} decided after: ${/ADVISER A/.test(prompt) && /ADVISER B/.test(prompt) ? 'both sides' : 'one side'})`
+    : /REBUT/.test(sys) ? `Rebuttal (${model}).`
+    : `Hi! I'm Kai (${model}).`;
+  if (a.includes('--include-partial-messages')) {
+    for (const w of reply.match(/\S+\s*/g)) out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: w } } });
+  }
+  out({ type: 'result', subtype: 'success', result: reply, total_cost_usd: 0.0001, usage: { input_tokens: 20, output_tokens: 10 } });
+  process.exit(0);
+}
+
+out({ type: 'system', subtype: 'init', session_id: 'abcdef123456', model: 'stand-in' });
+const task = a[a.indexOf('-p') + 1] ?? '';
+if (/conflict marker/.test(task)) {
+  // Combining part: resolve every conflicted file the way an agent would.
+  for (const f of fs.readdirSync('.')) if (fs.statSync(f).isFile() && fs.readFileSync(f, 'utf8').includes('<<<<<<<')) fs.writeFileSync(f, 'combined\n');
+  out({ type: 'result', subtype: 'success', result: 'Resolved the conflicts.', total_cost_usd: 0.01, usage: { input_tokens: 50, output_tokens: 20 } });
+  process.exit(0);
+}
+if (/^ACCOUNT_UNAVAILABLE\b/.test(task)) {
+  const file = task.match(/WRITE (\S+)/)?.[1];
+  if (file) fs.writeFileSync(file, 'half by claude\n');
+  out({ type: 'result', subtype: 'success', is_error: true, result: 'Credit balance is too low' });
+  process.exit(1);
+}
+if (/^LIMIT\b/.test(task)) {
+  // Half the work, then the plan's usage limit runs out, the way Claude Code reports it.
+  const file = task.match(/WRITE (\S+)/)?.[1];
+  if (file) fs.writeFileSync(file, 'half by claude\n');
+  out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: Math.floor(Date.now() / 1000) + 7200, rateLimitType: 'five_hour' } });
+  out({ type: 'result', subtype: 'success', is_error: true, result: "You've hit your 5-hour limit · resets 3pm", total_cost_usd: 0.02, usage: { input_tokens: 40, output_tokens: 10 } });
+  process.exit(1);
+}
+if (/^BLOCKED\b/.test(task)) {
+  // The agent ends cleanly but every write was refused, the way Claude Code reports a denied permission.
+  out({ type: 'result', subtype: 'success', result: "I couldn't create notes.md. Writing it needs approval, so the write was denied.", total_cost_usd: 0.01, usage: { input_tokens: 50, output_tokens: 20 } });
+  process.exit(0);
+}
+if (/^UNFINISHED\b/.test(task)) {
+  // Exits cleanly with work left the first time; finishes when it starts from that work.
+  const again = fs.existsSync('half.txt');
+  fs.writeFileSync(again ? 'whole.txt' : 'half.txt', 'by claude\n');
+  out({ type: 'result', subtype: 'success', result: again ? 'Finished the other half.' : 'Built the first half.\n\nLeft to do:\n- the other half', total_cost_usd: 0.01, usage: { input_tokens: 50, output_tokens: 20 } });
+  process.exit(0);
+}
+if (/^REVIEWHIGH\b/.test(task)) {
+  // A review that passes but reports high-severity findings.
+  out({ type: 'result', subtype: 'success', result: 'Reviewed the module.\n\n### High\n- Totals are cut off at the 1,000-row API cap.\n- A retry after a failed upload books the expense twice.\n\n### Medium\n- Naming is inconsistent.', total_cost_usd: 0.01, usage: { input_tokens: 50, output_tokens: 20 } });
+  process.exit(0);
+}
+if (/high-severity problems/.test(task)) {
+  fs.writeFileSync('fixed.txt', task.split('\n').filter((l) => l.startsWith('- ')).join('\n') + '\n');
+  out({ type: 'result', subtype: 'success', result: 'Fixed both findings and added tests.', total_cost_usd: 0.01, usage: { input_tokens: 50, output_tokens: 20 } });
+  process.exit(0);
+}
+if (/^FAIL(ALWAYS)?\b/.test(task)) {
+  out({ type: 'result', subtype: 'error_during_execution', is_error: true, result: 'stand-in failed on purpose', total_cost_usd: 0.01, usage: { input_tokens: 50, output_tokens: 20 } });
+  process.exit(0);
+}
+if (/\b(WRITE|NEED|ASK)\b/.test(task)) {
+  // Plan subtasks: check files earlier parts made, ask the manager through the injected MCP server, write a file.
+  for (const m of task.matchAll(/NEED (\S+)/g)) if (!fs.existsSync(m[1])) {
+    out({ type: 'result', subtype: 'error_during_execution', is_error: true, result: `missing ${m[1]}` });
+    process.exit(0);
+  }
+  let answer = '';
+  const ask = task.match(/ASK (.+?\?)/);
+  if (ask) answer = await askManager(ask[1]);
+  // Task jobs: read mail through the gated "mail" connector, then try to send a reply (the gate drafts it).
+  if (/MAILDRAFT/.test(task)) {
+    const found = await callServer('mail', 'search_mail', { query: 'friday' });
+    const sent = await callServer('mail', 'send_email', { to: 'ana@example.com', subject: 'Re: Friday', body: 'Friday works.' });
+    answer = `${found.content[0].text} / ${sent.content[0].text}`;
+  }
+  // Device jobs: look at the device, then open a file in TextEdit and type into Notes (both acts).
+  if (/DEVICEJOB/.test(task)) {
+    const apps = await callServer('device', 'list_apps', {});
+    const opened = await callServer('device', 'open_app', { app: 'TextEdit', file: '/tmp/report.txt' });
+    const typed = await callServer('device', 'type_text', { app: 'Notes', text: 'hello' });
+    answer = `apps: ${apps.content[0].text.split('\n').join(',')} / ${opened.content[0].text} / ${typed.content[0].text}`;
+  }
+  const file = task.match(/WRITE (\S+)/)?.[1];
+  const as = task.match(/WRITE \S+ AS (\w+)/)?.[1];
+  if (file) fs.writeFileSync(file, as ? `${as}\n` : `made by stand-in${answer ? `: ${answer}` : ''}\n`);
+  out({ type: 'result', subtype: 'success', result: `Wrote ${file}.${answer ? ` Manager said: ${answer}` : ''}`, total_cost_usd: 0.01, usage: { input_tokens: 50, output_tokens: 20 } });
+  process.exit(0);
+}
+out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: 'slug.js' } }] } });
+fs.writeFileSync('slug.js', "export function slugify(s) {\n  return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');\n}\n");
+out({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Edit', input: { file_path: 'slug.js' } }] } });
+out({ type: 'result', subtype: 'success', result: 'Changed slug.js to collapse non-alphanumerics.', total_cost_usd: 0.01, usage: { input_tokens: 120, cache_read_input_tokens: 3000, output_tokens: 60 } });
+
+/** Call one tool on a named server from --mcp-config, the way Claude Code would. */
+async function callServer(name, tool, args) {
+  const { spawn } = await import('node:child_process');
+  const { createInterface } = await import('node:readline');
+  const cfg = JSON.parse(a[a.indexOf('--mcp-config') + 1]);
+  const srv = cfg.mcpServers[name];
+  if (!srv) throw new Error(`no ${name} server`);
+  const child = spawn(srv.command, srv.args, { env: { ...process.env, ...srv.env }, stdio: ['pipe', 'pipe', 'inherit'] });
+  const lines = createInterface({ input: child.stdout });
+  const waiting = new Map();
+  lines.on('line', (l) => { const m = JSON.parse(l); waiting.get(m.id)?.(m); });
+  const call = (id, method, params) => new Promise((ok) => { waiting.set(id, ok); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); });
+  await call(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'stand-in', version: '0' } });
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+  await call(2, 'tools/list', {});
+  const r = await call(3, 'tools/call', { name: tool, arguments: args });
+  child.stdin.end();
+  child.kill();
+  return r.result;
+}
+
+/** Speak MCP to the server Ellery put in --mcp-config, the way Claude Code would. */
+async function askManager(question) {
+  const { spawn } = await import('node:child_process');
+  const { createInterface } = await import('node:readline');
+  const cfg = JSON.parse(a[a.indexOf('--mcp-config') + 1]);
+  const srv = Object.values(cfg.mcpServers)[0];
+  const child = spawn(srv.command, srv.args, { env: { ...process.env, ...srv.env }, stdio: ['pipe', 'pipe', 'inherit'] });
+  const lines = createInterface({ input: child.stdout });
+  const waiting = new Map();
+  lines.on('line', (l) => { const m = JSON.parse(l); waiting.get(m.id)?.(m); });
+  const call = (id, method, params) => new Promise((ok) => { waiting.set(id, ok); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); });
+  await call(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'stand-in', version: '0' } });
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+  const tools = await call(2, 'tools/list', {});
+  if (!tools.result.tools.some((t) => t.name === 'ask_manager')) throw new Error('no ask_manager');
+  const r = await call(3, 'tools/call', { name: 'ask_manager', arguments: { question } });
+  child.kill();
+  return r.result.content[0].text;
+}

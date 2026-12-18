@@ -1,0 +1,1 @@
+{"kind": "implement", "prompt": "Implement toRoman(n) and fromRoman(s) in roman.js for whole numbers 1 to 3999, using standard subtractive form (IV, IX, XL, XC, CD, CM). Both throw on anything out of range or not canonical, so fromRoman('IIII') and fromRoman('IC') throw. Do not change the tests.", "verify": "node --test"}

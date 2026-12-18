@@ -1,0 +1,1 @@
+{ "kind": "debug", "prompt": "parseCsvLine() in csv.js breaks on quoted fields: commas inside double quotes split the field, and doubled quotes (\"\") inside a quoted field should become one quote. Fix it. Do not change the tests.", "verify": "node --test" }

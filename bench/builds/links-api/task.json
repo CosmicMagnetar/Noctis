@@ -1,0 +1,5 @@
+{
+  "kind": "implement",
+  "prompt": "Build a link shortener HTTP API in this empty project with Node's built-in http module, no dependencies. `node server.js` listens on the PORT environment variable (default 3000) and stores data as JSON in the file named by DATA_FILE (default ./links.json), so links survive a restart.\nEndpoints (JSON in and out, `content-type: application/json`):\n- `POST /links` with `{\"url\": \"...\", \"title\": \"...\"}` (title optional): the url must be absolute http or https, else 400 with `{\"error\": \"...\"}`. Answers 201 with `{\"id\", \"url\", \"title\", \"clicks\": 0}`; id is a short string of letters and digits, unique.\n- `GET /links`: 200 with every link, newest first.\n- `GET /links/<id>`: 200 with that link, or 404 `{\"error\": \"...\"}`.\n- `GET /r/<id>`: 302 redirect to the url (Location header) and adds one to its clicks; 404 if unknown.\n- `DELETE /links/<id>`: 204 with no body, 404 if unknown.\n- Anything else: 404 JSON. A body that is not valid JSON: 400.\nWrite your own tests with node --test.",
+  "verify": "node --test"
+}

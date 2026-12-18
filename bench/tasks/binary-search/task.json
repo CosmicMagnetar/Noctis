@@ -1,0 +1,1 @@
+{"kind": "debug", "prompt": "search(sorted, target) in search.js should return the index of the first occurrence of target in an ascending array, or -1. It hangs on some inputs and returns a later duplicate on others. Fix it without making it linear. Do not change the tests.", "verify": "node --test"}

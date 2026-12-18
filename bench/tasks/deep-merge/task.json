@@ -1,0 +1,1 @@
+{"kind": "debug", "prompt": "mergeDeep(target, source) in merge.js should return a new object where nested plain objects are merged recursively and arrays and other values from source replace the target's. It currently mutates its inputs and merges arrays by index. Fix both. Do not change the tests.", "verify": "node --test"}

@@ -1,0 +1,1 @@
+{ "name": "bench-parse-duration", "type": "module", "scripts": { "test": "node --test" } }

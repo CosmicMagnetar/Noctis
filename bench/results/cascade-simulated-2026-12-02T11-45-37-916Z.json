@@ -1,0 +1,570 @@
+{
+  "rows": [
+    {
+      "strategy": "small-only",
+      "seed": 1,
+      "decisions": 144,
+      "correct": 113,
+      "costUsd": 0,
+      "calls": 144,
+      "bigCalls": 0,
+      "ms": 36000
+    },
+    {
+      "strategy": "small-vote",
+      "seed": 1,
+      "decisions": 144,
+      "correct": 119,
+      "costUsd": 0,
+      "calls": 432,
+      "bigCalls": 0,
+      "ms": 108000
+    },
+    {
+      "strategy": "big-only",
+      "seed": 1,
+      "decisions": 144,
+      "correct": 138,
+      "costUsd": 0.028086,
+      "calls": 144,
+      "bigCalls": 144,
+      "ms": 172800
+    },
+    {
+      "strategy": "adaptive",
+      "seed": 1,
+      "decisions": 144,
+      "correct": 118,
+      "costUsd": 0.004809,
+      "calls": 330,
+      "bigCalls": 25,
+      "ms": 106250
+    },
+    {
+      "strategy": "adaptive-learned",
+      "seed": 1,
+      "decisions": 144,
+      "correct": 128,
+      "costUsd": 0.00879,
+      "calls": 323,
+      "bigCalls": 45,
+      "ms": 123500
+    },
+    {
+      "strategy": "small-only",
+      "seed": 2,
+      "decisions": 144,
+      "correct": 109,
+      "costUsd": 0,
+      "calls": 144,
+      "bigCalls": 0,
+      "ms": 36000
+    },
+    {
+      "strategy": "small-vote",
+      "seed": 2,
+      "decisions": 144,
+      "correct": 124,
+      "costUsd": 0,
+      "calls": 432,
+      "bigCalls": 0,
+      "ms": 108000
+    },
+    {
+      "strategy": "big-only",
+      "seed": 2,
+      "decisions": 144,
+      "correct": 140,
+      "costUsd": 0.028086,
+      "calls": 144,
+      "bigCalls": 144,
+      "ms": 172800
+    },
+    {
+      "strategy": "adaptive",
+      "seed": 2,
+      "decisions": 144,
+      "correct": 120,
+      "costUsd": 0.005169000000000001,
+      "calls": 325,
+      "bigCalls": 27,
+      "ms": 106900
+    },
+    {
+      "strategy": "adaptive-learned",
+      "seed": 2,
+      "decisions": 144,
+      "correct": 132,
+      "costUsd": 0.01955400000000001,
+      "calls": 315,
+      "bigCalls": 99,
+      "ms": 172800
+    },
+    {
+      "strategy": "small-only",
+      "seed": 3,
+      "decisions": 144,
+      "correct": 109,
+      "costUsd": 0,
+      "calls": 144,
+      "bigCalls": 0,
+      "ms": 36000
+    },
+    {
+      "strategy": "small-vote",
+      "seed": 3,
+      "decisions": 144,
+      "correct": 117,
+      "costUsd": 0,
+      "calls": 432,
+      "bigCalls": 0,
+      "ms": 108000
+    },
+    {
+      "strategy": "big-only",
+      "seed": 3,
+      "decisions": 144,
+      "correct": 139,
+      "costUsd": 0.028086,
+      "calls": 144,
+      "bigCalls": 144,
+      "ms": 172800
+    },
+    {
+      "strategy": "adaptive",
+      "seed": 3,
+      "decisions": 144,
+      "correct": 123,
+      "costUsd": 0.007005,
+      "calls": 339,
+      "bigCalls": 36,
+      "ms": 118950
+    },
+    {
+      "strategy": "adaptive-learned",
+      "seed": 3,
+      "decisions": 144,
+      "correct": 132,
+      "costUsd": 0.01107,
+      "calls": 318,
+      "bigCalls": 57,
+      "ms": 133650
+    },
+    {
+      "strategy": "small-only",
+      "seed": 4,
+      "decisions": 144,
+      "correct": 106,
+      "costUsd": 0,
+      "calls": 144,
+      "bigCalls": 0,
+      "ms": 36000
+    },
+    {
+      "strategy": "small-vote",
+      "seed": 4,
+      "decisions": 144,
+      "correct": 115,
+      "costUsd": 0,
+      "calls": 432,
+      "bigCalls": 0,
+      "ms": 108000
+    },
+    {
+      "strategy": "big-only",
+      "seed": 4,
+      "decisions": 144,
+      "correct": 142,
+      "costUsd": 0.028086,
+      "calls": 144,
+      "bigCalls": 144,
+      "ms": 172800
+    },
+    {
+      "strategy": "adaptive",
+      "seed": 4,
+      "decisions": 144,
+      "correct": 121,
+      "costUsd": 0.004953,
+      "calls": 330,
+      "bigCalls": 25,
+      "ms": 106250
+    },
+    {
+      "strategy": "adaptive-learned",
+      "seed": 4,
+      "decisions": 144,
+      "correct": 132,
+      "costUsd": 0.015242999999999996,
+      "calls": 321,
+      "bigCalls": 81,
+      "ms": 157200
+    },
+    {
+      "strategy": "small-only",
+      "seed": 5,
+      "decisions": 144,
+      "correct": 97,
+      "costUsd": 0,
+      "calls": 144,
+      "bigCalls": 0,
+      "ms": 36000
+    },
+    {
+      "strategy": "small-vote",
+      "seed": 5,
+      "decisions": 144,
+      "correct": 117,
+      "costUsd": 0,
+      "calls": 432,
+      "bigCalls": 0,
+      "ms": 108000
+    },
+    {
+      "strategy": "big-only",
+      "seed": 5,
+      "decisions": 144,
+      "correct": 139,
+      "costUsd": 0.028086,
+      "calls": 144,
+      "bigCalls": 144,
+      "ms": 172800
+    },
+    {
+      "strategy": "adaptive",
+      "seed": 5,
+      "decisions": 144,
+      "correct": 125,
+      "costUsd": 0.005052,
+      "calls": 330,
+      "bigCalls": 26,
+      "ms": 107200
+    },
+    {
+      "strategy": "adaptive-learned",
+      "seed": 5,
+      "decisions": 144,
+      "correct": 134,
+      "costUsd": 0.014852999999999998,
+      "calls": 320,
+      "bigCalls": 74,
+      "ms": 150300
+    },
+    {
+      "strategy": "small-only",
+      "seed": 6,
+      "decisions": 144,
+      "correct": 112,
+      "costUsd": 0,
+      "calls": 144,
+      "bigCalls": 0,
+      "ms": 36000
+    },
+    {
+      "strategy": "small-vote",
+      "seed": 6,
+      "decisions": 144,
+      "correct": 123,
+      "costUsd": 0,
+      "calls": 432,
+      "bigCalls": 0,
+      "ms": 108000
+    },
+    {
+      "strategy": "big-only",
+      "seed": 6,
+      "decisions": 144,
+      "correct": 140,
+      "costUsd": 0.028086,
+      "calls": 144,
+      "bigCalls": 144,
+      "ms": 172800
+    },
+    {
+      "strategy": "adaptive",
+      "seed": 6,
+      "decisions": 144,
+      "correct": 120,
+      "costUsd": 0.005739000000000001,
+      "calls": 332,
+      "bigCalls": 30,
+      "ms": 111500
+    },
+    {
+      "strategy": "adaptive-learned",
+      "seed": 6,
+      "decisions": 144,
+      "correct": 134,
+      "costUsd": 0.011667,
+      "calls": 328,
+      "bigCalls": 59,
+      "ms": 138050
+    },
+    {
+      "strategy": "small-only",
+      "seed": 7,
+      "decisions": 144,
+      "correct": 111,
+      "costUsd": 0,
+      "calls": 144,
+      "bigCalls": 0,
+      "ms": 36000
+    },
+    {
+      "strategy": "small-vote",
+      "seed": 7,
+      "decisions": 144,
+      "correct": 122,
+      "costUsd": 0,
+      "calls": 432,
+      "bigCalls": 0,
+      "ms": 108000
+    },
+    {
+      "strategy": "big-only",
+      "seed": 7,
+      "decisions": 144,
+      "correct": 138,
+      "costUsd": 0.028086,
+      "calls": 144,
+      "bigCalls": 144,
+      "ms": 172800
+    },
+    {
+      "strategy": "adaptive",
+      "seed": 7,
+      "decisions": 144,
+      "correct": 124,
+      "costUsd": 0.0047820000000000015,
+      "calls": 332,
+      "bigCalls": 25,
+      "ms": 106750
+    },
+    {
+      "strategy": "adaptive-learned",
+      "seed": 7,
+      "decisions": 144,
+      "correct": 131,
+      "costUsd": 0.011109000000000003,
+      "calls": 328,
+      "bigCalls": 58,
+      "ms": 137100
+    },
+    {
+      "strategy": "small-only",
+      "seed": 8,
+      "decisions": 144,
+      "correct": 102,
+      "costUsd": 0,
+      "calls": 144,
+      "bigCalls": 0,
+      "ms": 36000
+    },
+    {
+      "strategy": "small-vote",
+      "seed": 8,
+      "decisions": 144,
+      "correct": 113,
+      "costUsd": 0,
+      "calls": 432,
+      "bigCalls": 0,
+      "ms": 108000
+    },
+    {
+      "strategy": "big-only",
+      "seed": 8,
+      "decisions": 144,
+      "correct": 139,
+      "costUsd": 0.028086,
+      "calls": 144,
+      "bigCalls": 144,
+      "ms": 172800
+    },
+    {
+      "strategy": "adaptive",
+      "seed": 8,
+      "decisions": 144,
+      "correct": 122,
+      "costUsd": 0.006086999999999999,
+      "calls": 339,
+      "bigCalls": 32,
+      "ms": 115150
+    },
+    {
+      "strategy": "adaptive-learned",
+      "seed": 8,
+      "decisions": 144,
+      "correct": 132,
+      "costUsd": 0.015891000000000002,
+      "calls": 321,
+      "bigCalls": 79,
+      "ms": 155300
+    },
+    {
+      "strategy": "small-only",
+      "seed": 9,
+      "decisions": 144,
+      "correct": 114,
+      "costUsd": 0,
+      "calls": 144,
+      "bigCalls": 0,
+      "ms": 36000
+    },
+    {
+      "strategy": "small-vote",
+      "seed": 9,
+      "decisions": 144,
+      "correct": 116,
+      "costUsd": 0,
+      "calls": 432,
+      "bigCalls": 0,
+      "ms": 108000
+    },
+    {
+      "strategy": "big-only",
+      "seed": 9,
+      "decisions": 144,
+      "correct": 139,
+      "costUsd": 0.028086,
+      "calls": 144,
+      "bigCalls": 144,
+      "ms": 172800
+    },
+    {
+      "strategy": "adaptive",
+      "seed": 9,
+      "decisions": 144,
+      "correct": 127,
+      "costUsd": 0.00474,
+      "calls": 333,
+      "bigCalls": 25,
+      "ms": 107000
+    },
+    {
+      "strategy": "adaptive-learned",
+      "seed": 9,
+      "decisions": 144,
+      "correct": 126,
+      "costUsd": 0.010779,
+      "calls": 315,
+      "bigCalls": 56,
+      "ms": 131950
+    },
+    {
+      "strategy": "small-only",
+      "seed": 10,
+      "decisions": 144,
+      "correct": 104,
+      "costUsd": 0,
+      "calls": 144,
+      "bigCalls": 0,
+      "ms": 36000
+    },
+    {
+      "strategy": "small-vote",
+      "seed": 10,
+      "decisions": 144,
+      "correct": 115,
+      "costUsd": 0,
+      "calls": 432,
+      "bigCalls": 0,
+      "ms": 108000
+    },
+    {
+      "strategy": "big-only",
+      "seed": 10,
+      "decisions": 144,
+      "correct": 137,
+      "costUsd": 0.028086,
+      "calls": 144,
+      "bigCalls": 144,
+      "ms": 172800
+    },
+    {
+      "strategy": "adaptive",
+      "seed": 10,
+      "decisions": 144,
+      "correct": 126,
+      "costUsd": 0.006024000000000001,
+      "calls": 343,
+      "bigCalls": 32,
+      "ms": 116150
+    },
+    {
+      "strategy": "adaptive-learned",
+      "seed": 10,
+      "decisions": 144,
+      "correct": 133,
+      "costUsd": 0.012168000000000002,
+      "calls": 336,
+      "bigCalls": 62,
+      "ms": 142900
+    }
+  ],
+  "summary": [
+    {
+      "strategy": "small-only",
+      "accuracy": 0.7479166666666666,
+      "accuracySd": 0.03761841158609212,
+      "costPer1k": 0,
+      "callsPer": 1,
+      "bigShare": 0,
+      "msPer": 250
+    },
+    {
+      "strategy": "small-vote",
+      "accuracy": 0.820138888888889,
+      "accuracySd": 0.026076365771553586,
+      "costPer1k": 0,
+      "callsPer": 3,
+      "bigShare": 0,
+      "msPer": 750
+    },
+    {
+      "strategy": "big-only",
+      "accuracy": 0.9659722222222223,
+      "accuracySd": 0.009516113329210412,
+      "costPer1k": 0.19504166666666667,
+      "callsPer": 1,
+      "bigShare": 1,
+      "msPer": 1200
+    },
+    {
+      "strategy": "adaptive",
+      "accuracy": 0.851388888888889,
+      "accuracySd": 0.020233123503159405,
+      "costPer1k": 0.03775000000000001,
+      "callsPer": 2.314583333333333,
+      "bigShare": 0.19652777777777777,
+      "msPer": 765.3472222222222
+    },
+    {
+      "strategy": "adaptive-learned",
+      "accuracy": 0.9125,
+      "accuracySd": 0.017689789976428533,
+      "costPer1k": 0.09105833333333332,
+      "callsPer": 2.2395833333333335,
+      "bigShare": 0.4652777777777778,
+      "msPer": 1001.9097222222222
+    }
+  ],
+  "thresholds": [
+    {
+      "route@small-sim": 1,
+      "route/light@small-sim": 1,
+      "difficulty@small-sim": 1,
+      "classify@small-sim": 1,
+      "classify/light@small-sim": 1
+    },
+    {
+      "difficulty@small-sim": 1,
+      "route@small-sim": 0.666,
+      "classify@small-sim": 0.666
+    }
+  ],
+  "mode": "simulated",
+  "models": {
+    "small": "small-sim",
+    "big": "big-sim"
+  }
+}

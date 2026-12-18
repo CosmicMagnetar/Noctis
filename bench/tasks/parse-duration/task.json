@@ -1,0 +1,1 @@
+{ "kind": "implement", "prompt": "Implement parseDuration(text) in duration.js: it takes strings like '90s', '15m', '1h30m' or '2h 5m 10s' and returns the total in seconds. Throw an Error for anything else, including an empty string. Do not change the tests.", "verify": "node --test" }

@@ -1,0 +1,1 @@
+{ "name": "bench-config-env", "type": "module", "scripts": { "test": "node --test" } }

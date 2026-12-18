@@ -1,0 +1,1 @@
+{ "name": "bench-template-render", "type": "module", "scripts": { "test": "node --test" } }

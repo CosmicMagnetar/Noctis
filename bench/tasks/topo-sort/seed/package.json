@@ -1,0 +1,1 @@
+{ "name": "bench-topo-sort", "type": "module", "scripts": { "test": "node --test" } }

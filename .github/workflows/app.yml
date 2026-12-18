@@ -1,0 +1,61 @@
+# Builds the Ellery desktop app on real machines: .dmg (Mac), .exe installer (Windows),
+# AppImage and .deb (Linux). Mac and Linux run the full test suite first.
+# Trigger it from the Actions tab ("Run workflow"), or by pushing a tag like v0.3.0.
+name: Desktop app
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            script: dmg
+            files: app/release/*.dmg
+          - os: windows-latest
+            script: win
+            files: app/release/*.exe
+          - os: ubuntu-latest
+            script: linux
+            files: |
+              app/release/*.AppImage
+              app/release/*.deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: git config --global user.email ci@kaizen.local && git config --global user.name "Ellery CI"
+      - run: npm ci
+      # The stand-in agents are POSIX scripts, so the full suite runs on Mac and Linux; Windows builds.
+      - run: npm run verify
+        if: runner.os != 'Windows'
+      - run: npm run build
+        if: runner.os == 'Windows'
+      - name: Smoke test the installed Windows CLI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $smoke = Join-Path $env:RUNNER_TEMP 'ellery-cli-smoke'
+          New-Item -ItemType Directory -Path $smoke | Out-Null
+          $tarball = npm pack --pack-destination $smoke --silent
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm install --prefix $smoke --no-audit --no-fund (Join-Path $smoke $tarball)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-Location $smoke
+          $env:KAIZEN_HOME = Join-Path $smoke 'empty-ellery-home'
+          $env:OLLAMA_HOST = 'http://127.0.0.1:9'
+          $cli = Join-Path $smoke 'node_modules/.bin/noctis.cmd'
+          & $cli --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setup = & $cli setup --json | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $null -ne $setup.repo -or $setup.ready -or !$setup.next.Count) { exit 1 }
+      - run: cd app && npm ci --no-audit --no-fund && npm run ${{ matrix.script }}
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ellery-${{ runner.os }}
+          path: ${{ matrix.files }}

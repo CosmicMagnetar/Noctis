@@ -1,0 +1,6 @@
+#!/usr/bin/env node
+// Stand-in for a plain command-line agent (no ACP): writes cli.txt with the arguments it got.
+import fs from 'node:fs';
+const a = process.argv.slice(2);
+fs.writeFileSync('cli.txt', JSON.stringify(a.map((x) => (x.length > 40 ? 'PROMPT' : x))) + '\n');
+console.log('cli agent: wrote cli.txt');

@@ -1,0 +1,1 @@
+{ "name": "bench-query-string", "type": "module", "scripts": { "test": "node --test" } }

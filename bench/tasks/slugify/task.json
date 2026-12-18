@@ -1,0 +1,1 @@
+{ "kind": "debug", "prompt": "slugify() in slug.js leaves repeated, leading and trailing dashes. Fix it so slugify('  Hello,  World! ') returns 'hello-world'. Do not change the tests.", "verify": "node --test" }

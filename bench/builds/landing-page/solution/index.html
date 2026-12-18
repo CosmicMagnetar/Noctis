@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crumb &amp; Co | Neighbourhood bakery</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="#menu">Menu</a>
+      <a href="#hours">Hours</a>
+      <a href="#faq">FAQ</a>
+      <a href="#order">Order</a>
+    </nav>
+  </header>
+  <main>
+    <section id="hero">
+      <h1>Crumb &amp; Co</h1>
+      <p>Bread baked before sunrise, a few streets from your door.</p>
+      <a class="button" href="#order">Order for pickup</a>
+    </section>
+    <section id="menu">
+      <h2>Menu</h2>
+      <div class="grid">
+        <article><h3>Sourdough loaf</h3><p>Two-day ferment, crackly crust.</p><p class="price">$7.00</p></article>
+        <article><h3>Butter croissant</h3><p>Laminated by hand every morning.</p><p class="price">$4.50</p></article>
+        <article><h3>Cinnamon knot</h3><p>Cardamom, cinnamon and brown sugar.</p><p class="price">$5.25</p></article>
+      </div>
+    </section>
+    <section id="hours">
+      <h2>Opening hours</h2>
+      <table>
+        <tr><th scope="row">Monday</th><td>Closed</td></tr>
+        <tr><th scope="row">Tuesday</th><td>7:00–15:00</td></tr>
+        <tr><th scope="row">Wednesday</th><td>7:00–15:00</td></tr>
+        <tr><th scope="row">Thursday</th><td>7:00–15:00</td></tr>
+        <tr><th scope="row">Friday</th><td>7:00–17:00</td></tr>
+        <tr><th scope="row">Saturday</th><td>8:00–17:00</td></tr>
+        <tr><th scope="row">Sunday</th><td>8:00–13:00</td></tr>
+      </table>
+    </section>
+    <section id="faq">
+      <h2>Questions</h2>
+      <details><summary>Do you have gluten-free bread?</summary><p>On Fridays, while it lasts.</p></details>
+      <details><summary>Can I order a cake?</summary><p>Yes, three days ahead.</p></details>
+      <details><summary>Is there seating?</summary><p>Two small tables by the window.</p></details>
+    </section>
+    <section id="order">
+      <h2>Order for pickup</h2>
+      <form>
+        <label for="name">Name</label>
+        <input id="name" name="name" required>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" required>
+        <label for="pickup">Pickup date</label>
+        <input id="pickup" name="pickup" type="date">
+        <button type="submit">Place order</button>
+      </form>
+    </section>
+  </main>
+  <footer><p>12 Mill Lane, Brookside</p></footer>
+</body>
+</html>

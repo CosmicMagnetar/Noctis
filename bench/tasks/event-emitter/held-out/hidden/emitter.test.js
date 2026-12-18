@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Emitter } from '../emitter.js';
+test('once, off, removal during emit', () => {
+  const e = new Emitter();
+  const got = [];
+  e.once('a', (x) => got.push('once' + x));
+  const stop = e.on('a', (x) => got.push('on' + x));
+  assert.equal(e.emit('a', 1), 2);
+  assert.equal(e.emit('a', 2), 1);
+  stop();
+  assert.equal(e.emit('a', 3), 0);
+  assert.deepEqual(got, ['once1', 'on1', 'on2']);
+  const order = [];
+  const f2 = () => order.push(2);
+  e.on('b', () => { order.push(1); e.off('b', f2); });
+  e.on('b', f2);
+  e.on('b', () => order.push(3));
+  e.emit('b');
+  assert.deepEqual(order, [1, 2, 3]);
+  assert.equal(e.emit('none'), 0);
+});

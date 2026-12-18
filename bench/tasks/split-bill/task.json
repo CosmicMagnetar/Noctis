@@ -1,0 +1,1 @@
+{"kind": "debug", "prompt": "splitBill(totalCents, people) in bill.js should split an integer number of cents into `people` integer shares that differ by at most one cent, larger shares first, and always add up to the total. It loses cents to rounding. Fix it; throw for people < 1. Do not change the tests.", "verify": "node --test"}

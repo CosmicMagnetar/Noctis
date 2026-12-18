@@ -1,0 +1,1 @@
+{ "name": "bench-shell-args", "type": "module", "scripts": { "test": "node --test" } }

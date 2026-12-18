@@ -1,0 +1,1 @@
+{ "name": "bench-days-between", "type": "module", "scripts": { "test": "node --test" } }

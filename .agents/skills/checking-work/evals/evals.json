@@ -1,0 +1,83 @@
+{
+  "skill": "checking-work",
+  "about": "Each case calls fn from module with args. A result passes when it contains everything in expected. null means the function returned nothing.",
+  "evals": [
+    {
+      "name": "unmet-check-fails",
+      "module": "src/core/check.ts",
+      "fn": "parseReview",
+      "args": [
+        "{\"checks\": [{\"check\": \"Tests pass\", \"met\": true}, {\"check\": \"The page opens\", \"met\": false}], \"passed\": true, \"reason\": \"ok\"}",
+        [
+          "Tests pass",
+          "The page opens"
+        ]
+      ],
+      "expected": {
+        "passed": false
+      },
+      "why": "One unmet check fails the part even when the reviewer says passed"
+    },
+    {
+      "name": "extra-check-never-fails",
+      "module": "src/core/check.ts",
+      "fn": "parseReview",
+      "args": [
+        "{\"checks\": [{\"check\": \"Tests pass\", \"met\": true}, {\"check\": \"Extra: has a dark theme\", \"met\": false}], \"passed\": true, \"reason\": \"ok\"}",
+        [
+          "Tests pass",
+          "Extra: has a dark theme"
+        ]
+      ],
+      "expected": {
+        "passed": true
+      },
+      "why": "Kai added this check, the person did not ask for it"
+    },
+    {
+      "name": "no-verdict",
+      "module": "src/core/check.ts",
+      "fn": "parseReview",
+      "args": [
+        "I think it looks fine.",
+        [
+          "Tests pass",
+          "The page opens"
+        ]
+      ],
+      "expected": {
+        "passed": false,
+        "ran": false
+      },
+      "why": "A reply that is not a verdict counts as a review that did not run"
+    },
+    {
+      "name": "extra-prefix",
+      "module": "src/core/manager.ts",
+      "fn": "isExtra",
+      "args": [
+        "Extra: add a changelog entry"
+      ],
+      "expected": true,
+      "why": "How Kai marks its own additions"
+    },
+    {
+      "name": "several-attempts",
+      "module": "src/core/check.ts",
+      "fn": "codeReviewPrompt",
+      "args": [
+        "Fix it",
+        [
+          "Tests pass"
+        ],
+        "done",
+        "diff",
+        true
+      ],
+      "expected": {
+        "includes": "several attempts"
+      },
+      "why": "The reviewer is told that the diff covers every attempt"
+    }
+  ]
+}

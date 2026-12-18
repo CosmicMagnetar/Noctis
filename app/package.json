@@ -1,0 +1,39 @@
+{
+  "name": "kaizen-app",
+  "productName": "Noctis",
+  "version": "0.3.0",
+  "description": "Noctis: Kai manages your coding agents (Claude Code, Codex, OpenCode, Hermes and any ACP agent), verifies their work, and you keep or drop it.",
+  "main": "main.mjs",
+  "private": true,
+  "scripts": {
+    "bundle": "node bundle.mjs",
+    "start": "npm run bundle && electron .",
+    "dmg": "npm run bundle && electron-builder --mac dmg --arm64 --publish never",
+    "dmg:intel": "npm run bundle && electron-builder --mac dmg --x64 --publish never",
+    "dir": "npm run bundle && electron-builder --dir --publish never",
+    "win": "npm run bundle && electron-builder --win nsis --x64 --arm64 --publish never",
+    "linux": "npm run bundle && electron-builder --linux AppImage deb --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^38.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "dev.kaizen.app",
+    "artifactName": "Noctis-${version}-${os}-${arch}.${ext}",
+    "productName": "Noctis",
+    "files": ["main.mjs", "build/icon.png", "kaizen/**/*", "!kaizen/**/*.map"],
+    "directories": { "output": "release", "buildResources": "build" },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.developer-tools",
+      "identity": null,
+      "extendInfo": { "NSMicrophoneUsageDescription": "Noctis listens when you press the mic or turn on Talk, so you can speak to Kai." },
+      "target": ["dmg"]
+    },
+    "dmg": { "title": "Noctis ${version}", "background": null, "iconSize": 110, "contents": [{ "x": 150, "y": 190 }, { "x": 390, "y": 190, "type": "link", "path": "/Applications" }] },
+    "win": { "icon": "build/icon.png", "target": ["nsis"] },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "shortcutName": "Noctis" },
+    "linux": { "target": ["AppImage", "deb"], "icon": "build/icon.png", "category": "Development", "maintainer": "Noctis", "synopsis": "Kai manages your coding agents" }
+  }
+}

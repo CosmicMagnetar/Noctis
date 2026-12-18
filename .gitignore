@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.kaizen/worktrees/
+dist-mods/
+.env
+.env.*
+.claude/launch.json
+kaizen-os-src.zip

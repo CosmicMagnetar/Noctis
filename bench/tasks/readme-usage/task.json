@@ -1,0 +1,1 @@
+{ "kind": "mechanical", "prompt": "Add a '## Usage' section to README.md that shows how to run the tests with `npm test` and how to call add() from index.js in a short code example. Keep the existing title. Do not change the tests.", "verify": "node --test" }

@@ -1,0 +1,1 @@
+{"name":"caveman","mcpServers":{"cave-inline":{"command":"${CLAUDE_PLUGIN_ROOT}/bin/inline","args":["--stdio"]}}}

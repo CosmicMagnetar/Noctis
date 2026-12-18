@@ -1,0 +1,19 @@
+{
+  "name": "my-mods",
+  "owner": {
+    "name": "CosmicMagnetar"
+  },
+  "plugins": [
+    {
+      "name": "prompt-pilot",
+      "source": "./plugins/prompt-pilot",
+      "description": "Routes each prompt to the right skills and mods"
+    },
+    {
+      "name": "tandem",
+      "source": "./plugins/tandem",
+      "description": "Makes installed mods work together"
+    }
+  ],
+  "description": "Krishna's own Claude Code mods, and the place to develop new plugins for Ellery."
+}

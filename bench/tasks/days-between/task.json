@@ -1,0 +1,1 @@
+{"kind": "debug", "prompt": "daysBetween(a, b) in dates.js should count calendar days from date string a to date string b (both 'YYYY-MM-DD'), inclusive of both ends, so the same day is 1. It is off by one and breaks across daylight-saving changes. Fix it; b before a returns 0. Do not change the tests.", "verify": "node --test"}

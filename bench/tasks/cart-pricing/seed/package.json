@@ -1,0 +1,1 @@
+{ "name": "bench-cart-pricing", "type": "module", "scripts": { "test": "node --test" } }

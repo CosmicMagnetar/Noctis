@@ -1,0 +1,1 @@
+{ "name": "bench-cli-json-flag", "type": "module", "scripts": { "test": "node --test" } }

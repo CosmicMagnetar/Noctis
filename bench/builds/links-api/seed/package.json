@@ -1,0 +1,1 @@
+{"name": "build-links-api", "type": "module", "scripts": {"test": "node --test"}}

@@ -1,0 +1,1 @@
+{ "name": "bench-fizzbuzz", "type": "module", "scripts": { "test": "node --test" } }

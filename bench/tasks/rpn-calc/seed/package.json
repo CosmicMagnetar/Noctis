@@ -1,0 +1,1 @@
+{ "name": "bench-rpn-calc", "type": "module", "scripts": { "test": "node --test" } }

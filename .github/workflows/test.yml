@@ -1,0 +1,51 @@
+# Runs the full test suite on every pull request, and on main after a merge.
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: git config --global user.email ci@example.com && git config --global user.name ci
+      - run: npm test
+      - name: Smoke test the installed tarball
+        shell: bash
+        run: |
+          set -euo pipefail
+          smoke_dir="$(mktemp -d)"
+          tarball="$(npm pack --pack-destination "$smoke_dir" --silent)"
+          npm install --prefix "$smoke_dir" --no-audit --no-fund "$smoke_dir/$tarball"
+          cd "$smoke_dir"
+          export KAIZEN_HOME="$smoke_dir/ellery-home"
+          export OLLAMA_HOST=http://127.0.0.1:9
+          installed="$smoke_dir/node_modules/.bin/noctis"
+          "$installed" --version
+          "$installed" setup --json > setup.json
+          node -e 'const setup = require("./setup.json"); if (setup.repo !== null || setup.ready || !setup.next.length) process.exit(1)'
+
+  # Reminders only: guides that may be out of date, and unclear branch names. Never fails the check.
+  contexts:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: node scripts/context-check.mjs "origin/$BASE" "$HEAD"
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}

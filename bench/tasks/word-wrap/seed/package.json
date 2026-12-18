@@ -1,0 +1,1 @@
+{ "name": "bench-word-wrap", "type": "module", "scripts": { "test": "node --test" } }

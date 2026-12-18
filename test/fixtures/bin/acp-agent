@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+// Stand-in ACP agent for tests: JSON-RPC over stdio, one message per line.
+// session/prompt: says something, asks permission to edit, writes notes.md through the client,
+// optionally tries to write outside the checkout (ESCAPE) or asks the manager over MCP (ASK).
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { join } from 'node:path';
+
+const out = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
+let nextId = 1000;
+const waiting = new Map();
+const ask = (method, params) => new Promise((ok) => { const id = nextId++; waiting.set(id, ok); out({ id, method, params }); });
+const update = (sessionId, u) => out({ method: 'session/update', params: { sessionId, update: u } });
+let servers = [];
+// FAKE_ACP_AUTH=hard: always needs a sign-in. =saved: offers an auth method that uses saved credentials.
+let authed = !process.env.FAKE_ACP_AUTH;
+
+createInterface({ input: process.stdin }).on('line', async (line) => {
+  const m = JSON.parse(line);
+  if (m.id !== undefined && !m.method) return waiting.get(m.id)?.(m);
+  if (m.method === 'initialize') return out({ id: m.id, result: { protocolVersion: 1, agentCapabilities: {}, authMethods: process.env.FAKE_ACP_AUTH === 'saved' ? [{ id: 'saved', name: 'Saved credentials' }] : [] } });
+  if (m.method === 'authenticate') {
+    authed = m.params?.methodId === 'saved';
+    return out({ id: m.id, result: {} });
+  }
+  if (m.method === 'session/new') {
+    if (!authed) return out({ id: m.id, error: { code: -32000, message: 'Authentication required' } });
+    servers = m.params.mcpServers ?? [];
+    return out({ id: m.id, result: { sessionId: 'sess-1' } });
+  }
+  if (m.method === 'session/prompt') {
+    const sid = m.params.sessionId;
+    const text = m.params.prompt.map((p) => p.text).join('\n');
+    const cwd = process.cwd();
+    update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Working on it. ' } });
+    update(sid, { sessionUpdate: 'plan', entries: [{ content: 'write notes', priority: 'high', status: 'pending' }] });
+    update(sid, { sessionUpdate: 'tool_call', toolCallId: 't1', title: 'Write notes.md', kind: 'edit', status: 'pending' });
+    const perm = await ask('session/request_permission', { sessionId: sid, toolCall: { toolCallId: 't1', kind: 'edit' }, options: [
+      { optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' },
+      { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' },
+    ] });
+    const allowed = perm.result?.outcome?.outcome === 'selected' && perm.result.outcome.optionId === 'allow-once';
+    let notes = [];
+    if (allowed) {
+      const w = await ask('fs/write_text_file', { sessionId: sid, path: join(cwd, 'notes.md'), content: 'notes from acp\n' });
+      notes.push(w.error ? `write refused: ${w.error.message}` : 'wrote notes.md');
+    } else notes.push('edit was rejected');
+    const r = await ask('fs/read_text_file', { sessionId: sid, path: join(cwd, 'package.json'), line: 1, limit: 1 });
+    notes.push(r.error ? 'read refused' : `read ${r.result.content.length} chars`);
+    if (/ESCAPE/.test(text)) {
+      const e = await ask('fs/write_text_file', { sessionId: sid, path: join(cwd, '..', 'outside.txt'), content: 'x' });
+      notes.push(e.error ? 'outside write refused' : 'outside write ALLOWED');
+    }
+    if (/\bASK\b/.test(text) && servers[0]) notes.push(`manager said: ${await askManager(servers[0])}`);
+    update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `Done: ${notes.join('; ')}.` } });
+    return out({ id: m.id, result: { stopReason: 'end_turn' } });
+  }
+  if (m.id !== undefined) out({ id: m.id, error: { code: -32601, message: 'no' } });
+});
+
+async function askManager(srv) {
+  const env = Object.fromEntries((srv.env ?? []).map((e) => [e.name, e.value]));
+  const child = spawn(srv.command, srv.args, { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'inherit'] });
+  const lines = createInterface({ input: child.stdout });
+  const w = new Map();
+  lines.on('line', (l) => { const r = JSON.parse(l); w.get(r.id)?.(r); });
+  const call = (id, method, params) => new Promise((ok) => { w.set(id, ok); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); });
+  await call(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'acp-standin', version: '0' } });
+  const r = await call(2, 'tools/call', { name: 'ask_manager', arguments: { question: 'Tabs or spaces?' } });
+  child.kill();
+  return r.result.content[0].text;
+}

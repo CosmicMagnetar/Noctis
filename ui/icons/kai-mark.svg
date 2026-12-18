@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Ellery, Kai smiling in his blue cat-ear hoodie">
+  <defs>
+    <linearGradient id="shell" x2="0" y2="1">
+      <stop stop-color="#293e82"/>
+      <stop offset="1" stop-color="#172653"/>
+    </linearGradient>
+    <linearGradient id="hair" x2=".25" y2="1">
+      <stop stop-color="#8bb5ff"/>
+      <stop offset=".49" stop-color="#4d7ef4"/>
+      <stop offset="1" stop-color="#3255c4"/>
+    </linearGradient>
+    <linearGradient id="skin" x2="0" y2="1">
+      <stop stop-color="#fff1e5"/>
+      <stop offset="1" stop-color="#f5c7b2"/>
+    </linearGradient>
+  </defs>
+  <path d="M13 99c4-14 15-22 29-27h44c14 5 25 13 29 27 3 10-4 22-18 23H31c-14-1-21-13-18-23Z" fill="url(#shell)" stroke="#152044" stroke-width="3"/>
+  <path d="M27 52 21 12a3 3 0 0 1 5-3l31 24m44 19 6-40a3 3 0 0 0-5-3L71 33" fill="#26396f" stroke="#152044" stroke-width="3" stroke-linejoin="round"/>
+  <path d="m30 37-3-20 19 15zm68 0 3-20-19 15z" fill="#f799b3"/>
+  <path d="M39 103c7 9 15 14 25 16 10-2 18-7 25-16" fill="none" stroke="#82a0ee" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M46 111v6m36-6v6" stroke="#c1d3ff" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M29 74c-9-6-13 6-4 13l7 1m67-14c9-6 13 6 4 13l-7 1" fill="#f5c7b2" stroke="#293869" stroke-width="2"/>
+  <path d="M25 65c0-25 15-39 39-39s39 14 39 39c0 27-13 42-39 45-26-3-39-18-39-45Z" fill="url(#skin)" stroke="#283866" stroke-width="2.3"/>
+  <path d="M23 67c-3-26 14-44 39-46-1-8 4-15 15-17-5 5-7 11-6 17 23 3 37 19 34 46-5-7-8-9-15-12l-2 9-9-11-6 10-9-14-9 14-6-10-9 11-2-9c-7 3-10 5-15 12Z" fill="url(#hair)" stroke="#2b4aab" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M36 37c9-8 23-12 37-9m-32 9c4-3 8-4 12-5" fill="none" stroke="#c2d7ff" stroke-width="2.7" stroke-linecap="round" opacity=".8"/>
+  <path d="M38 68q7-4 14-2m24 0q7-2 14 2" fill="none" stroke="#435388" stroke-width="2.3" stroke-linecap="round"/>
+  <path d="M36 79q9-10 18 0m20 0q9-10 18 0" fill="none" stroke="#252544" stroke-width="3.6" stroke-linecap="round"/>
+  <ellipse cx="38" cy="88" rx="6.5" ry="3.3" fill="#ee809f" opacity=".7"/>
+  <ellipse cx="90" cy="88" rx="6.5" ry="3.3" fill="#ee809f" opacity=".7"/>
+  <path d="M54 91q10 2 20 0-4 11-10 11t-10-11" fill="#49304e"/>
+  <path d="M59 98q5-4 10 0-2 2-5 2t-5-2" fill="#f590a3"/>
+</svg>

@@ -1,0 +1,1 @@
+{ "name": "bench-csv-quotes", "type": "module", "scripts": { "test": "node --test" } }
