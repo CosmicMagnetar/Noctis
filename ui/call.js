@@ -42,20 +42,38 @@
     d.setAttribute('aria-modal', 'true');
     d.setAttribute('aria-labelledby', 'c-name');
     d.innerHTML = `<div class="c-back"></div>
+      <div class="c-heading">Noctis <span>Voice call</span></div>
       <div class="c-stage"><div class="c-ring"></div><div class="c-portrait" id="c-portrait" aria-hidden="true"></div></div>
-      <div class="c-info"><h2 id="c-name"></h2><p id="c-task"></p><p class="c-state" id="c-state" role="status"></p></div>
-      <div class="c-caps" id="c-caps" aria-live="polite"></div>
+      <div class="c-info"><h2 id="c-name"></h2><p id="c-task"></p><p class="c-state" id="c-state" role="status"></p>
+        <canvas id="c-wave" width="480" height="48" aria-hidden="true"></canvas></div>
+      <section class="c-transcript"><h3>Transcript</h3><div class="c-caps" id="c-caps" aria-live="polite"></div></section>
       <div class="c-voice-setup">
+        <button type="button" class="btn" id="c-pause" aria-pressed="false">Longer pauses</button>
+        <button type="button" class="btn" id="c-draft" hidden>Continue in Chat</button>
         <button type="button" class="btn" id="c-retry-mic" hidden>Retry microphone</button>
         <button type="button" class="btn" id="c-voice-setup" hidden>Set up call microphone</button>
       </div>
       <form class="c-type" id="c-type" autocomplete="off"><input id="c-input" maxlength="2000" aria-label="Type instead of speaking" placeholder="Or type here"><button class="c-btn small" aria-label="Send"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button></form>
       <div class="c-bar">
-        <button type="button" class="c-btn" id="c-mute" aria-pressed="false" aria-label="Mute microphone"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5"/><path class="slash" d="M3 3l14 14"/></svg></button>
-        <button type="button" class="c-btn end" id="c-end" aria-label="End call"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 12.2c4.4-4.6 10.600-4.600 15 0l-1.900 2.100-3.300-1.200-.3-2.200a8 8 0 0 0-4 0l-.3 2.200-3.300 1.200z"/></svg></button>
-        <button type="button" class="c-btn" id="c-panel" aria-label="Open its work panel"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.500" width="14" height="13" rx="2"/><path d="M6 8h8M6 12h5"/></svg></button>
+        <button type="button" class="c-btn" id="c-mute" aria-pressed="false" aria-label="Mute microphone"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5"/><path class="slash" d="M3 3l14 14"/></svg><span>Mute</span></button>
+        <button type="button" class="c-btn end" id="c-end" aria-label="End call"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 12.2c4.4-4.6 10.600-4.600 15 0l-1.900 2.100-3.300-1.200-.3-2.200a8 8 0 0 0-4 0l-.3 2.200-3.300 1.200z"/></svg><span>End</span></button>
+        <button type="button" class="c-btn" id="c-panel" aria-label="Open its work panel"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.500" width="14" height="13" rx="2"/><path d="M6 8h8M6 12h5"/></svg><span>Work</span></button>
       </div>`;
     document.body.append(d);
+    $('c-pause').addEventListener('click', () => {
+      call.longPause = !call.longPause;
+      $('c-pause').setAttribute('aria-pressed', String(call.longPause));
+    });
+    $('c-draft').addEventListener('click', () => {
+      const request = $('c-input').value.trim() || call.lastRequest;
+      if (!request) return;
+      const draft = $('composer-input').value;
+      close();
+      window.kaizen.compose(draft ? draft + '\n\n' + request : request);
+    });
+    $('c-input').addEventListener('input', () => {
+      $('c-draft').hidden = !($('c-input').value.trim() || call.lastRequest);
+    });
     $('c-end').addEventListener('click', close);
     $('c-voice-setup').addEventListener('click', () => { close(); window.kaizen?.openVoiceSettings(); });
     $('c-mute').addEventListener('click', () => setMuted(!call.muted));
@@ -66,6 +84,7 @@
       mine.micError = '';
       mine.lastInputNote = '';
       mine.noSr = false;
+      mine.missedSpeech = 0;
       setState('connecting');
       try { await mine.audio?.resume(); } catch { /* unavailable context is handled by listen */ }
       await openEar();
@@ -98,9 +117,22 @@
     s.setProperty('--col', String(i % 3));
     s.setProperty('--row', String(Math.floor(i / 3)));
   }
+  function drawWave(samples) {
+    const canvas = $('c-wave');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#efbd78';
+    for (let i = 0; i < 60; i++) {
+      const height = samples ? Math.min(46, 4 + Math.abs(samples[i * 4]) * 180) : 4;
+      ctx.fillRect(i * 8, 24 - height / 2, 4, height);
+    }
+  }
   function setState(s) {
     if (!call) return;
     call.state = s;
+    drawWave();
+    $('c-pause').hidden = call.preview || !(call.ear?.buffered || (stt !== 'none' && (!SR || call.noSr)));
     call.stateAt = performance.now();
     $('call').dataset.state = s;
     // The 3D office moves the caller's mouth while they speak.
@@ -153,8 +185,10 @@
     const want = VOICE[char] || VOICE.other;
     const expressive = pool.find((v) => want.names.some((name) => v.name.includes(name)) && /enhanced|premium|natural|neural/i.test(v.name));
     if (expressive) return expressive;
+    const natural = pool.find((v) => /enhanced|premium|natural|neural/i.test(v.name));
+    if (natural) return natural;
     for (const n of want.names) { const v = pool.find((x) => x.name.includes(n)); if (v) return v; }
-    return pool.find((voice) => /enhanced|premium|natural/i.test(voice.name)) || pool.find((voice) => voice.default) || pool[0];
+    return pool.find((voice) => voice.default) || pool[0];
   }
   // One sentence through the system voice; resolves when it is over or stopped.
   function sayBrowser(line, signal) {
@@ -195,6 +229,7 @@
       const mine = call;
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
+      mine.playback = audio;
       audio.playbackRate = kaiRate(mine);
       const context = call.audio;
       let source;
@@ -208,6 +243,7 @@
         source?.disconnect();
         audio.onplaying = audio.onended = audio.onerror = null;
         audio.pause();
+        if (mine.playback === audio) mine.playback = null;
         URL.revokeObjectURL(url);
         if (call === mine) face('rest');
         done(played);
@@ -229,6 +265,7 @@
           clearInterval(mouthTimer);
           mouthTimer = setInterval(() => {
             analyser.getFloatTimeDomainData(samples);
+            drawWave(samples);
             let energy = 0;
             for (const sample of samples) energy += sample * sample;
             const rms = Math.sqrt(energy / samples.length);
@@ -249,7 +286,8 @@
   // Speak a reply in conversational phrases, fetching the next while this one plays, so the first words
   // come quickly. Stops as soon as the turn moves on (barge-in, tap, a new message, hang-up).
   function speak(text, then) {
-    const parts = S.speechChunks(text);
+    // Synthesize local speech one sentence at a time so each gets its own pace and inflection.
+    const parts = call.localVoice ? S.sentences(text, 220) : S.speechChunks(text);
     const mine = call;
     const turn = call.turn;
     call.say?.abort();
@@ -258,6 +296,7 @@
     const live = () => call === mine && call.turn === turn && !ctl.signal.aborted;
     if (window.speechSynthesis) speechSynthesis.cancel();
     call.playStart = performance.now();
+    call.lastSpoken = text;
     setState('speaking');
     (async () => {
       let next = parts.length ? voiceLine(parts[0], ctl.signal) : null;
@@ -294,11 +333,22 @@
   // ---------- barge-in ----------
   // The microphone stays open for the call with echo cancellation; a small voice-activity detector
   // (speech.js) decides when the person is talking over the agent.
-  async function openEar() {
+  // Quiet the reply during likely speech. A short noise releases it without losing the turn.
+  function duckReply(mine, active) {
+    if (mine.playback) mine.playback.volume = active ? 0.12 : 1;
+  }
+
+  function openEar() {
     if (!call || call.muted || call.ear || !navigator.mediaDevices?.getUserMedia || !call.audio || !S) return;
     const mine = call;
     const ear = { stream: null, stop() { if (mine.ear === ear) mine.ear = null; } };
     call.ear = ear;
+    // Every reconnect owns its permission request, even during a spoken reply.
+    ear.ready = connectEar(mine, ear);
+    return ear.ready;
+  }
+
+  async function connectEar(mine, ear) {
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -311,9 +361,15 @@
       return;
     }
     if (call !== mine || mine.ear !== ear) return stream.getTracks().forEach((t) => t.stop());
+    // Mute and hang-up must release the device even while voice setup is pending.
+    ear.stop = () => {
+      if (mine.ear === ear) mine.ear = null;
+      stream.getTracks().forEach((track) => track.stop());
+    };
     mine.micError = '';
     for (const track of stream.getAudioTracks()) track.addEventListener('ended', () => {
       if (call !== mine || mine.ear !== ear) return;
+      duckReply(mine, false);
       mine.micError = 'The microphone disconnected. Reconnect it, then choose Retry microphone.';
       if (['listening', 'connecting', 'transcribing'].includes(mine.state)) inputUnavailable(mine.micError, true);
       else {
@@ -324,6 +380,7 @@
     }, { once: true });
     const ac = mine.audio;
     await mine.voiceReady;
+    if (call !== mine || mine.ear !== ear) return;
     let worklet;
     if (stt !== 'none' && ac.audioWorklet) {
       try {
@@ -334,16 +391,21 @@
     if (call !== mine || mine.ear !== ear) return stream.getTracks().forEach((t) => t.stop());
     const source = ac.createMediaStreamSource(stream);
     if (worklet) {
-      const capture = S.voiceCapture(ac.sampleRate);
+      const capture = S.voiceCapture(ac.sampleRate, S.callDetector(ac.sampleRate));
       let pending = false;
+      let playbackText;
       worklet.port.onmessage = async ({ data: frame }) => {
         if (call !== mine || mine.ear !== ear || pending) return;
         const now = performance.now();
         const playing = mine.state === 'speaking';
         const active = playing || ['listening', 'ringing'].includes(mine.state)
           || (mine.state === 'thinking' && now - mine.stateAt > 650);
-        const result = capture.push(frame, { active, playing, sinceStart: now - (mine.playStart || 0) });
-        if (result?.started) interrupt(true);
+        const result = capture.push(frame, { active, playing, pauseMs: mine.longPause ? 1600 : 750, sinceStart: now - (mine.playStart || 0) });
+        if (playing) duckReply(mine, capture.ducking);
+        if (result?.started) {
+          playbackText = playing ? mine.lastSpoken : undefined;
+          interrupt(true);
+        }
         if (!result?.audio) return;
         const turn = mine.turn;
         pending = true;
@@ -354,9 +416,12 @@
         try {
           const body = S.voiceWav(result.audio, ac.sampleRate);
           const j = await api('/api/voice/transcribe', { method: 'POST', body, rawBody: true, signal: ctl.signal, headers: { 'content-type': body.type } });
-          if (valid()) { if (j.text) heard(j.text); else listen(); }
+          if (valid()) {
+            if (S.isPlaybackEcho(j.text, playbackText)) listen();
+            else receiveTranscript(j.text);
+          }
         } catch {
-          if (valid() && !ctl.signal.aborted) { caption('note', 'Could not transcribe that. Speak again or type.'); listen(); }
+          if (valid() && !ctl.signal.aborted) receiveTranscript('');
         } finally {
           pending = false;
           ear.transcribing = null;
@@ -380,7 +445,8 @@
       return;
     }
     const an = ac.createAnalyser();
-    an.fftSize = 1024;
+    const detect = S.callDetector(ac.sampleRate);
+    an.fftSize = 2 ** Math.ceil(Math.log2(ac.sampleRate * 0.032));
     source.connect(an);
     const buf = new Float32Array(an.fftSize);
     let st = S.vadInit();
@@ -398,7 +464,12 @@
       const r = S.vadStep(st, { rms: Math.sqrt(sum / buf.length), dt: Math.min(now - last, 75), active, playing: speaking, sinceStart: now - (call.playStart || 0) });
       last = now;
       st = r.state;
-      if (r.barge) interrupt();
+      if (speaking && canRecognize()) duckReply(mine, S.shouldDuck(st));
+      const speech = detect(active ? buf : null);
+      if (r.barge && canRecognize()) {
+        if (speech) interrupt();
+        else st = S.vadInit();
+      }
     }, 50);
     ear.stream = stream;
     if (mine.state === 'speaking') setState('speaking');
@@ -409,6 +480,8 @@
   function stopMic() { const m = mic; mic = null; m?.stop(); }
   function setMuted(on) {
     call.muted = on;
+    if (on) duckReply(call, false);
+    $('c-mute').querySelector('span').textContent = on ? 'Unmute' : 'Mute';
     $('c-mute').setAttribute('aria-pressed', on);
     $('c-mute').setAttribute('aria-label', on ? 'Unmute microphone' : 'Mute microphone');
     if (on) {
@@ -418,6 +491,7 @@
       else if (call.state === 'speaking') setState('speaking');
     } else {
       call.micError = '';
+      call.missedSpeech = 0;
       if (call.state === 'idle') {
         setState('connecting');
         const mine = call;
@@ -430,11 +504,12 @@
     if (!call) return;
     stopMic();
     if (call.muted) return setState('idle');
-    if (call.ear && !call.ear.stream && call.captureReady) {
+    if (call.ear && !call.ear.stream) {
       const mine = call;
       setState('connecting');
-      void mine.captureReady.then(() => {
-        if (call === mine && mine.state === 'connecting') listen();
+      const ear = mine.ear;
+      void ear.ready.then(() => {
+        if (call === mine && (!mine.ear || mine.ear === ear) && mine.state === 'connecting') listen();
       });
       return;
     }
@@ -455,26 +530,56 @@
     $('c-voice-setup').hidden = retry || Boolean(window.kaizen?.isDevice());
     setState('idle');
   }
+  function receiveTranscript(value) {
+    const text = typeof value === 'string' ? value.trim() : '';
+    if (text) return heard(text);
+    // Only count actual transcription attempts. Waiting in silence is normal.
+    call.missedSpeech = (call.missedSpeech || 0) + 1;
+    if (call.missedSpeech >= 3) {
+      call.micError = 'Could not hear clear speech. Retry the microphone or type.';
+      return inputUnavailable(call.micError, true);
+    }
+    if (call.missedSpeech === 1) caption('note', 'Could not transcribe that. Speak again or type.');
+    listen();
+  }
   function hearSr() {
     const r = new SR();
     const mine = call;
     let text = '';
     let line = null;
     let failed = '';
+    const started = performance.now();
     r.lang = navigator.language || 'en-US';
     r.interimResults = true;
     const me = { stop: () => { try { r.abort(); } catch { /* not started */ } } };
     mic = me;
-    r.onresult = (e) => { text = [...e.results].map((x) => x[0].transcript).join(''); line ??= caption('you', '', 'live'); line.textContent = text; };
+    r.onresult = (e) => {
+      if (call !== mine || mic !== me) return;
+      const results = Array.from(e.results);
+      text = results.filter((x) => x.isFinal).map((x) => x[0].transcript).join('').trim();
+      line ??= caption('you', '', 'live');
+      line.textContent = results.map((x) => x[0].transcript).join('');
+    };
     r.onerror = (e) => { failed = e.error; };
     r.onend = () => {
       line?.remove();
       if (call !== mine || mic !== me) return;
       mic = null;
-      if (text.trim()) return heard(text.trim());
-      if (failed === 'network' || failed === 'service-not-allowed' || failed === 'language-not-supported') { call.noSr = true; return listen(); }
+      if (text && !failed) return heard(text);
       if (failed === 'not-allowed' || failed === 'audio-capture') return inputUnavailable('The microphone is blocked. Allow it in browser or system settings, then retry.', true);
-      setTimeout(() => { if (call === mine && call.state === 'listening') listen(); }, 350);
+      // Some browsers repeatedly end recognition immediately without an error.
+      mine.quickEnds = performance.now() - started < 1000 ? (mine.quickEnds || 0) + 1 : 0;
+      if ((failed && failed !== 'no-speech') || mine.quickEnds >= 3) {
+        mine.quickEnds = 0;
+        mine.noSr = true;
+        return listen();
+      }
+      const turn = mine.turn;
+      const retry = { stop: () => clearTimeout(timer) };
+      const timer = setTimeout(() => {
+        if (call === mine && mic === retry && mine.turn === turn && mine.state === 'listening') listen();
+      }, 350);
+      mic = retry;
     };
     setState('listening');
     try { r.start(); } catch { call.noSr = true; listen(); }
@@ -495,14 +600,20 @@
     const an = ac.createAnalyser();
     const source = ac.createMediaStreamSource(stream);
     source.connect(an);
-    const buf = new Uint8Array(an.fftSize);
+    an.fftSize = 2 ** Math.ceil(Math.log2(ac.sampleRate * 0.032));
+    const buf = new Float32Array(an.fftSize);
+    const detect = S.callDetector(ac.sampleRate);
     let got = false;
     let quiet = 0;
     let keep = true;
     const stop = () => { if (rec.state !== 'inactive') rec.stop(); };
     const me = { stop: () => { keep = false; stop(); } };
     mic = me;
-    const iv = setInterval(() => { an.getByteTimeDomainData(buf); let sum = 0; for (const v of buf) sum += (v - 128) * (v - 128); if (Math.sqrt(sum / buf.length) > 6) { got = true; quiet = 0; } else if (got && (quiet += 100) > 1200) stop(); }, 100);
+    const iv = setInterval(() => {
+      an.getFloatTimeDomainData(buf);
+      if (detect(buf)) { got = true; quiet = 0; }
+      else if (got && (quiet += 32) > (mine.longPause ? 1600 : 1200)) stop();
+    }, 32);
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     rec.onstop = async () => {
       clearInterval(iv);
@@ -519,11 +630,10 @@
       try {
         const blob = new Blob(chunks, { type: (rec.mimeType || 'audio/webm').split(';')[0] });
         const j = await api('/api/voice/transcribe', { method: 'POST', body: blob, signal: ctl.signal, rawBody: true, headers: { 'content-type': blob.type } });
-        if (call === mine && mine.turn === turn && !mine.muted) { if (j.text) heard(j.text); else listen(); }
+        if (call === mine && mic === pending && mine.turn === turn && !mine.muted) receiveTranscript(j.text);
       } catch {
         if (call === mine && mine.turn === turn && !mine.muted && !ctl.signal.aborted) {
-          caption('note', 'Could not transcribe that. Speak again or type.');
-          listen();
+          receiveTranscript('');
         }
       } finally {
         if (mic === pending) mic = null;
@@ -544,16 +654,22 @@
     call.ask?.abort();
     call.say?.abort();
     if (window.speechSynthesis) speechSynthesis.cancel();
+    mine.quickEnds = 0;
+    mine.missedSpeech = 0;
+    mine.lastRequest = text;
+    $('c-draft').hidden = false;
     caption('you', text);
     setState('thinking');
     const ac = new AbortController();
     call.ask = ac;
     try {
-      const j = await api('/api/call', { method: 'POST', signal: ac.signal, body: JSON.stringify({ who: call.id, name: call.name, plan: call.plan, text, history: call.history }) });
+      const history = mine.history.map(({ role, text }) => ({ role, text: String(text ?? '').slice(0, 400) }));
+      const j = await api('/api/call', { method: 'POST', signal: ac.signal, body: JSON.stringify({ who: call.id, name: call.name, plan: call.plan, text, history }) });
       // A reply to something already talked over is dropped.
       if (call !== mine || call.turn !== turn) return;
       call.ask = null;
       call.history.push({ role: 'user', text }, { role: 'kai', text: j.text });
+      call.history = call.history.slice(-8);
       caption('them', j.text || '…');
       if (j.relayed) caption('note', `Passed on for its next check-in: ${j.relayed}`, 'good');
       if (j.notRelayed) caption('note', 'It is not working right now, so nothing was passed on. Tell Kai in Chat to act on it.');
@@ -575,14 +691,18 @@
     $('call').hidden = false;
     $('call').style.setProperty('--hue', c.hue);
     $('c-portrait').dataset.char = c.char;
+    delete $('c-name').dataset.time;
     $('c-name').textContent = c.name;
-    $('c-task').textContent = c.preview ? 'Voice preview · microphone off' : [c.task, c.status].filter(Boolean).join(' · ') || 'Free, at its desk';
+    $('c-task').textContent = c.preview ? 'Voice preview · microphone off' : [c.task, c.status].filter(Boolean).join(' · ') || (c.id === 'kai' ? 'Coding assistant' : 'Available');
     $('c-mute').hidden = $('c-panel').hidden = $('c-type').hidden = Boolean(c.preview);
     $('c-end').setAttribute('aria-label', c.preview ? 'Close preview' : 'End call');
     $('c-caps').innerHTML = '';
     $('c-voice-setup').hidden = true;
     $('c-retry-mic').hidden = true;
     $('c-input').value = '';
+    $('c-draft').hidden = true;
+    $('c-pause').setAttribute('aria-pressed', 'false');
+    $('c-mute').querySelector('span').textContent = 'Mute';
     $('c-mute').setAttribute('aria-pressed', 'false');
     $('c-mute').setAttribute('aria-label', 'Mute microphone');
     setState('ringing');
@@ -596,6 +716,7 @@
     if (c.preview) {
       mine.voiceProfile = c.engineInfo.profile;
       const selected = c.engineInfo.engines?.find((engine) => engine.id === c.engineInfo.order?.[0]);
+      mine.localVoice = Boolean(selected?.local);
       if (!mine.voiceProfile?.voice && selected?.local) mine.tts = 'server';
       const voice = voiceFor('kai', mine.voiceProfile?.voice);
       caption('note', mine.tts === 'server' ? selected.label : voice ? `Installed voice · ${voice.name}` : 'No installed voice is available.');
@@ -606,12 +727,13 @@
     }
     stt = 'none';
     mine.voiceReady = api('/api/voice').then((v) => { if (call === mine) stt = v.stt || 'none'; }).catch(() => {});
-    mine.captureReady = openEar().finally(() => { mine.captureReady = null; });
+    openEar();
     Promise.allSettled([
       mine.voiceReady,
       api('/api/voice/engines').then((v) => {
         if (call !== mine) return;
         mine.voiceProfile = v.profile;
+        mine.localVoice = Boolean(v.engines?.find((engine) => engine.id === v.order?.[0])?.local);
         if (v.order?.length && !(mine.char === 'kai' && mine.voiceProfile?.voice)) mine.tts = 'server';
       }),
     ]).finally(() => {
@@ -620,7 +742,7 @@
         const hi = c.id === 'kai' ? 'Hey, I’m Kai. What are we working on today?' : c.task ? `Hi, ${c.name} here. Ask me about ${c.task.length > 60 ? 'what I am doing' : c.task}.` : `Hi, ${c.name} here. I am free right now.`;
         caption('them', hi);
         speak(hi, listen);
-      }, reduce.matches ? 100 : 1100);
+      }, reduce.matches ? 100 : 250);
     });
     const t0 = Date.now();
     clearInterval(clock);

@@ -161,6 +161,7 @@ test('the speak route refuses bad input, speaks through a local engine, and neve
   const old = { ...process.env };
   process.env.CHATTERBOX_URL = `http://127.0.0.1:${(engine.address() as { port: number }).port}`;
   process.env.KOKORO_URL = 'http://127.0.0.1:9';
+  process.env.NOCTIS_KOKORO_JS = '0'; // Exercise the server-only fallback even with the optional package installed.
   process.env.HUME_API_KEY = key;
   delete process.env.ELLERY_TTS;
   const post = (body: string) => fetch(`${base}/api/voice/speak`, { method: 'POST', headers: h, body });
@@ -212,7 +213,9 @@ test('the speak route refuses bad input, speaks through a local engine, and neve
 const S = (() => {
   new Function(readFileSync('ui/speech.js', 'utf8'))();
   return (globalThis as any).kaizenSpeech as {
-    voiceCapture: (rate: number) => { push: (frame: Float32Array, options: { active: boolean; playing?: boolean; sinceStart?: number }) => { started?: boolean; audio?: Float32Array[] } | undefined };
+    isPlaybackEcho: (transcript: string, reply?: string) => boolean;
+    callDetector: (rate: number) => (frame: Float32Array | null) => boolean;
+    voiceCapture: (rate: number, detector?: (frame: Float32Array | null) => boolean) => { readonly ducking: boolean; push: (frame: Float32Array, options: { active: boolean; pauseMs?: number; playing?: boolean; sinceStart?: number }) => { started?: boolean; audio?: Float32Array[] } | undefined };
     voiceWav: (frames: Float32Array[], rate: number) => Blob;
     speechChunks: (t: string, max?: number) => string[]; sentences: (t: string, max?: number) => string[]; vadInit: () => any; vadStep: (s: any, i: any) => { state: any; barge: boolean } };
 })();
@@ -279,4 +282,94 @@ test('continuous capture saves speech before the interruption and ends after sil
   assert.equal(wav.readUInt32LE(24), 16000);
   assert.equal(wav.readUInt32LE(40), wav.length - 44);
   assert.equal(wav.readInt16LE(44 + audio!.indexOf(onset) * 512 * 2), Math.round(0.12 * 32767));
+});
+
+test('longer pauses keep a thought together through a one second gap', () => {
+  const capture = S.voiceCapture(16000);
+  const options = { active: true, pauseMs: 1600 };
+  const sound = new Float32Array(512).fill(0.18);
+  const quiet = new Float32Array(512);
+  for (let i = 0; i < 20; i++) capture.push(sound, options);
+  for (let i = 0; i < 32; i++) assert.equal(capture.push(quiet, options), undefined);
+  capture.push(sound, options);
+  for (let i = 0; i < 49; i++) assert.equal(capture.push(quiet, options), undefined);
+  assert.ok(capture.push(quiet, options)?.audio);
+});
+
+test('the reply quiets before interruption and recovers after a brief noise', () => {
+  const capture = S.voiceCapture(16000);
+  const loud = new Float32Array(512).fill(0.14);
+  const quiet = new Float32Array(512);
+  const playing = { active: true, playing: true, sinceStart: 900 };
+  for (let i = 0; i < 3; i++) assert.equal(capture.push(loud, playing), undefined);
+  assert.equal(capture.ducking, true);
+  for (let i = 0; i < 6; i++) assert.equal(capture.push(quiet, playing), undefined);
+  assert.equal(capture.ducking, false);
+  for (let i = 0; i < 6; i++) assert.equal(capture.push(loud, playing), undefined);
+  assert.equal(capture.push(loud, playing)?.started, true);
+});
+
+test('playback leakage does not mask a quieter interruption or enter its recording during lockout', () => {
+  const capture = S.voiceCapture(16000);
+  const playing = { active: true, playing: true };
+  const echo = new Float32Array(512).fill(0.025);
+  for (let i = 0; i < 60; i++) assert.equal(capture.push(echo, playing), undefined);
+  const burst = new Float32Array(512).fill(0.15);
+  for (let i = 0; i < 6; i++) assert.equal(capture.push(burst, { ...playing, sinceStart: i * 32 }), undefined);
+  const voice = new Float32Array(512).fill(0.07);
+  for (let i = 0; i < 6; i++) assert.equal(capture.push(voice, playing), undefined);
+  assert.ok(capture.push(voice, playing)?.started);
+  const silence = new Float32Array(512);
+  for (let i = 0; i < 23; i++) capture.push(silence, { active: true });
+  const audio = capture.push(silence, { active: true })?.audio;
+  assert.equal(audio?.[0], voice);
+  assert.equal(audio?.length, 31);
+});
+
+test('brief gaps preserve speech progress without counting as speech', () => {
+  const tap = { rms: 0.2, ms: 100 };
+  const gap = { rms: 0.001, ms: 150 };
+  assert.equal(run([tap, gap, tap, gap, tap]), 0);
+  assert.equal(run([tap, gap, tap, gap, tap, tap]), 1);
+});
+
+test('call detection rejects noise and captures one voiced turn across microphone sample rates', () => {
+  for (const rate of [16000, 44100, 48000]) {
+    const size = Math.round(rate * 0.032);
+    const capture = S.voiceCapture(rate, S.callDetector(rate));
+    let seed = 17;
+    for (const kind of ['silence', 'hum', 'static', 'clicks']) {
+      for (let i = 0; i < 90; i++) {
+        const frame = Float32Array.from({length: size}, (_, j) => {
+          seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+          const noise = (seed / 2 ** 32 - 0.5) * 0.2;
+          if (kind === 'hum') return 0.12 * Math.sin(2 * Math.PI * 60 * (i * size + j) / rate);
+          return kind === 'static' || (kind === 'clicks' && i % 9 === 0) ? noise : 0;
+        });
+        assert.equal(capture.push(frame, { active: true }), undefined, kind);
+      }
+    }
+    let starts = 0;
+    let turns = 0;
+    for (let i = 0; i < 85; i++) {
+      const frame = Float32Array.from({ length: size }, (_, j) => {
+        const t = (i * size + j) / rate;
+        const a = 2 * Math.PI * (135 * t + 9 * t * t);
+        return i < 38 ? 0.13 * (0.65 + 0.35 * Math.sin(t * 30)) *
+          (Math.sin(a) + 0.4 * Math.sin(3 * a) + 0.3 * Math.sin(5 * a)) : 0;
+      });
+      const event = capture.push(frame, { active: true });
+      if (event?.started) starts++;
+      if (event?.audio) turns++;
+    }
+    assert.deepEqual([starts, turns], [1, 1]);
+  }
+});
+
+test('only matching phrases from active playback are ignored', () => {
+  const reply = 'Hey, what are we working on today?';
+  assert.ok(S.isPlaybackEcho('What are we working on today.', reply));
+  assert.equal(S.isPlaybackEcho('What are we working on today?'), false);
+  assert.equal(S.isPlaybackEcho('Wait, stop!', reply), false);
+  assert.equal(S.isPlaybackEcho('What are we doing next?', reply), false);
 });

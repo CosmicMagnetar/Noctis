@@ -127,7 +127,7 @@ When the person answers your questions (often with option numbers), act on the a
 
 export function managerPrompt(message: string, history: Turn[], memory: string, voice = false, fuel?: string, record?: string): string {
   // Fuel and the record change turn to turn, so they travel with the message and the system prompt stays cacheable.
-  return withVoice(`Project notes:\n${memory.slice(0, 3000) || '(none yet)'}\n\n${fuel ? `Agent fuel now:\n${fuel}\n\n` : ''}${record ? `${record.slice(0, 2500)}\n\n` : ''}${conversation(message, history)}`, voice);
+  return withVoice(`Project notes:\n${memory.slice(0, 3000) || '(none yet)'}\n\n${fuel ? `Agent fuel now:\n${fuel}\n\n` : ''}${record ? `${record.slice(0, 2500)}\n\n` : ''}${conversation(message, history)}`, voice, message);
 }
 
 export function conversation(message: string, history: Turn[]): string {

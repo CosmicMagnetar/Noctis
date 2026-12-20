@@ -3,7 +3,7 @@
    any part and any colour while a live 3D chibi turns and poses. Every change saves to
    ~/.kaizen/looks.json through /api/looks, and the office redresses that agent where it stands. */
 import { cast, chibiKit, lookOf, setLooks, setOffice, officeSettings, THREE } from './office3d.js';
-import { CHIBI_PARTS, makeChibi } from './chibi.js';
+import { CHIBI_PARTS, CHIBI_LOOKS, makeChibi, REACTION_LABELS } from './chibi.js';
 
 const T = () => window.kaizenTeam;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -39,13 +39,17 @@ const SWATCHES = {
   innerColor: ['#f3f1ee', '#1c1d24', '#b5502f', '#2a4fb0', '#3fd6c8', '#3fdc8a', '#e0b040'],
   glassesColor: ['#3a2a3e', '#1d1d24', '#8a5a2b', '#c9a227', '#c0c4cc', '#e05a7a', '#3a8fd8'],
 };
-const POSES = { idle: 'Idle', wave: 'Wave', hop: 'Hop', nod: 'Nod', walk: 'Walk', cheer: 'Cheer', type: 'Type', think: 'Think', sitFloor: 'Sit' };
+const POSES = { idle: 'Idle', ...REACTION_LABELS, walk: 'Walk', hop: 'Hop', nod: 'Nod', think: 'Think' };
 const HEX = /^#[0-9a-f]{6}$/i;
 
-let who = 'kai', look = null, names = {}, savedLooks = {}, timer = 0, preview = null, tab = 'face', pose = 'idle';
+let who = 'kai', look = null, names = {}, savedLooks = {}, preview = null, tab = 'face', pose = 'idle', framing = 'full';
+
+const pending = new Map();
+let writes = Promise.resolve();
 
 async function agentsList() {
   const list = new Map([['you', 'You'], ['kai', 'Kai']]);
+  for (const id of Object.keys(CHIBI_LOOKS)) if (!list.has(id) && id !== 'other') list.set(id, id === 'opencode' ? 'OpenCode' : cap(id));
   try {
     for (const a of await T().agents()) if (a.installed && a.id !== 'ollama') { list.set(a.id, a.name); names[a.id] = a.name; }
   } catch { /* offline: the defaults are enough */ }
@@ -76,10 +80,14 @@ async function render() {
   host.innerHTML = `<h3 class="lk-title">Office characters</h3>
     <p class="note">Dress yourself and each agent for the 3D office. Changes save as you go.</p>
     <div class="mb-chips lk-who" role="group" aria-label="Agent">${[...list].map(([id, name]) =>
-      `<button type="button" data-lwho="${esc(id)}" aria-pressed="${id === who}">${esc(name)}</button>`).join('')}</div>
+      `<button type="button" data-lwho="${esc(id)}" aria-pressed="${id === who}">${id === 'kai' ? '<span class="kai-face face" data-char="kai" aria-hidden="true"></span>' : `<img src="/studio/character-${Object.hasOwn(CHIBI_LOOKS, id) ? id : 'other'}.webp" alt="" width="36" height="36">`}${esc(name)}</button>`).join('')}</div>
     <div class="mb lk">
       <div class="mb-preview"><div class="lk-stage" id="lk-stage" role="img" aria-label="${esc(list.get(who) || who)} in 3D"></div>
-        <div class="mb-chips lk-poses" role="group" aria-label="Pose">${Object.entries(POSES).map(([k, l]) =>
+        <div class="mb-chips lk-camera" role="group" aria-label="Preview framing">
+          <button type="button" data-lframe="full" aria-pressed="${framing === 'full'}">Full body</button>
+          <button type="button" data-lframe="close" aria-pressed="${framing === 'close'}">Close-up</button>
+        </div>
+        <div class="mb-chips lk-poses" role="group" aria-label="Preview reaction">${Object.entries(POSES).map(([k, l]) =>
           `<button type="button" data-lpose="${k}" aria-pressed="${pose === k}">${l}</button>`).join('')}</div>
         <button type="button" class="btn" id="lk-reset"${savedLooks[who] ? '' : ' disabled'}>Back to default</button></div>
       <div class="mb-controls">
@@ -96,6 +104,11 @@ async function render() {
     host.querySelectorAll('[data-lpose]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     preview?.ch?.setState(pose);
   }));
+  host.querySelectorAll('[data-lframe]').forEach((b) => b.addEventListener('click', () => {
+    framing = b.dataset.lframe;
+    preview?.faceForward();
+    host.querySelectorAll('[data-lframe]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
   const tabs = [...host.querySelectorAll('[data-ltab]')];
   tabs.forEach((b, i) => {
     b.addEventListener('click', () => showTab(b.dataset.ltab));
@@ -105,7 +118,7 @@ async function render() {
     });
   });
   wirePanel(host);
-  host.querySelector('#lk-reset').addEventListener('click', () => save(null));
+  host.querySelector('#lk-reset').addEventListener('click', () => queueSave(who, null));
   wireRoom(host);
   await showPreview();
 }
@@ -141,20 +154,34 @@ function change(patch) {
   // Colour drags fire many times a second: redraw the preview at most once a frame, the office after a pause.
   cancelAnimationFrame(change.raf);
   change.raf = requestAnimationFrame(showPreview);
-  clearTimeout(timer);
-  timer = setTimeout(() => { setLooks(savedLooks); save(look); }, 400);
+  queueSave(who, look);
 }
 
-async function save(value) {
-  const msg = document.getElementById('lk-msg');
+function queueSave(agent, value) {
+  clearTimeout(pending.get(agent)?.timer);
+  const edit = { value };
+  pending.set(agent, edit);
+  if (!value) {
+    delete savedLooks[agent];
+    render();
+  }
+  edit.timer = setTimeout(() => {
+    writes = writes.then(() => save(agent, edit));
+  }, value ? 400 : 0);
+}
+
+async function save(agent, edit) {
+  if (pending.get(agent) !== edit) return;
   try {
-    const j = await T().api('/api/looks', { method: 'POST', body: JSON.stringify({ agent: who, look: value ? { ...value } : null }) });
-    savedLooks = j.looks || {};
+    await T().api('/api/looks', { method: 'POST', body: JSON.stringify({ agent, look: edit.value }) });
+    if (pending.get(agent) !== edit) return;
+    pending.delete(agent);
     setLooks(savedLooks);
-    if (msg) msg.textContent = value ? 'Saved.' : 'Back to the default look.';
-    if (!value) render();
+    const msg = document.getElementById('lk-msg');
+    if (who === agent && msg) msg.textContent = edit.value ? 'Saved.' : 'Back to the default look.';
   } catch (err) {
-    if (msg) msg.textContent = `Not saved: ${err.message || err}`;
+    const msg = document.getElementById('lk-msg');
+    if (pending.get(agent) === edit && who === agent && msg) msg.textContent = `Not saved: ${err.message || err}`;
   }
 }
 
@@ -177,22 +204,32 @@ function ensurePreview(host) {
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 20);
   camera.position.set(0, 1.05, 4.2);
   camera.lookAt(0, 0.78, 0);
-  const clock = new THREE.Clock();
-  const p = { host, renderer, scene, camera, clock, ch: null, raf: 0, stop() { cancelAnimationFrame(p.raf); p.ch?.dispose(); renderer.dispose(); renderer.domElement.remove(); } };
+  let lastFrame = performance.now();
+  const head = new THREE.Vector3();
+  const p = { host, renderer, scene, camera, ch: null, raf: 0, faceForward() { turn = 0; }, stop() { cancelAnimationFrame(p.raf); p.ch?.dispose(); renderer.dispose(); renderer.domElement.remove(); } };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Drag to turn the character; it turns slowly on its own otherwise.
-  let drag = null, turn = 0.5;
+  let drag = null, turn = framing === 'close' ? 0 : 0.5;
   renderer.domElement.addEventListener('pointerdown', (e) => { drag = e.clientX; renderer.domElement.setPointerCapture(e.pointerId); });
   renderer.domElement.addEventListener('pointermove', (e) => { if (drag === null) return; turn += (e.clientX - drag) * 0.012; drag = e.clientX; });
   renderer.domElement.addEventListener('pointerup', () => { drag = null; });
-  const tick = () => {
+  const tick = (time = performance.now()) => {
     p.raf = requestAnimationFrame(tick);
     if (!host.isConnected) { p.stop(); preview = null; return; }
     const w = host.clientWidth, h = host.clientHeight;
     if (w && h && (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()))) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-    const dt = Math.min(0.05, clock.getDelta());
-    if (!still && drag === null) turn += dt * 0.5;
+    const dt = Math.min(0.05, Math.max(0, (time - lastFrame) / 1000));
+    lastFrame = time;
+    if (!still && drag === null && framing === 'full') turn += dt * 0.5;
     if (p.ch) { p.ch.root.rotation.y = turn; p.ch.still = still; p.ch.update(dt); }
+    if (framing === 'close' && p.head) {
+      p.head.getWorldPosition(head);
+      camera.position.set(0, head.y + 0.14, 2.25);
+      camera.lookAt(0, head.y + 0.12, 0);
+    } else {
+      camera.position.set(0, 1.05, 4.2);
+      camera.lookAt(0, 0.78, 0);
+    }
     renderer.render(scene, camera);
   };
   tick();
@@ -204,12 +241,14 @@ async function showPreview() {
   const host = document.getElementById('lk-stage');
   if (!host) return;
   await cast();
+  if (!host.isConnected) return;
   const kit = chibiKit();
   if (!kit) { host.textContent = 'The characters did not load.'; return; }
   const p = ensurePreview(host);
   if (!p) { host.textContent = 'A 3D preview needs WebGL.'; return; }
   if (p.ch) { p.scene.remove(p.ch.root); p.ch.dispose(); }
-  p.ch = makeChibi(look, kit);
+  p.ch = makeChibi(look, kit, who);
+  p.head = p.ch.root.getObjectByName('head');
   p.ch.setState(pose);
   p.ch.update(0.016);
   p.scene.add(p.ch.root);
@@ -217,7 +256,14 @@ async function showPreview() {
 
 // Open with the mascot sheet; the office shows saved looks from the start.
 async function boot() {
-  try { savedLooks = (await T().api('/api/looks')).looks || {}; setLooks(savedLooks); } catch { /* older server */ }
+  try {
+    savedLooks = (await T().api('/api/looks')).looks || {};
+    for (const [agent, edit] of pending) {
+      if (edit.value) savedLooks[agent] = edit.value;
+      else delete savedLooks[agent];
+    }
+    setLooks(savedLooks);
+  } catch { /* older server */ }
   try { const o = (await T().api('/api/office')).office; if (o) { room = { ...o, colors: { ...(o.colors || {}) } }; setOffice(room); } } catch { /* older server */ }
 }
 window.kaizenLooks3d = { async open(id) { if (id) who = id; await boot(); await render(); } };

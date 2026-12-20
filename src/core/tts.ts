@@ -46,6 +46,7 @@ export function emotionFor(text: string, status = ''): Emotion {
   const s = status.toLowerCase();
   const t = text.toLowerCase();
   if (/fail|stuck|block|error|denied/.test(s) || /\b(sorry|stuck|can't|cannot|failed|failing|broke|error|blocked|problem)\b/.test(t)) return 'worried';
+  if (/\b(sad|disappointed|unfortunately|lost|let you down)\b/.test(t)) return 'sad';
   if (/pass|done|merged|complete/.test(s) || /\b(passed|passes|done|finished|works|great|nice|merged|shipped)\b/.test(t)) return 'happy';
   if (/!/.test(t) && t.length < 120) return 'excited';
   return 'calm';
@@ -138,15 +139,15 @@ export async function detectEngines(deps: TtsDeps = {}): Promise<EngineInfo[]> {
   const env = deps.env ?? process.env;
   const f = deps.fetch ?? fetch;
   const has = deps.hasModule ?? hasModule;
-  const key = [env.QWEN_TTS_URL, env.CHATTERBOX_URL, env.KOKORO_URL, ...Object.values(HOSTED).map((k) => Boolean(env[k]))].join('|');
+  const key = [env.NOCTIS_KOKORO_JS, env.QWEN_TTS_URL, env.CHATTERBOX_URL, env.KOKORO_URL, ...Object.values(HOSTED).map((k) => Boolean(env[k]))].join('|');
   if (!deps.fetch && cache && cache.key === key && Date.now() - cache.at < 60_000) return cache.list;
   const qwenUrl = qwenVoiceUrl(env);
   const [chatter, kokoroServer, qwen] = await Promise.all([reachable(f, `${chatterboxUrl(env)}/health`), reachable(f, `${kokoroUrl(env)}/v1/models`), qwenReady(f, qwenUrl)]);
-  const kokoroJs = has('kokoro-js');
+  const kokoroJs = env.NOCTIS_KOKORO_JS !== '0' && has('kokoro-js');
   const list: EngineInfo[] = [
     { id: 'qwen-tts', label: 'Qwen3-TTS VoiceDesign (local, expressive)', local: true, available: qwen, emotion: true, note: qwen ? qwenUrl : 'Run Qwen3-TTS VoiceDesign in vLLM-Omni and set QWEN_TTS_URL to its local address.' },
     { id: 'chatterbox', label: 'Chatterbox (local, emotion)', local: true, available: chatter, emotion: true, note: chatter ? chatterboxUrl(env) : 'start a Chatterbox TTS server, or set CHATTERBOX_URL' },
-    { id: 'kokoro', label: 'Kokoro 82M (local)', local: true, available: kokoroServer || kokoroJs, emotion: false, note: kokoroServer ? kokoroUrl(env) : kokoroJs ? 'kokoro-js' : 'npm i kokoro-js in Ellery\'s folder, or run Kokoro-FastAPI (KOKORO_URL)' },
+    { id: 'kokoro', label: 'Kokoro 82M (local)', local: true, available: kokoroServer || kokoroJs, emotion: false, note: kokoroServer ? kokoroUrl(env) : kokoroJs ? 'kokoro-js' : 'npm i kokoro-js in Noctis\'s folder, or run Kokoro-FastAPI (KOKORO_URL)' },
     { id: 'elevenlabs', label: 'ElevenLabs', local: false, available: Boolean(env[HOSTED.elevenlabs]), emotion: true, keyEnv: HOSTED.elevenlabs },
     { id: 'hume', label: 'Hume Octave', local: false, available: Boolean(env[HOSTED.hume]), emotion: true, keyEnv: HOSTED.hume },
     { id: 'openai', label: 'OpenAI TTS', local: false, available: Boolean(env[HOSTED.openai]), emotion: true, keyEnv: HOSTED.openai },
@@ -178,6 +179,35 @@ async function audioOf(r: Response, engine: EngineId, fallbackType: string): Pro
   return { audio, type: type.startsWith('audio/') ? type : fallbackType, engine };
 }
 
+// Small rate changes shape a phrase without switching speakers. Leave room for breaths.
+export function shapePhrase(samples: Float32Array, rate: number, request: SpeakRequest): Float32Array {
+  const first = samples.findIndex((v) => Math.abs(v) > 0.006);
+  if (first < 0) return samples;
+  let end = samples.length - 1;
+  while (end > first && Math.abs(samples[end]!) < 0.006) end--;
+  const start = Math.max(0, first - Math.round(rate * 0.06));
+  const stop = Math.min(samples.length, end + Math.round(rate * 0.14));
+  const lift = { happy: 0.055, excited: 0.075, calm: 0.012, neutral: 0, worried: -0.018, sad: -0.035 }[request.emotion];
+  const finish = /[?？]$/.test(request.text.trim()) ? 0.055 : -0.025;
+  const result = new Float32Array(Math.ceil((stop - start) * 1.12));
+  let length = 0;
+  for (let pos = start; pos < stop - 1;) {
+    const index = Math.floor(pos);
+    const mix = pos - index;
+    result[length++] = samples[index]! * (1 - mix) + samples[index + 1]! * mix;
+    const progress = Math.min(1, Math.max(0, (pos - first) / Math.max(1, end - first)));
+    pos += 1 + lift * Math.sin(Math.PI * progress) + finish * Math.max(0, (progress - 0.78) / 0.22);
+  }
+  // A phrase cut mid-wave can click where it meets silence or the next phrase.
+  const fade = Math.min(Math.round(rate * 0.003), Math.floor(length / 2));
+  for (let i = 0; i < fade; i++) {
+    const gain = i / fade;
+    result[i] = result[i]! * gain;
+    result[length - 1 - i] = result[length - 1 - i]! * gain;
+  }
+  return result.subarray(0, length);
+}
+
 let kokoroModel: Promise<any> | undefined;
 
 async function speakWith(id: EngineId, q: SpeakRequest, deps: TtsDeps, signal?: AbortSignal): Promise<Audio> {
@@ -206,10 +236,14 @@ async function speakWith(id: EngineId, q: SpeakRequest, deps: TtsDeps, signal?: 
         const r = await f(`${kokoroUrl(env)}/v1/audio/speech`, json({ model: 'kokoro', input: q.text, voice: p.kokoro, speed, response_format: 'mp3' }));
         return audioOf(r, id, 'audio/mpeg');
       }
+      if (env.NOCTIS_KOKORO_JS === '0') throw new TtsError('In-process Kokoro disabled');
       const load = deps.load ?? ((n: string) => import(n));
       kokoroModel ??= load('kokoro-js').then((m) => m.KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' }));
       const tts = await kokoroModel.catch((err) => { kokoroModel = undefined; throw err; });
+      signal?.throwIfAborted();
       const out = await tts.generate(q.text, { voice: p.kokoro, speed });
+      signal?.throwIfAborted();
+      if (out.audio instanceof Float32Array) out.audio = shapePhrase(out.audio, out.sampling_rate, q);
       return { audio: Buffer.from(out.toWav()), type: 'audio/wav', engine: id };
     }
     case 'elevenlabs': {

@@ -211,5 +211,7 @@
     el.innerHTML = svg(who, opts);
   }
 
-  window.kaizenFace = { svg, paint, portraitLayers, CAST, EXPRESSIONS, FOR_ACTIVITY, castOf: (h) => (h && CAST[h] ? h : 'other') };
+  const illustrated = new Set('kai claude codex opencode hermes you gemini aider goose qwen grok other'.split(' '));
+  const portrait = (id) => `/studio/character-${illustrated.has(id) ? id : 'other'}.webp`;
+  window.kaizenFace = { svg, paint, portrait, portraitLayers, CAST, EXPRESSIONS, FOR_ACTIVITY, castOf: (h) => (h && CAST[h] ? h : 'other') };
 })();

@@ -34,6 +34,61 @@
     return chunks;
   }
 
+  // Summarize each 32 ms microphone frame at 8 kHz, independent of device rate.
+  function acousticFrame(frame, rate) {
+    const x = new Float32Array(256);
+    const step = rate / 8000;
+    let energy = 0, crossings = 0, peak = 0;
+    for (let i = 0; i < x.length; i++) {
+      const start = Math.floor(i * step);
+      const stop = Math.max(start + 1, Math.floor((i + 1) * step));
+      for (let j = start; j < stop; j++) x[i] += (frame[j] || 0) / (stop - start);
+      energy += x[i] ** 2;
+      peak = Math.max(peak, Math.abs(x[i]));
+      if (i && x[i] * x[i - 1] < 0) crossings++;
+    }
+    const rms = Math.sqrt(energy / x.length);
+    let periodicity = 0;
+    if (rms > 0.001) {
+      for (let lag = 20; lag <= 112; lag += 2) {
+        let dot = 0, power = 0;
+        for (let i = lag; i < x.length; i += 2) {
+          dot += x[i] * x[i - lag];
+          power += x[i] ** 2 + x[i - lag] ** 2;
+        }
+        periodicity = Math.max(periodicity, 2 * dot / (power || 1));
+      }
+    }
+    return [rms, crossings / 256, periodicity, peak / (rms || 1)];
+  }
+
+  function speechFeatures(frames) {
+    const mean = frames[0].map((_, i) => frames.reduce((s, f) => s + f[i], 0) / frames.length);
+    const spread = mean.map((m, i) => Math.sqrt(frames.reduce((s, f) => s + (f[i] - m) ** 2, 0) / frames.length));
+    return [1, mean[1], mean[2], mean[3] / 4, spread[0] / (mean[0] || 1), spread[1], spread[2], spread[3] / 4];
+  }
+
+  // Logistic voice detector trained and adapted by scripts/train-call-vad.mjs.
+  const callWeights = [-16.661461, -7.814619, 13.009246, 6.996019, 15.2221, 5.358748, 3.354734, 1.629624];
+  function callDetector(rate) {
+    const window = [];
+    return (frame) => {
+      if (!frame) { window.length = 0; return false; }
+      window.push(acousticFrame(frame, rate));
+      if (window.length > 7) window.shift();
+      if (window.length < 7 || window.filter(f => f[0] > 0.008).length < 4) return false;
+      return speechFeatures(window).reduce((sum, value, i) => sum + value * callWeights[i], 0) > 0;
+    };
+  }
+
+  // Only compare a microphone interruption with the reply playing at its onset.
+  function isPlaybackEcho(transcript, reply) {
+    if (!transcript || !reply) return false;
+    const words = text => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+    const heard = words(transcript);
+    return heard.length >= 4 && (' ' + words(reply).join(' ') + ' ').includes(' ' + heard.join(' ') + ' ');
+  }
+
   // Voice activity: energy above an adaptive noise floor, sustained for `sustainMs`, with short
   // dips forgiven. Nothing fires during the lockout just after playback starts (the first syllables
   // can leak past echo cancellation) or while the agent is not talking or thinking.
@@ -48,16 +103,19 @@
     const n = { ...s };
     const threshold = Math.max(o.minLevel, n.noise * o.ratio) * (playing ? o.playingRatio : 1);
     const loud = rms > threshold;
-    if (!loud) n.noise = n.noise * 0.95 + rms * 0.05; // learn the room only when quiet
+    if (!loud && (!playing || rms < n.noise)) n.noise = n.noise * 0.95 + rms * 0.05; // Playback leakage must not raise the room noise estimate.
     if (!active || (playing && sinceStart < o.lockoutMs)) return { state: { ...n, speechMs: 0, gapMs: 0, fired: false }, barge: false };
-    if (loud) { n.speechMs += dt + n.gapMs; n.gapMs = 0; }
+    if (loud) { n.speechMs += dt; n.gapMs = 0; }
     else if (n.speechMs > 0) { n.gapMs += dt; if (n.gapMs > o.gapMs) { n.speechMs = 0; n.gapMs = 0; } }
     const barge = !n.fired && n.speechMs >= o.sustainMs;
     if (barge) n.fired = true;
     return { state: n, barge };
   }
+  function shouldDuck(vad) {
+    return vad.speechMs >= 90 && vad.gapMs < 90 && !vad.fired;
+  }
   // Keep the sound that arrived before onset confirmation. Bound both the ring and each turn.
-  function voiceCapture(rate) {
+  function voiceCapture(rate, detect) {
     let vad = vadInit();
     let recent = [];
     let recentSize = 0;
@@ -65,11 +123,14 @@
     let duration = 0;
     let silence = 0;
     return {
+      get ducking() { return shouldDuck(vad); },
       push(frame, options) {
         const dt = frame.length * 1000 / rate;
         let sum = 0;
         for (const sample of frame) sum += sample * sample;
         const rms = Math.sqrt(sum / frame.length);
+        const eligible = options.active && !(options.playing && options.sinceStart < VAD.lockoutMs);
+        const speech = !detect || detect(eligible ? frame : null);
         if (audio) {
           if (!options.active) {
             audio = undefined;
@@ -78,19 +139,31 @@
           }
           audio.push(frame);
           duration += dt;
-          silence = rms > Math.max(0.012, vad.noise * 1.8) ? 0 : silence + dt;
-          if (silence < 750 && duration < 30_000) return;
+          silence = speech && rms > Math.max(0.012, vad.noise * 1.8) ? 0 : silence + dt;
+          if (silence < (options.pauseMs ?? 750) && duration < 30_000) return;
           const complete = audio;
           audio = undefined;
           vad = vadInit();
           return { audio: complete };
         }
+        const step = vadStep(vad, { rms, dt, ...options }, { ...VAD, sustainMs: 220 });
+        vad = step.state;
+        // Keep excluded playback and inactive audio out of the next transcript.
+        if (!eligible) {
+          recent = [];
+          recentSize = 0;
+          return;
+        }
         recent.push(frame);
         recentSize += frame.length;
         while (recentSize > rate * 0.65 && recent.length > 1) recentSize -= recent.shift().length;
-        const step = vadStep(vad, { rms, dt, ...options }, { ...VAD, sustainMs: 220 });
-        vad = step.state;
         if (!step.barge) return;
+        if (!speech) {
+          // Recheck moving windows until speech arrives, without buffering a noise-only turn.
+          vad.fired = false;
+          vad.speechMs = 0;
+          return;
+        }
         audio = recent;
         recent = [];
         recentSize = 0;
@@ -127,6 +200,6 @@
     return new Blob([wav.buffer], { type: 'audio/wav' });
   }
 
-  const api = { sentences, speechChunks, vadInit, vadStep, VAD, voiceCapture, voiceWav };
+  const api = { isPlaybackEcho, callDetector, acousticFrame, speechFeatures, sentences, speechChunks, vadInit, vadStep, shouldDuck, VAD, voiceCapture, voiceWav };
   root.kaizenSpeech = api;
 })(typeof window !== 'undefined' ? window : globalThis);

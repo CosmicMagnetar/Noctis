@@ -98,3 +98,31 @@
 .team:is([data-show="map"], [data-show="timeline"]) .board-wrap:has(.wb-said:empty) { grid-template-columns: minmax(0, 1fr); }
 
 .wb-svg .face-svg { width: 100%; height: 100%; stroke: none; }
+
+.wb-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
+}
+.wb-note > div { flex: 1 1 180px; }
+.wb-note h3 { color: var(--text); font-size: 15px; font-weight: 650; }
+.wb-note p { margin: 2px 0 0; font-size: 12px; }
+.wb-mode { padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; white-space: nowrap; }
+.wb-mode.is-live { color: var(--good); border-color: var(--good); }
+.wb-said { padding: 0; }
+.wb-said header {
+  position: sticky; top: 0; padding: 11px 14px; margin: 0;
+  background: var(--panel); border-bottom: 1px solid var(--line); z-index: 1;
+}
+.wb-said ol { padding: 10px 12px; gap: 7px; }
+.wb-said li { background: var(--sunken); border-radius: 6px; padding: 7px 8px 7px 10px; }
+.wb-event-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px; }
+.wb-said time { color: var(--faint); font: 11px var(--mono); }
+.wb-said .what { float: none; color: var(--muted); font-size: 11px; }
+.team {
+  --k-assign: light-dark(#3563e9, #8ba9fa); --k-ask: light-dark(#9a6a0c, #e5ba72);
+  --k-answer: light-dark(#1d8a57, #67cfa1); --k-forge: light-dark(#8050c0, #c3a0f2);
+  --k-review: light-dark(#087d91, #75cad9); --k-bad: light-dark(#b8382f, #f58d84);
+  --k-info: light-dark(#666e87, #aeb9cb);
+}
+.wb-node.c-kai { --c: var(--accent); }
+.wb-node.c-you { --c: var(--text); }

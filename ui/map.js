@@ -14,6 +14,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const KINDS = { assign: 'Hands over work', ask: 'Asks', answer: 'Answers', forge: 'Builds an agent', review: 'Reviews', bad: 'Problem', info: 'Update' };
   const kindOf = (m) => (KINDS[m.kind] ? m.kind : 'info');
+  const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
   const cut = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
 
   // A plan as the example shows it: the same shape app.js builds from a real one.
@@ -33,7 +34,7 @@
       say('kai', 'p3', 'forge', 'No agent here writes emails. Built a makeshift one.'),
       say('p2', 'kai', 'ask', 'Should emails be unique?'),
       say('kai', 'p2', 'answer', 'Yes, one account per email', 'Kai answered for you'),
-      say('p1', 'kai', 'answer', 'Done. Ellery ran the tests: passed.'),
+      say('p1', 'kai', 'answer', 'Done. Noctis ran the tests: passed.'),
       say('kai', 'p1', 'review', 'A second agent from another company checked it: approved.'),
       say('p3', 'kai', 'answer', 'Done. Draft is waiting for your approval.'),
       say('kai', 'you', 'answer', '3 of 3 parts verified. Keep or drop?'),
@@ -45,6 +46,8 @@
   let showExample = false;
   let pick = null; // { node } or { edge: 'a>b' }
   let lastLen = 0;
+  let lastActivityHtml = '';
+  let lastNoteHtml = '';
   let built = false;
 
   function current() {
@@ -108,11 +111,19 @@
     if (e.target.closest('[data-example]')) {
       showExample = true;
       render();
+      $('wb-canvas').querySelector('[data-node]')?.focus({ preventScroll: true });
       return;
     }
     const n = e.target.closest('[data-node]');
     const ed = e.target.closest('[data-edge]');
     const close = e.target.closest('[data-unpick]');
+    if (e.target.closest('[data-hide-example]')) {
+      showExample = false;
+      pick = null;
+      render();
+      $('wb-canvas').querySelector('[data-example]')?.focus({ preventScroll: true });
+      return;
+    }
     if (close) pick = null;
     else if (n) pick = pick?.node === n.dataset.node ? null : { node: n.dataset.node };
     else if (ed) pick = pick?.edge === ed.dataset.edge ? null : { edge: ed.dataset.edge };
@@ -183,13 +194,10 @@
   }
   function lastKind(e) { return kindOf(e.said[e.said.length - 1]); }
   function face(ch, plan, id, r) {
-    const F = window.kaizenFace;
-    const p = plan.parts.get(id);
     if (ch === 'kai') return `<g clip-path="url(#wb-clip-${r})"><svg x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" viewBox="22 22 340 340"><image href="/studio/kai-face.webp" width="1152" height="768"/></svg></g><circle class="rim" r="${r}"/>`;
-    if (!F) return `<text class="ini" dy="${r > 20 ? 6 : 5}">${esc(nameOf(plan, id).slice(0, 1))}</text>`;
-    const expr = { passed: 'happy', kept: 'cheer', failed: 'stuck', error: 'error', waiting: 'think', idle: 'sleepy' }[p?.status];
-    const portrait = F.svg(F.castOf(ch), { expr, activity: p?.activity, bust: true });
-    return `<g clip-path="url(#wb-clip-${r})"><svg x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" viewBox="12 11 104 104">${portrait}</svg></g><circle class="rim" r="${r}"/>`;
+    const portrait = window.kaizenFace?.portrait;
+    if (!portrait) return `<text class="ini" dy="${r > 20 ? 6 : 5}">${esc(nameOf(plan, id).slice(0, 1))}</text>`;
+    return `<g clip-path="url(#wb-clip-${r})"><image href="${portrait(ch)}" x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}"/></g><circle class="rim" r="${r}"/>`;
   }
   const clips = (...rs) => rs.map((r) => `<clipPath id="wb-clip-${r}"><circle r="${r - 1.5}"/></clipPath>`).join('');
 
@@ -200,6 +208,7 @@
     const pos = layout(plan, w, h);
     const es = edges(plan);
     const lit = (e) => !pick || (pick.node ? e.from === pick.node || e.to === pick.node : pick.edge === e.key);
+    const connected = new Set(es.filter(lit).flatMap((e) => [e.from, e.to]));
     const markers = Object.keys(KINDS).map((k) => `<marker id="wb-arrow-${k}" class="k-${k}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 z"/></marker>`).join('');
     const lines = es.map((e) => {
       const a = pos.get(e.from);
@@ -209,7 +218,7 @@
       const wgt = Math.min(7, 1.6 + e.said.length * 0.7).toFixed(1);
       const { d, mid } = curve(a, b);
       const label = `${nameOf(plan, e.from)} to ${nameOf(plan, e.to)}: ${e.said.length} message${e.said.length > 1 ? 's' : ''}`;
-      return `<g class="wb-edge k-${k}${lit(e) ? '' : ' dim'}${pick?.edge === e.key ? ' on' : ''}" data-edge="${esc(e.key)}" tabindex="0" role="button" aria-label="${esc(label)}">
+      return `<g class="wb-edge k-${k}${lit(e) ? '' : ' dim'}${pick?.edge === e.key ? ' on' : ''}" data-edge="${esc(e.key)}" tabindex="0" role="button" aria-pressed="${pick?.edge === e.key}" aria-label="${esc(label)}">
         <path class="hit" d="${d}"/><path class="ln" d="${d}" stroke-width="${wgt}" marker-end="url(#wb-arrow-${k})"/>
         ${e.said.length > 1 ? `<text class="count" x="${mid.x.toFixed(1)}" y="${(mid.y + 4).toFixed(1)}">${e.said.length}</text>` : ''}
         <title>${esc(label)}</title></g>`;
@@ -219,9 +228,9 @@
       const role = id === 'kai' ? 'manager' : id === 'you' ? 'sets the goal' : part?.forged ? `built for this: ${part.forged}` : part?.title || '';
       const st = part?.status || '';
       const ch = id === 'kai' || id === 'you' ? id : part?.forged ? 'forged' : part?.harness || 'other';
-      const on = !pick || pick.node === id || (pick.edge && pick.edge.split('>').includes(id));
+      const on = !pick || pick.node === id || connected.has(id);
       const busy = es.some((e) => e.from === id || e.to === id);
-      return `<g class="wb-node c-${esc(ch)} s-${esc(st)}${on ? '' : ' dim'}${pick?.node === id ? ' on' : ''}${busy ? '' : ' quiet'}" data-node="${esc(id)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})" tabindex="0" role="button" aria-label="${esc(nameOf(plan, id))}, ${esc(role)}">
+      return `<g class="wb-node c-${esc(ch)} s-${esc(st)}${on ? '' : ' dim'}${pick?.node === id ? ' on' : ''}${busy ? '' : ' quiet'}" data-node="${esc(id)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})" tabindex="0" role="button" aria-pressed="${pick?.node === id}" aria-label="${esc(nameOf(plan, id))}, ${esc(role)}">
         <circle r="28"/>${face(ch, plan, id, 28)}
         ${st === 'running' ? '<circle class="ring" r="34"/>' : ''}
         <text class="nm" dy="48">${esc(cut(nameOf(plan, id), w < 640 ? 16 : 22))}</text>
@@ -271,7 +280,7 @@
   function drawSaid(plan) {
     const said = plan.feed.map((m, i) => ({ ...m, i }));
     let list = said;
-    let title = 'Latest';
+    let title = 'Recent activity';
     if (pick?.node) {
       list = said.filter((m) => m.from === pick.node || m.to === pick.node || m.to === 'team');
       title = `${nameOf(plan, pick.node)}${pick.node !== 'kai' && pick.node !== 'you' && plan.parts.get(pick.node) ? ` · ${plan.parts.get(pick.node).title}` : ''}`;
@@ -280,12 +289,31 @@
       list = said.filter((m) => expand(plan, m).some((e) => e.from === f && e.to === t));
       title = `${nameOf(plan, f)} to ${nameOf(plan, t)}`;
     }
-    const rows = list.slice(-8).reverse().map((m) => `<li class="k-${kindOf(m)}"><span class="who">${esc(nameOf(plan, m.from))} <span class="arrow">to</span> ${esc(nameOf(plan, m.to))}</span><span class="what">${esc(KINDS[kindOf(m)])}</span><p>${esc(m.text)}${m.note ? ` <em>(${esc(m.note)})</em>` : ''}</p></li>`).join('');
-    $('wb-said').innerHTML = `<header><b>${esc(title)}</b>${pick ? '<button class="btn ghost small" data-unpick="1">Show all</button>' : ''}</header><ol>${rows || '<li class="empty">Nothing yet.</li>'}</ol>`;
-    const people = new Set(plan.feed.flatMap((m) => [m.from, m.to])).size;
-    $('wb-note').innerHTML = plan.example
-      ? '<b>Example.</b> When Kai runs your plan, this board draws the real conversation as it happens. Click anyone, or any line, to read what was said.'
-      : `${plan.feed.length} message${plan.feed.length === 1 ? '' : 's'} between ${people} people and agents. Click anyone, or any line, to read what was said.`;
+    const rows = list.slice(-8).reverse().map((m) => {
+      const stamp = typeof m.t === 'number' && Number.isFinite(m.t)
+        ? `<time datetime="${new Date(m.t).toISOString()}">${esc(timeFormat.format(m.t))}</time>` : '';
+      return `<li class="k-${kindOf(m)}">
+        <div class="wb-event-head"><span class="who">${esc(nameOf(plan, m.from))} <span class="arrow">→</span> ${esc(nameOf(plan, m.to))}</span>${stamp}</div>
+        <span class="what">${esc(KINDS[kindOf(m)])}</span>
+        <p>${esc(m.text)}${m.note ? ` <em>(${esc(m.note)})</em>` : ''}</p></li>`;
+    }).join('');
+    const output = $('wb-said');
+    const resetFocused = output.contains(document.activeElement) && document.activeElement.hasAttribute('data-unpick');
+    const content = `<header><b>${esc(title)}</b>${pick ? '<button class="btn ghost small" data-unpick="1">Show all</button>' : ''}</header><ol>${rows || '<li class="empty">No messages for this selection yet.</li>'}</ol>`;
+    if (content !== lastActivityHtml) {
+      lastActivityHtml = content;
+      output.innerHTML = content;
+      if (resetFocused) (output.querySelector('[data-unpick]') || $('wb-canvas').querySelector('[data-node]'))?.focus({ preventScroll: true });
+    }
+    const status = plan.example ? 'Example plan' : plan.done ? 'Plan recorded' : 'Live plan';
+    const modeTitle = mode === 'timeline' ? 'Message timeline' : 'Agent connections';
+    const note = `<div><h3>${modeTitle}</h3><p>${plan.feed.length} ${plan.feed.length === 1 ? 'message' : 'messages'}. Select an agent or connection to inspect it.</p></div>
+      <span class="wb-mode${!plan.example && !plan.done ? ' is-live' : ''}">${status}</span>
+      ${plan.example ? '<button class="btn ghost small" data-hide-example>Close example</button>' : ''}`;
+    if (note !== lastNoteHtml) {
+      lastNoteHtml = note;
+      $('wb-note').innerHTML = note;
+    }
   }
 
   function render() {
@@ -293,16 +321,24 @@
     const plan = current();
     $('wb-legend')?.toggleAttribute('hidden', !plan);
     if (!plan) {
-      $('wb-note').textContent = mode === 'timeline' ? 'No timeline yet' : 'No plan map yet';
+      $('wb-note').innerHTML = `<h3>${mode === 'timeline' ? 'Message timeline' : 'Agent connections'}</h3>`;
       $('wb-canvas').innerHTML = '<div class="wb-empty"><p>Start a plan to see your agents’ activity.</p><button class="btn" type="button" data-example>Show example</button></div>';
       $('wb-said').innerHTML = '';
+      lastActivityHtml = '';
+      lastNoteHtml = '';
       lastLen = 0;
       pick = null;
       return;
     }
     if (pick?.node && !(pick.node === 'you' || pick.node === 'kai' || plan.parts.has(pick.node))) pick = null;
+    const focus = document.activeElement;
+    const canvas = $('wb-canvas');
+    const selector = canvas.contains(focus) && (focus.dataset.node
+      ? `[data-node="${CSS.escape(focus.dataset.node)}"]`
+      : focus.dataset.edge ? `[data-edge="${CSS.escape(focus.dataset.edge)}"]` : '');
     if (mode === 'timeline') drawTimeline(plan);
     else drawMap(plan);
+    if (selector) canvas.querySelector(selector)?.focus({ preventScroll: true });
     drawSaid(plan);
     lastLen = plan.feed.length;
   }

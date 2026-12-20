@@ -108,10 +108,11 @@ test('the shell: allowlist without a sandbox, chaining refused, secrets stripped
 test('the Mac sandbox blocks writes outside, the git folder, secret reads and the network', { skip: process.platform !== 'darwin' }, async () => {
   const d = mkdtempSync(join(process.cwd(), 'dist', 'fl-sbx-'));
   mkdirSync(join(d, '.git'));
-  const outside = join(process.cwd(), 'dist', 'fl-sbx-escape');
+  const outside = d + '-outside';
   const b = new Workbench(opts(d, { shell: { policy: 'sandboxed', network: false, allow: [] } }));
   await b.call('run', { command: `echo hi > in.txt; echo no > ${JSON.stringify(outside)}; echo no > .git/x` });
   assert.ok(existsSync(join(d, 'in.txt')));
+  assert.match(await b.call('run', { command: 'echo ok > "$TMPDIR/probe" && cat "$TMPDIR/probe"' }), /exit 0\nok/);
   assert.ok(!existsSync(outside));
   assert.ok(!existsSync(join(d, '.git', 'x')));
   assert.match(await b.call('run', { command: 'ls ~/.ssh' }), /not permitted|No such file/);

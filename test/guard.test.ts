@@ -30,7 +30,7 @@ test('guard: tight memory allows one part; critical twice pauses; ellery stop st
   let critical = 0;
   let stopped = 0;
   const g = startGuard({ intervalMs: 10, total: 8 * GB, free: async () => free, onCritical: () => critical++, onStop: () => stopped++ });
-  await new Promise((r) => setTimeout(r, 30));
+  await g.ready;
   assert.equal(g.pressure, 'tight');
   assert.equal(g.allowed(2, 0), true);
   assert.equal(g.allowed(2, 1), false);
@@ -48,4 +48,17 @@ test('offload hint only when parts wait and no machine is linked', () => {
   assert.equal(offloadHint(2, 3, 0), undefined);
   assert.equal(offloadHint(5, 3, 1), undefined);
   assert.match(offloadHint(5, 3, 0) ?? '', /2 wait.*ellery link/);
+});
+
+test('guard: a slow probe cannot overlap or change pressure after close', async () => {
+  let finish!: (bytes: number) => void;
+  const probe = new Promise<number>((resolve) => { finish = resolve; });
+  let calls = 0;
+  const g = startGuard({ intervalMs: 5, free: () => { calls++; return probe; } });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  g.close();
+  finish(0);
+  await g.ready;
+  assert.equal(calls, 1);
+  assert.equal(g.pressure, 'ok');
 });

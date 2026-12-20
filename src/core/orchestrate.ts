@@ -1017,6 +1017,7 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
   };
 
   const schedule = async () => {
+    await guard.ready;
     while (plan.subtasks.some((s) => !done(s))) {
       if (o.signal?.aborted || overBudget() || guard.stopped) {
         const why = o.signal?.aborted || guard.stopped ? 'stopped' : overDollars() ? 'budget used up' : 'token budget used up';

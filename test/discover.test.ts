@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import {
   discoverMcp, discoverSkills, fillArguments, foundSkillsText, inlineSkill, loadsNatively, matchSkillCommand, parseToml,
-  secretInArgs, shareableMcp, skillHarness, skillPrompt, skillsForPart,
+  secretInArgs, sharedSetupLine, shareableMcp, skillHarness, skillPrompt, skillsForPart,
 } from '../src/skills/discover.js';
 
 /**
@@ -215,4 +215,14 @@ test('app: GET /api/skills/found lists names, sources and kinds, never file path
     if (old.KH === undefined) delete process.env.KAIZEN_HOME;
     else process.env.KAIZEN_HOME = old.KH;
   }
+});
+
+test('planning sees skills beyond the first 40 and excludes manual-only skills', () => {
+  const skills = Array.from({ length: 52 }, (_, i) => ({
+    name: 'skill-' + i, kind: 'skill' as const, origin: 'claude' as const,
+    file: 'SKILL.md', source: 'Claude Code', description: '', manualOnly: i === 49,
+  }));
+  const line = sharedSetupLine(skills, []);
+  assert.match(line, /skill-51/);
+  assert.doesNotMatch(line, /skill-49/);
 });

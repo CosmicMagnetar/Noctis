@@ -47,7 +47,7 @@ export const DEFAULT_CHIBI = {
 /** Every agent looks different by default. The person's changes (~/.kaizen/looks.json) go on top. */
 export const CHIBI_LOOKS = {
   // Shared Noctis silhouettes. Saved office looks still take precedence.
-  kai: { hair: 'spiky', hairColor: '#3d302e', eyes: 'sharp', eyeColor: '#d99a46', hat: 'none', innerColor: '#f2dfbb', top: 'coat', topColor: '#302825', bottom: 'pants', bottomColor: '#2c3142', mouth: 'smile', size: 'tall' },
+  kai: { hair: 'spiky', hairColor: '#3d302e', eyes: 'sharp', eyeColor: '#d99a46', hat: 'none', innerColor: '#f2dfbb', top: 'coat', topColor: '#242a39', bottom: 'pants', bottomColor: '#2c3142', shoes: 'boots', shoeColor: '#242a39', extra: 'scarf', hatColor: '#c99758', mouth: 'smile', size: 'tall' },
   claude: { hair: 'braid', hairColor: '#e8875c', eyes: 'gentle', eyeColor: '#a8642a', glasses: 'round', glassesColor: '#7a3e26', hat: 'headset', hatColor: '#2b3550', top: 'cardigan', topColor: '#efe3cf', pattern: 'cable', innerColor: '#b5502f', bottom: 'skirt', bottomColor: '#5a3b30', shoes: 'boots', shoeColor: '#5a3b30', mouth: 'cat', expression: 'cheerful' },
   codex: { hair: 'messy', hairColor: '#3c4a66', eyes: 'sharp', eyeColor: '#8fb8ff', glasses: 'square', top: 'coat', topColor: '#2f3f66', innerColor: '#1c1d24', bottom: 'pants', bottomColor: '#23262f', shoes: 'boots', shoeColor: '#23262f', mouth: 'smirk', brows: 'thin', expression: 'serious' },
   gemini: { hair: 'buns', dye: 'split', hairColor: '#5ab8f0', hairColor2: '#aee0ff', eyes: 'sparkle', eyePair: 'odd', eyeColor: '#e0a030', eyeColor2: '#3a8fe8', hat: 'headphones', hatColor: '#2f6fd8', top: 'shirt', topColor: '#f4f6fb', innerColor: '#2a4fb0', bottom: 'skirt', bottomColor: '#2a3a6a', extra: 'necklace', mouth: 'open', expression: 'cheerful' },
@@ -141,8 +141,33 @@ const MOOD_FACE = {
   sad: { lid: 0.28, lidTilt: 0.32, brow: 0.38, lift: 0.2, open: 0.96 },
   surprised: { lid: -1, lidTilt: 0, brow: -0.05, lift: 1, open: 1.14 },
   focused: { lid: 0.18, lidTilt: -0.18, brow: -0.26, lift: -0.3, open: 1 },
+  proud: { lid: 0.16, lidTilt: -0.1, brow: -0.08, lift: 0.5, open: 1 },
+  curious: { lid: -0.1, lidTilt: 0.08, brow: 0.1, lift: 0.65, open: 1.07 },
+  concerned: { lid: 0.12, lidTilt: 0.28, brow: 0.45, lift: 0.7, open: 1 },
   thinking: { lid: 0.12, lidTilt: 0.06, brow: 0.12, lift: 0.4, open: 1 },
 };
+
+// Portrait personalities carry through to the same reactions in the office and the editor.
+export const REACTION_LABELS = { type: 'Working', sitFloor: 'Waiting', wave: 'Asking for help', cheer: 'Succeeded', sad: 'Hit an error' };
+const REACTION_PROFILES = {
+  kai:      { type: 'focused', sitFloor: 'thinking', wave: 'thinking', cheer: 'proud', sad: 'focused' },
+  you:      { type: 'thinking', sitFloor: 'neutral', wave: 'happy', cheer: 'happy', sad: 'surprised' },
+  claude:   { type: 'thinking', sitFloor: 'neutral', wave: 'concerned', cheer: 'happy', sad: 'concerned' },
+  codex:    { type: 'focused', sitFloor: 'focused', wave: 'neutral', cheer: 'proud', sad: 'focused' },
+  gemini:   { type: 'curious', sitFloor: 'curious', wave: 'surprised', cheer: 'happy', sad: 'surprised' },
+  hermes:   { type: 'focused', sitFloor: 'neutral', wave: 'curious', cheer: 'proud', sad: 'surprised' },
+  opencode: { type: 'focused', sitFloor: 'thinking', wave: 'neutral', cheer: 'proud', sad: 'thinking' },
+  aider:    { type: 'focused', sitFloor: 'curious', wave: 'happy', cheer: 'happy', sad: 'focused' },
+  goose:    { type: 'curious', sitFloor: 'neutral', wave: 'surprised', cheer: 'happy', sad: 'sad' },
+  qwen:     { type: 'thinking', sitFloor: 'thinking', wave: 'curious', cheer: 'proud', sad: 'concerned' },
+  grok:     { type: 'curious', sitFloor: 'focused', wave: 'curious', cheer: 'proud', sad: 'thinking' },
+};
+const STATE_MOOD = { cheer: 'happy', hop: 'happy', wave: 'happy', sad: 'sad', type: 'focused', interact: 'focused', think: 'thinking' };
+
+export function reactionMood(char, state, reaction = state) {
+  return (Object.hasOwn(REACTION_PROFILES, char) && REACTION_PROFILES[char][reaction]) ||
+    (Object.hasOwn(STATE_MOOD, reaction) && STATE_MOOD[reaction]) || 'neutral';
+}
 
 // ---------- painted textures: eyes, blush, patterns ----------
 
@@ -263,7 +288,7 @@ const FS = R / 0.27;                         // face decals and hat parts were s
 
 let kitPromise;
 /** Loads the kit once. Resolves to the glTF scene; every character is a clone of it. */
-export function loadChibiKit(url = '/office3d/models/chibi.glb') {
+export function loadChibiKit(url = new URL('./office3d/models/chibi.glb', import.meta.url).href) {
   kitPromise ||= new GLTFLoader().loadAsync(url).then((g) => g.scene);
   return kitPromise;
 }
@@ -325,7 +350,7 @@ function meshesFor(look) {
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'upper_armL', 'forearmL', 'thighL', 'shinL', 'upper_armR', 'forearmR', 'thighR', 'shinR', 'tailL', 'tailR', 'tailC', 'hairback'];
 
 /** Builds one character. The kit must be loaded first (await loadChibiKit()). */
-export function makeChibi(input = {}, kit) {
+export function makeChibi(input = {}, kit, char = 'other') {
   if (!kit) throw new Error('makeChibi needs the loaded kit');
   const look = { ...DEFAULT_CHIBI, ...input };
   const root = new THREE.Group();
@@ -876,7 +901,7 @@ export function makeChibi(input = {}, kit) {
   let sq = 0;
   let eyesShut = false;
   let state = 'idle', mood = 'neutral', t = Math.random() * 10, blinkIn = 2 + Math.random() * 3, blinking = 0, lift = 0;
-  const MOOD_MOUTH = { neutral: look.mouth, happy: 'open', sad: 'sad', surprised: 'o', focused: 'flat', thinking: 'small' };
+  const MOOD_MOUTH = { neutral: look.mouth, happy: 'open', sad: 'sad', surprised: 'o', focused: 'flat', thinking: 'small', proud: 'smirk', curious: 'small', concerned: 'pout' };
   const setMood = (m) => { mood = m; showMouth(MOOD_MOUTH[m] || look.mouth); };
   setMood('neutral');
 
@@ -1013,12 +1038,12 @@ export function makeChibi(input = {}, kit) {
     }
   }
 
-  const STATE_MOOD = { cheer: 'happy', hop: 'happy', wave: 'happy', sad: 'sad', type: 'focused', interact: 'focused', think: 'thinking' };
   return {
     root,
     look,
     update,
-    setState(s) { state = s; setMood(STATE_MOOD[s] || 'neutral'); },
+    setState(s, reaction) { state = s; setMood(reactionMood(char, s, reaction)); },
+    get mood() { return mood; },
     setMood,
     get state() { return state; },
     /** Turn the head (and eyes) toward a world point; null looks ahead again. */

@@ -413,7 +413,7 @@ export async function fastReply(prompt: string, history: Turn[], b: Backends, em
     if (signal?.aborted) throw signal.reason;
     let streamed = false;
     try {
-      const text = await m.ask(withVoice(withHistory(prompt, history), voice), {
+      const text = await m.ask(withVoice(withHistory(prompt, history), voice, prompt), {
         system: KAI_SYSTEM, tier: 'fast', signal, onDelta: (d) => {
           if (!streamed) emit({ type: 'lane', lane: 'fast', model: m.label });
           streamed = true;
@@ -475,7 +475,7 @@ export async function deliberate(prompt: string, history: Turn[], b: Backends, d
     transcript += `\n\nA, REBUTTAL:\n${a2}\n\nB, REBUTTAL:\n${c2}`;
   }
   emit({ type: 'status', text: `${manager.label} is deciding…` });
-  const text = await manager.ask(withVoice(`Question: ${q}\n\n${transcript}`, voice), { system: MANAGER, tier: 'top', signal, onDelta: (d) => emit({ type: 'delta', text: d }) });
+  const text = await manager.ask(withVoice(`Question: ${q}\n\n${transcript}`, voice, q), { system: MANAGER, tier: 'top', signal, onDelta: (d) => emit({ type: 'delta', text: d }) });
   emit({ type: 'voice', role: 'manager', model: manager.label, text, round: depth + 1 });
   emit({ type: 'final', text, model: manager.label, ms: Date.now() - t0 });
   return text;

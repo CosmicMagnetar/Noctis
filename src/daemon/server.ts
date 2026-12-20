@@ -36,7 +36,7 @@ import { branchChanges, listPlans, planSession, runSession, sessions } from '../
 import { catalog, shareAll, shareSkill } from '../skills/catalog.js';
 import { discoverMcp, discoverSkills, matchSkillCommand, skillHarness, skillPrompt } from '../skills/discover.js';
 import { loadPerson, personReport, resetPerson } from '../core/adapt.js';
-import { callTurn, type CallContext } from '../core/call.js';
+import { callTurn, spokenStatus, type CallContext } from '../core/call.js';
 import { interruptPart, livePlan, messagePart, SteerError } from '../core/steer.js';
 import { availableManager, awaitingManager, loadPending, managerTurn, setApprove, type ManagerEvent } from '../core/turn.js';
 import { pickTranscriber } from '../core/voice.js';
@@ -45,6 +45,7 @@ import { nodeRoutes } from '../node/serve.js';
 import { allDrafts, decideNodeDraft } from '../node/client.js';
 import { createApp } from './app.js';
 import { automationStatus, checkHookToken, loadAutomations, Scheduler, setEnabled, whenKind } from '../core/automations.js';
+import { installPlugin, localMarketplace, marketplace } from './marketplace.js';
 import { authorise } from './devices.js';
 import { keysVersion } from '../core/keys.js';
 import { httpsStatus } from './https.js';
@@ -544,6 +545,17 @@ export function createHandler(repo: string, token: string, scheduler?: Scheduler
           return send(res, 200, await decidePlan(repo, id!, action === '/keep', only));
         }
       }
+      if (url.pathname === '/api/marketplace' || url.pathname === '/api/marketplace/install') {
+        if (who.kind !== 'owner' || !localMarketplace(req)) return send(res, 403, { error: 'Manage plugins from the host computer.' });
+        if (req.method === 'GET' && url.pathname === '/api/marketplace') {
+          return send(res, 200, { plugins: await marketplace(url.searchParams.get('provider')) });
+        }
+        if (req.method === 'POST' && url.pathname === '/api/marketplace/install') {
+          if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(res, 415, { error: 'Expected JSON.' });
+          return send(res, 200, await installPlugin(await readBody(req, 1024)));
+        }
+        return send(res, 405, { error: 'Method not allowed.' });
+      }
       // Skills on this machine, which agents see each one, and sharing them across.
       if (req.method === 'GET' && url.pathname === '/api/plugins') {
         if (who.kind === 'device') return send(res, 403, { error: 'Open desktop Settings to view local plugins.' });
@@ -646,9 +658,13 @@ export function createHandler(repo: string, token: string, scheduler?: Scheduler
         const saved = planId ? await getPlan(repo, planId) : undefined;
         const live = planId ? livePlan(planId) : undefined;
         const who = String(body.who ?? 'kai');
+        const parts = (saved?.subtasks ?? []).filter((part) => who === 'kai' || part.id === who)
+          .map((part) => live?.part(part.id) ?? part);
+        const status = spokenStatus(said, parts);
+        if (status) return send(res, 200, { text: status, model: 'Local status' });
         const line = (s: { title: string; status: string; note?: string; summary?: string }) => `- ${s.title}: ${s.status}${s.note ? ` (${s.note})` : ''}${s.summary ? `. ${s.summary.slice(0, 160)}` : ''}`;
         const ctx: CallContext = { name };
-        if (who === 'kai') ctx.plan = saved ? `${saved.text}\n${saved.subtasks.map((s) => line(live?.part(s.id) ?? s)).join('\n')}` : undefined;
+        if (who === 'kai') ctx.plan = saved ? `${saved.text}\n${parts.map(line).join('\n')}` : undefined;
         else {
           const s = saved?.subtasks.find((x) => x.id === who);
           const part = live?.part(who) ?? s;

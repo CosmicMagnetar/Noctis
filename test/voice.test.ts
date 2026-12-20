@@ -75,6 +75,7 @@ test('local whisper.cpp transcribes a recording; nothing set up means no transcr
     const t = await pickTranscriber({ voice: { whisperModel: w.model } });
     assert.equal(t?.kind, 'whisper');
     assert.equal(await t!.transcribe(Buffer.from('audio'), 'audio/webm'), 'hello kai build the thing');
+    assert.equal(await t!.transcribe(Buffer.from('audio'), 'audio/wav'), 'hello kai build the thing');
     assert.equal(await pickTranscriber({ voice: { whisperModel: '/missing.bin' } }), undefined);
   });
   await withPath([], async () => assert.equal(await pickTranscriber({ voice: { whisperModel: w.model } }), undefined, 'no whisper binary'));
@@ -82,6 +83,32 @@ test('local whisper.cpp transcribes a recording; nothing set up means no transcr
   mkdirSync(join(home, '.cache', 'whisper'), { recursive: true });
   writeFileSync(join(home, '.cache', 'whisper', 'ggml-small.en.bin'), 'm');
   assert.equal(findWhisperModel({}, home), join(home, '.cache', 'whisper', 'ggml-small.en.bin'));
+});
+
+test('bundled Whisper skips empty, silent and near-silent decoded audio', async (t) => {
+  try { import.meta.resolve('@huggingface/transformers'); }
+  catch { return t.skip('optional Transformers dependency unavailable'); }
+  const bin = mkdtempSync(join(tmpdir(), 'kz-silent-'));
+  // Copy the supplied PCM directly to the decoded output.
+  writeFileSync(join(bin, 'ffmpeg'), '#!/bin/sh\nfor last; do :; done\ncp "$5" "$last"\n', { mode: 0o755 });
+  const previous = process.env.NOCTIS_EXPERIMENTAL_CALLS;
+  process.env.NOCTIS_EXPERIMENTAL_CALLS = '1';
+  t.after(() => {
+    if (previous === undefined) delete process.env.NOCTIS_EXPERIMENTAL_CALLS;
+    else process.env.NOCTIS_EXPERIMENTAL_CALLS = previous;
+  });
+  await withPath([bin], async () => {
+    const transcriber = await pickTranscriber();
+    assert.equal(transcriber?.label, 'Whisper tiny.en (local)');
+    assert.equal(await transcriber!.transcribe(Buffer.alloc(0), 'audio/wav'), '');
+    assert.equal(await transcriber!.transcribe(Buffer.alloc(16000 * 4), 'audio/wav'), '');
+    let seed = 12;
+    const noise = Float32Array.from({ length: 32000 }, () => {
+      seed = (seed * 16807) % 2147483647;
+      return 0.0001 * (seed / 1073741824 - 1);
+    });
+    assert.equal(await transcriber!.transcribe(Buffer.from(noise.buffer), 'audio/wav'), '');
+  });
 });
 
 test('an OpenAI-compatible endpoint transcribes, with the key read from the named env var', async () => {
@@ -131,4 +158,14 @@ test('the server reports and runs transcription, and refuses non-audio', async (
   } finally {
     srv.close();
   }
+});
+
+test('voice style uses only the latest utterance and abstains on unrelated requests', () => {
+  const notes = 'old transcript: give me a status update';
+  assert.match(withVoice(notes, true, 'would you say that again please'), /Restate/);
+  assert.match(withVoice(notes, true, 'any progress update yet'), /verified result/);
+  assert.match(withVoice(notes, true, 'no I meant the blue one instead'), /correction/);
+  assert.match(withVoice(notes, true, 'explain that to me'), /concrete example/);
+  assert.equal(withVoice(notes, true, 'open the calendar'), notes + '\n\n' + VOICE_HINT);
+  assert.equal(withVoice(notes, false, 'please repeat that'), notes);
 });

@@ -63,7 +63,7 @@ export function uiDir(): string {
 
 /** The 3D office: vendored three.js and its models, every file listed once at start (no path from the request reaches the disk). */
 function office3dFiles(): Record<string, string> {
-  const out: Record<string, string> = { '/office3d.js': 'office3d.js', '/office3d.css': 'office3d.css', '/looks3d.js': 'looks3d.js', '/chibi.js': 'chibi.js' };
+  const out: Record<string, string> = { '/estate.js': 'estate.js', '/office3d.js': 'office3d.js', '/office3d.css': 'office3d.css', '/looks3d.js': 'looks3d.js', '/chibi.js': 'chibi.js' };
   for (const dir of ['vendor/three', 'office3d/models', 'office3d/furniture']) {
     const abs = join(uiDir(), dir);
     if (!existsSync(abs)) continue;
@@ -73,11 +73,12 @@ function office3dFiles(): Record<string, string> {
 }
 
 const STATIC: Record<string, string> = {
-  '/launch': 'launch.html', '/launch.html': 'launch.html', '/launch.css': 'launch.css', '/launch.js': 'launch.js',
   '/': 'index.html', '/app.css': 'app.css', '/app.js': 'app.js', '/office.css': 'office.css', '/office.js': 'office.js', '/mascot.js': 'mascot.js', '/portrait-layers.js': 'portrait-layers.js', '/face.js': 'face.js', '/face.css': 'face.css', '/map.css': 'map.css', '/map.js': 'map.js',
   '/studio.css': 'studio.css', '/call.js': 'call.js', '/speech.js': 'speech.js', '/call-mic.js': 'call-mic.js', '/pool.js': 'pool.js', '/work.js': 'work.js', '/result.js': 'result.js', '/result.css': 'result.css', '/fuel.js': 'fuel.js', '/crew.js': 'crew.js', '/keys.js': 'keys.js', '/work.css': 'work.css',
+  ...Object.fromEntries('kai claude codex opencode hermes you gemini aider goose qwen grok other'.split(' ').map((agent) =>
+    [`/studio/character-${agent}.webp`, `studio/character-${agent}.webp`])),
   '/studio/kai-reactions.webp': 'studio/kai-reactions.webp',
-  ...Object.fromEntries(['room', ...['kai', 'claude', 'codex', 'opencode', 'hermes', 'gemini', 'aider', 'goose', 'qwen', 'other'].flatMap((n) => [n, `${n}-face`])].map((n) => [`/studio/${n}.webp`, `studio/${n}.webp`])),
+  ...Object.fromEntries(['moonlake', 'room', ...['kai', 'claude', 'codex', 'opencode', 'hermes', 'gemini', 'aider', 'goose', 'qwen', 'other'].flatMap((n) => [n, `${n}-face`])].map((n) => [`/studio/${n}.webp`, `studio/${n}.webp`])),
   // The installable phone app: manifest, service worker, its own script and the icons.
   '/phone.js': 'phone.js', '/sw.js': 'sw.js', '/manifest.webmanifest': 'manifest.webmanifest',
   ...office3dFiles(),
@@ -138,6 +139,10 @@ export function createApp(repo: string, token: string, perProject: (repo: string
   return async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://local');
     try {
+      if (req.method === 'GET' && (url.pathname === '/launch' || url.pathname === '/launch.html')) {
+        res.writeHead(302, { location: 'https://noctis-launch.vercel.app/', 'referrer-policy': 'no-referrer' });
+        return void res.end();
+      }
       if (req.method === 'GET' && url.pathname === '/features.js') {
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
         if (voiceCalls) res.end("document.documentElement.dataset.voiceCalls = 'true';");

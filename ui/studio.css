@@ -53,10 +53,10 @@
 #devices-sheet .sheet-body { max-height: calc(100dvh - 190px); overflow-y: auto; }
 
 /* ---------- a call ---------- */
-.call { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-rows: 1fr auto minmax(72px, 22vh) auto auto; justify-items: center; gap: 10px; padding: max(20px, env(safe-area-inset-top)) 16px max(22px, env(safe-area-inset-bottom)); color: var(--text); background: var(--bg); overflow: auto; --hue: var(--accent); }
+.call { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-rows: auto minmax(130px, 1fr) auto minmax(110px, 22dvh) auto auto auto; justify-items: center; gap: 10px; padding: max(20px, env(safe-area-inset-top)) 16px max(22px, env(safe-area-inset-bottom)); color: var(--text); background: var(--bg); overflow: auto; --hue: var(--accent); }
 .c-back { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 26%, color-mix(in srgb, var(--sunken) 88%, #92613b), var(--bg) 70%); pointer-events: none; }
 .call > :not(.c-back) { position: relative; }
-.c-stage { position: relative; align-self: end; width: min(46vh, 78vw); aspect-ratio: 1; }
+.c-stage { position: relative; align-self: end; width: min(32dvh, 56vw, 290px); max-height: 100%; aspect-ratio: 1; }
 .c-ring { position: absolute; inset: 18% 8% 10%; border-radius: 50%; background: color-mix(in srgb, var(--hue) 18%, transparent); }
 .c-portrait { position: absolute; inset: 0; border: 0; padding: 0; border-radius: 18px; background-color: transparent; background-repeat: no-repeat; background-size: 300% 200%; background-position: calc(var(--col, 0) * 50%) calc(var(--row, 0) * 100%); }
 .c-portrait[data-char="kai"] { mask-image: radial-gradient(ellipse 73% 78% at 50% 45%, #000 60%, transparent 92%); }
@@ -94,5 +94,32 @@
 .c-portrait:has(.face-svg) { display: grid; place-items: center; mask-image: none; background-image: none !important; }
 .c-portrait > .face-svg { width: 88%; height: 88%; stroke: none; }
 
-.c-voice-setup { display: flex; justify-content: center; gap: 8px; }
-.c-voice-setup:not(:has(button:not([hidden]))) { display: none; }
+.c-voice-setup { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#c-pause[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.call { --accent: #f4c47f; --accent-ink: #201810; --text: #fff7ec; --muted: #c5b9ab; --panel: #242326; --raised: #343237; --sunken: #201f23; --line-strong: #665745; --accent-soft: #503d28; background: #141418; gap: 8px; }
+.call .c-back { background: radial-gradient(ellipse at 50% 32%, #362d25, transparent 56%); }
+.c-heading { width: min(880px, 100%); font-size: 18px; font-weight: 650; color: var(--accent); }
+.c-heading span { font-weight: 400; font-size: 14px; margin-left: 10px; padding-left: 12px; color: var(--muted); border-left: 1px solid var(--line-strong); }
+.c-transcript { width: min(640px, 100%); padding: 12px 16px; border-radius: 18px; border: 1px solid var(--line-strong); background: #242326cc; display: flex; flex-direction: column; min-height: 0; }
+.c-transcript h3 { margin: 0; font-size: 13px; color: var(--muted); font-weight: 500; }
+.call .c-caps { width: 100%; padding: 8px 0 0; mask-image: none; }
+.call .c-caps .them { background: transparent; padding-left: 0; }
+.call .c-stage { aspect-ratio: 1; height: 100%; max-height: min(32dvh, 265px, 56vw); width: auto; }
+.call .c-info .c-state { padding: 3px 12px; border-radius: 99px; background: #463624; width: fit-content; margin: 5px auto; }
+#c-wave { width: min(240px, 60vw); height: 24px; display: block; margin: auto; }
+.call .c-bar { gap: 8px; }
+.call .c-bar button { display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 44px; width: auto; height: auto; padding: 9px 18px; font: inherit; border-radius: 99px; }
+.call .c-bar svg { width: 18px; height: 18px; }
+.call .c-voice-setup:has(> button:not([hidden])) { display: flex; }
+.call .c-voice-setup:not(:has(> button:not([hidden]))) { display: none; }
+@media (max-width: 500px) {
+  .call .c-bar button { padding: 8px 11px; font-size: 14px; }
+  .call .c-bar svg { display: none; }
+  .call .c-heading { text-align: center; }
+}
+.call .c-ring { inset: 0; border: 2px solid var(--accent); background: var(--sunken); }
+.call[data-state="speaking"] .c-ring { border-color: var(--accent); box-shadow: 0 0 28px var(--accent-soft); }
+.call .c-portrait[data-char="kai"] { border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .lk-who .kai-face { animation: kai-welcome-blink 5s steps(1, end) infinite; }
+}

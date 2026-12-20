@@ -33,7 +33,6 @@
     "typecheck": "tsc -p . --noEmit",
     "test": "npm run build && node --test --no-warnings \"dist/test/**/*.test.js\"",
     "verify": "npm run test",
-    "site:export": "node scripts/export-site.mjs",
     "vendor:three": "node scripts/vendor-three.mjs",
     "bench:kaggle-src": "git archive --format=zip --prefix=kaizen-os/ -o kaizen-os-src.zip HEAD -- . ':!ui' ':!docs' ':!.claude' ':!research_notes' ':!reports' ':!app'"
   },
@@ -63,5 +62,9 @@
     "mcp",
     "tui",
     "harness"
-  ]
+  ],
+  "optionalDependencies": {
+    "@huggingface/transformers": "^3.8.1",
+    "kokoro-js": "^1.2.1"
+  }
 }

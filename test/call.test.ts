@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { callNotes, callTurn, parseCall } from '../src/core/call.js';
+import { callNotes, callTurn, parseCall, spokenStatus } from '../src/core/call.js';
 import type { Backend } from '../src/core/chat.js';
 
 test('a call answers from the transcript and passes on instructions, never questions', async () => {
@@ -20,4 +20,12 @@ test('notes stay short however long the work has been', () => {
   assert.ok(n.length < 6000);
   assert.match(n, /line 499/);
   assert.match(callNotes({ name: 'a' }), /no task right now/);
+});
+
+test('spoken status reports current tasks and leaves instructions for the worker', () => {
+  const parts = [{ title: 'Build', status: 'running' }, { title: 'Lint', status: 'failed' }];
+  assert.equal(spokenStatus('Status update?', parts), 'Of 2 tasks, 1 running, 1 failed.');
+  assert.equal(spokenStatus('What are you working on?', parts.slice(0, 1)), 'Build is running.');
+  assert.equal(spokenStatus('Status, then change the file', parts), undefined);
+  assert.match(spokenStatus('Status', [])!, /no task/);
 });

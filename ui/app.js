@@ -211,14 +211,12 @@
       el.style.setProperty('--row', Math.floor(i / 3));
     }
   }
-  /** An agent's face (face.js) for an avatar slot: the expression follows its live activity. */
-  function faceHtml(harness, p) {
-    const F = window.kaizenFace;
-    if (!characterTheme || !F) return '';
-    const done = p && (p.status === 'passed' || p.status === 'kept');
-    const bad = p && (p.status === 'failed' || p.status === 'error');
-    const opts = done ? { expr: 'cheer' } : bad ? { expr: 'stuck' } : p && p.status === 'running' ? { activity: p.activity || 'think' } : p && p.status === 'pending' ? { expr: 'sleepy' } : { expr: 'idle' };
-    return F.svg(F.castOf(harness), opts);
+  /** Illustrated portraits for agent slots in the character theme. */
+  function faceHtml(harness) {
+    const portrait = window.kaizenFace?.portrait;
+    if (!characterTheme || !portrait) return '';
+    if (harness === 'kai') return '<span class="kai-face face" data-char="kai" aria-hidden="true"></span>';
+    return `<img class="agent-portrait" src="${portrait(harness)}" alt="" width="32" height="32">`;
   }
   function moodAll(emote) {
     mood($('brand-kai'), emote);
@@ -400,19 +398,53 @@
   $('composer').addEventListener('submit', (e) => { e.preventDefault(); send(); });
   function scrollEnd() { const t = $('thread'); t.scrollTop = t.scrollHeight; }
 
+  // A small, deterministic panorama. The scene lives only as long as the welcome screen.
+  function twilight() {
+    const repeat = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join('');
+    const water = repeat(3, band => `<g class="current">${repeat(27, i => {
+      const x = i < 12 ? 562 + i * 13 % 52 : i * 137 % 720;
+      const y = 113 + (i * 13 + band * 11) % 52;
+      return `<path d="M${x} ${y}h${4 + i * 17 % 18}" opacity="${i < 12 ? .77 : .23}"/>`;
+    })}</g>`);
+    return `<svg class="twilight" aria-hidden="true" viewBox="0 0 720 170" preserveAspectRatio="xMidYMid slice">
+      <g stroke="#ffd698" opacity=".38" stroke-width=".7">${water}</g>
+      <g class="fireflies" fill="var(--lamp)">${repeat(19,i=>`<circle cx="${i*107%720}" cy="${112+i*17%54}" r="${1+i%3*.35}"/>`)}</g>
+    </svg>`;
+  }
+
+  ta.addEventListener('input', () => mood($('msgs').querySelector('.welcome-identity .kai-face'), ta.value.trim() ? 'thinking' : 'idle'));
   function renderWelcome() {
     const w = document.createElement('div');
     w.className = 'welcome';
-    w.insertAdjacentHTML('beforeend', `<div class="welcome-identity"><span class="welcome-orbit" aria-hidden="true"><img src="/icons/noctis.svg" alt="" width="68" height="68"></span></div>
+    w.insertAdjacentHTML('beforeend', `<div class="welcome-identity">${twilight()}<button type="button" class="sky-toggle" aria-label="Pause scenery" title="Pause scenery">Ⅱ</button></div>
       <h1>What are we working on?</h1>
       <p>Chat with Kai, or plan, build, and review with your coding agents.</p>
       <div class="starters">
         <button type="button" data-starter="chat" data-say="Help me think through a release checklist."><strong>Start a conversation</strong><small>Ask, brainstorm, or draft</small></button>
         <button type="button" data-starter="work" data-say="Investigate the failing tests and propose a fix."><strong>Plan repository work</strong><small>Inspect, implement, and verify</small></button>
       </div>`);
+    const scene = w.querySelector('.twilight');
+    const toggle = w.querySelector('.sky-toggle');
+    toggle.addEventListener('click', () => {
+      const paused = scene.classList.toggle('paused');
+      toggle.textContent = paused ? '▶' : 'Ⅱ';
+      toggle.title = paused ? 'Play scenery' : 'Pause scenery';
+      toggle.setAttribute('aria-label', toggle.title);
+    });
+    scene.addEventListener('pointermove', (e) => {
+      if (scene.classList.contains('paused') || e.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const bounds = scene.getBoundingClientRect();
+      scene.style.setProperty('--drift', ((e.clientX - bounds.left) / bounds.width - .5) * 18 + 'px');
+    });
+    scene.addEventListener('pointerleave', () => scene.style.removeProperty('--drift'));
+    const companion = kaiFace('idle');
+    w.querySelector('.welcome-identity').append(companion);
+    const react = () => mood(companion, ta.value.trim() ? 'thinking' : 'idle');
+    react();
     w.querySelectorAll('[data-starter]').forEach((button) => button.addEventListener('click', () => {
       setComposeIntent(button.dataset.starter);
       ta.value = button.dataset.say;
+      react();
       grow();
       ta.focus();
     }));
@@ -787,7 +819,7 @@
     if (!plan) { b.innerHTML = '<p class="empty-note">Plans appear here as Kai makes them. Parts, agents and checks update live.</p>'; return; }
     const parts = [...plan.parts.values()];
     const spent = plan.spent && (plan.spent.costUsd || plan.spent.inputTokens) ? `<p class="spent">Spent ${plan.spent.costUsd ? '$' + plan.spent.costUsd.toFixed(2) : ''}${plan.spent.inputTokens ? ' · ' + ((plan.spent.inputTokens || 0) + (plan.spent.outputTokens || 0)).toLocaleString() + ' tokens' : ''}</p>` : '';
-    b.innerHTML = `<p class="plan-title">${esc(plan.text)}</p>${parts.map((p) => `<article class="part ${esc(p.status)}"><header><span class="avatar has-face" data-agent="${esc(p.harness || '')}">${faceHtml(p.harness, p) || esc((AGENTS[p.harness] || p.harness || '?').slice(0, 1))}</span><span class="label">${esc(p.title)}</span><span class="pill ${esc(p.status)}">${esc(STATUS[p.status] || p.status)}</span></header><div class="who">${esc(agentName(p.harness, p.node))}${p.diff ? ` · +${p.diff.insertions}/−${p.diff.deletions}` : ''}</div>${p.line && p.status === 'running' ? `<div class="line">${esc(p.line)}</div>` : ''}</article>`).join('')}${spent}
+    b.innerHTML = `<p class="plan-title">${esc(plan.text)}</p>${parts.map((p) => `<article class="part ${esc(p.status)}"><header><span class="avatar has-face" data-agent="${esc(p.harness || '')}">${faceHtml(p.harness) || esc((AGENTS[p.harness] || p.harness || '?').slice(0, 1))}</span><span class="label">${esc(p.title)}</span><span class="pill ${esc(p.status)}">${esc(STATUS[p.status] || p.status)}</span></header><div class="who">${esc(agentName(p.harness, p.node))}${p.diff ? ` · +${p.diff.insertions}/−${p.diff.deletions}` : ''}</div>${p.line && p.status === 'running' ? `<div class="line">${esc(p.line)}</div>` : ''}</article>`).join('')}${spent}
       ${plan.done && plan.status === 'done' && (parts.some((p) => p.status === 'passed') || parts.some((p) => p.status !== 'passed')) ? `<div class="actions row-end">${parts.some((p) => p.status === 'passed') ? '<button class="btn" data-plan="drop">Drop</button>' : ''}${parts.some((p) => p.status !== 'passed') ? `<button class="btn${parts.every((p) => p.status !== 'passed') ? ' primary' : ''}" data-plan="resume" title="Run the parts that did not pass again, from where they got to">Resume</button>` : ''}${parts.some((p) => p.status === 'passed') ? '<button class="btn primary" data-plan="keep">Keep and merge</button>' : ''}</div>` : ''}
       ${plan.status === 'kept' ? '<p class="note">Merged.</p>' : plan.status === 'dropped' ? '<p class="note">Dropped.</p>' : ''}`;
     b.querySelectorAll('[data-plan]').forEach((btn) => btn.addEventListener('click', () => decidePlan(btn.dataset.plan)));
@@ -818,15 +850,25 @@
   }
 
   let teamFrame = 0;
+  let mapMessages = [];
   function feedPush(m) {
     if (!plan) return;
-    plan.feed.push({ ...m, t: Date.now() });
+    const message = { ...m, t: Date.now() };
+    plan.feed.push(message);
+    mapMessages.push({ plan, message });
     if (plan.feed.length > 200) plan.feed.shift();
     // Several messages often arrive together: draw once per frame.
     cancelAnimationFrame(teamFrame);
-    teamFrame = requestAnimationFrame(() => { renderTeam(); flashDesk(m.from === 'kai' ? m.to : m.from); });
+    teamFrame = requestAnimationFrame(() => {
+      const batch = mapMessages;
+      mapMessages = [];
+      renderTeam();
+      flashDesk(m.from === 'kai' ? m.to : m.from);
+      for (const event of batch) {
+        if (event.plan === plan) window.kaizenMap?.say(event.message);
+      }
+    });
     window.kaizenOffice?.say(m);
-    window.kaizenMap?.say(m);
   }
   function who(id) {
     if (id === 'kai') return 'Kai';
@@ -838,7 +880,7 @@
   function renderTeam() {
     if (!plan) {
       $('team-title').textContent = 'No plan running';
-      $('team-sub').textContent = 'When Kai runs a plan, the team appears here: who works on what, who asks whom, and what Kai decides.';
+      $('team-sub').textContent = 'Watch agents in the Office, follow their connections, or read the timeline.';
       $('desks').innerHTML = deskHtml({ id: 'you', title: 'You', you: true, doing: 'You set the goal and approve plans.' });
       $('feed').innerHTML = '<li class="empty">Nothing yet.</li>';
       $('team-stats').innerHTML = '';
@@ -867,7 +909,7 @@
     const dot = { running: 'live', passed: 'good', failed: 'bad', error: 'bad', pending: '', skipped: '' }[d.status] ?? '';
     const initial = d.you ? 'Y' : (d.title || '?').slice(0, 1);
     const agent = d.you ? '' : (plan?.parts.get(d.id)?.harness || '');
-    return `<div class="desk${d.you ? ' you' : ''}" data-desk="${esc(d.id)}"><span class="avatar${agent ? ' has-face' : ''}" data-agent="${esc(agent)}">${(agent && faceHtml(agent, plan?.parts.get(d.id))) || esc(initial)}</span><div class="body"><div class="title">${esc(d.title)}${agent ? fuelBar(agent) : ''}</div>${d.who ? `<div class="who">${esc(d.who)}</div>` : ''}<div class="doing">${d.status ? `<span class="status ${dot}"></span> ` : ''}${esc(d.doing || '')}</div>${d.line ? `<div class="line">${esc(d.line)}</div>` : ''}</div></div>`;
+    return `<div class="desk${d.you ? ' you' : ''}" data-desk="${esc(d.id)}"><span class="avatar${agent ? ' has-face' : ''}" data-agent="${esc(agent)}">${(agent && faceHtml(agent)) || esc(initial)}</span><div class="body"><div class="title">${esc(d.title)}${agent ? fuelBar(agent) : ''}</div>${d.who ? `<div class="who">${esc(d.who)}</div>` : ''}<div class="doing">${d.status ? `<span class="status ${dot}"></span> ` : ''}${esc(d.doing || '')}</div>${d.line ? `<div class="line">${esc(d.line)}</div>` : ''}</div></div>`;
   }
   let hot = new Map();
   function flashDesk(id) {
@@ -1391,6 +1433,116 @@
   // Saved to ~/.kaizen/profiles.json; a repo's "agentProfiles" in .kaizen/config.json still overrides it.
   const SHELL_HELP = { sandboxed: 'any command, inside the run’s folder only', allowlist: 'only git, the test command and the extra commands listed', open: 'any command, anywhere (disposable machines only)' };
   const csv = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
+  $('open-addons').addEventListener('click', openPlugins);
+
+  function workspaceLibrary(body) {
+    const nav = document.createElement('section');
+    nav.innerHTML = `<h3>Workspace library</h3><div class="mill-tools">
+      <button>3D office</button><button>Characters</button><button>Pixel estate</button>
+      <button>Agents & skills</button><button>Pair phone</button><button>Call Kai</button></div>
+      <div class="estate"></div>`;
+    body.prepend(nav);
+    const sheet = $('plugins-sheet');
+    const stage = nav.querySelector('.estate');
+    const [office, characters, pixel, agents, phone, call] = nav.querySelectorAll('button');
+    const openOffice = () => {
+      sheet.close();
+      setCharacterTheme(true);
+      setView('team');
+      document.querySelector('[data-show="office"]').click();
+    };
+    office.onclick = openOffice;
+    characters.onclick = () => { openOffice(); $('edit-office-characters').click(); };
+    agents.onclick = () => { sheet.close(); setView('agents'); };
+    phone.onclick = () => { sheet.close(); $('open-phone').click(); };
+    call.hidden = document.documentElement.dataset.voiceCalls !== 'true';
+    call.onclick = () => { sheet.close(); $('chat-call-kai').click(); };
+    let dispose;
+    function stop() { dispose?.(); dispose = undefined; stage.replaceChildren(); }
+    sheet.addEventListener('close',stop,{once:true});
+    pixel.onclick = async () => {
+      if(stage.childElementCount) { stop(); return; }
+      pixel.disabled = true;
+      try {
+        const { estate } = await import('/estate.js');
+        if(sheet.open && stage.isConnected) dispose = estate(stage);
+      } catch { stage.textContent = 'Could not load the studio. Try again.'; }
+      finally { pixel.disabled = false; }
+    };
+  }
+
+  function pluginLibrary(body) {
+    const library = document.createElement('section');
+    library.className = 'native-library';
+    library.innerHTML = `<h3>Plugin library</h3>
+      <div><select aria-label="Plugin provider"><option value="skills">Claude skills</option><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="chatgpt">ChatGPT</option></select>
+      <input type="search" aria-label="Search plugins" placeholder="Search plugins"></div>
+      <p role="status"></p><div class="plugin-results"></div>`;
+    body.prepend(library);
+    const provider = library.querySelector('select');
+    const search = library.querySelector('input');
+    const status = library.querySelector('p');
+    const list = library.querySelector('.plugin-results');
+    let plugins = [], version = 0;
+    function render() {
+      const query = search.value.trim().toLowerCase();
+      const matches = plugins.filter(p => (p.id + ' ' + p.description).toLowerCase().includes(query));
+      status.textContent = matches.length + ' of ' + plugins.length + (provider.value === 'skills' ? ' installed skills' : ' plugins from your CLI');
+      list.innerHTML = matches.map(p => `<article><div><strong>${esc(p.name)}</strong> · ${esc(p.marketplace)}
+        <small>${esc(p.description)}</small></div>${p.skill ? '<button type="button">Use</button>' : p.installed ? '<span>Installed</span>'  : '<button type="button">Install</button>'}</article>`).join('');
+      list.querySelectorAll('article').forEach((row,i) => {
+        row.querySelector('button')?.addEventListener('click', async () => {
+          const plugin = matches[i];
+          if (plugin.skill) {
+            $('plugins-sheet').close();
+            compose('/' + plugin.name + ' ');
+            return;
+          }
+          if (!confirm('Install ' + plugin.id + ' for ' + provider.selectedOptions[0].text + '? Plugins can run code. Continue only if you trust this source.')) return;
+          search.disabled = provider.disabled = list.inert = true;
+          status.textContent = 'Installing ' + plugin.name + '…';
+          try {
+            const result = await api('/api/marketplace/install', { method:'POST', body:JSON.stringify({provider:provider.value,id:plugin.id,confirm:true}) });
+            plugin.installed = true;
+            render();
+            status.textContent = result.message;
+          } catch (error) { status.textContent = error.message; }
+          finally { search.disabled = provider.disabled = list.inert = false; }
+        });
+      });
+    }
+    async function load() {
+      const current = ++version;
+      list.replaceChildren();
+      search.value = '';
+      search.disabled = true;
+      search.hidden = provider.value === 'chatgpt';
+      if (search.hidden) {
+        status.textContent = 'Connect apps in your ChatGPT account.';
+        list.innerHTML = '<a href="https://chatgpt.com/apps" target="_blank" rel="noopener noreferrer">Open ChatGPT app directory ↗</a>';
+        return;
+      }
+      status.textContent = 'Loading plugins…';
+      try {
+        const skills = provider.value === 'skills';
+        const data = await api(skills ? '/api/skills/found' : '/api/marketplace?provider=' + provider.value);
+        if (version !== current) return;
+        plugins = skills ? data.skills.filter(s => s.origin === 'claude' && s.kind !== 'agent')
+          .map(s => ({ ...s, skill:true, id:s.name, marketplace:s.source })) : data.plugins;
+        search.disabled = false;
+        render();
+      } catch (error) {
+        if (version !== current) return;
+        status.textContent = error.message;
+        list.innerHTML = '<button type="button">Retry</button>';
+        list.firstChild.onclick = load;
+      }
+    }
+    provider.onchange = load;
+    search.oninput = render;
+    load();
+  }
+
   async function openPlugins() {
     const sheet = $('plugins-sheet');
     const body = $('plugins-body');
@@ -1400,8 +1552,14 @@
       body.textContent = 'View local plugins from the computer running Noctis.';
       return;
     }
-    try { renderPlugins(body, await api('/api/plugins')); }
-    catch { body.textContent = 'Could not load plugins. Close and open Plugins to retry.'; }
+    pluginLibrary(body);
+    workspaceLibrary(body);
+    const local = body.querySelector('[data-plugin-catalog]');
+    try {
+      const catalog = await api('/api/plugins');
+      if (sheet.open && local.isConnected) renderPlugins(body, catalog);
+    }
+    catch { local.textContent = 'Could not load add-ons. Reopen Add-ons to retry.'; }
   }
 
   function renderPlugins(body, catalog) {

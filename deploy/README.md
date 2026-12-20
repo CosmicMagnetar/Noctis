@@ -1,8 +1,8 @@
 # Host Noctis online (Hostinger or any VPS)
 
-## Public site
+## Launch website
 
-Run `npm run site:export` from this checkout and upload the contents of `dist/site` to the public document root. The export contains the landing page, styles, and logo. Pair phones with the HTTPS address of their Noctis workspace.
+The [Noctis launch website](https://noctis-launch.vercel.app/) is hosted separately from the app. To pair a phone, use the HTTPS address of its Noctis workspace.
 
 ## Worker node
 

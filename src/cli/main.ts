@@ -110,7 +110,7 @@ const HELP = `noctis — one manager for every AI agent on your computer
   noctis mods list|add <dir|git url>|install <name> [--to claude,codex,opencode]|remove <name>|build <dir>
   noctis mods statusline [--off]   Claude's 5h and weekly % for the fuel gauge (asks before changing settings)
   noctis skills need <agent> <skill>  install a skill an agent lacks (scanned, pinned; asks unless local or vetted)
-  noctis serve [--port 4317] [--host 127.0.0.1]   phone and browser view (also serves as a node)
+  noctis serve [--calls] [--port 4317] [--host 127.0.0.1]   phone and browser view (also serves as a node)
   noctis connect [--here]          phone QR (same Wi-Fi, nothing to install) and finds or hosts other machines here
   noctis connect <host> [--to ip:port] | list | revoke <id|name>   join a host | paired phones and machines | end one
   noctis pair [--port 4317]        a new one-time QR code for your phone (needs an HTTPS address, e.g. tailscale serve)
@@ -140,6 +140,7 @@ async function main(argv: string[]): Promise<number> {
       force: { type: 'boolean' },
       to: { type: 'string' },
       off: { type: 'boolean' },
+      calls: { type: 'boolean' },
       port: { type: 'string' },
       url: { type: 'string' },
       host: { type: 'string' },
@@ -212,9 +213,23 @@ async function main(argv: string[]): Promise<number> {
     case 'doctor':
     case 'status': {
       const repo = await repoRoot(process.cwd()).catch(() => undefined);
-      const r = await doctor(repo);
-      if (values.json) return void console.log(JSON.stringify(r, null, 2)), 0;
+      const { availableBytes, cpuPct } = await import('../node/pool.js');
+      const { cpus, totalmem } = await import('node:os');
+      const { parallelLimit, pressureOf } = await import('../core/guard.js');
+      const [r, free, busy, config] = await Promise.all([
+        doctor(repo), availableBytes(), cpuPct(), repo ? loadConfig(repo) : undefined,
+      ]);
+      const limit = parallelLimit(config?.manager?.parallel);
+      const total = totalmem();
+      const gib = (bytes: number) => Number((bytes / 1024 ** 3).toFixed(1));
+      const resources = { cores: cpus().length, cpuPct: busy, freeGb: gib(free), memGb: gib(total) };
+      const pressure = pressureOf(free, total);
+      const slots = pressure === 'ok' ? limit : 1;
+      const capacity = { ...resources, pressure, parallelLimit: limit, pressureLimit: slots };
+      if (values.json) return void console.log(JSON.stringify({ ...r, capacity }, null, 2)), 0;
       console.log(formatReport(r));
+      console.log(`\nLocal capacity · ${resources.cores} cores · ${resources.cpuPct}% CPU busy · ${resources.freeGb} of ${resources.memGb} GiB available`);
+      console.log(`Plan limit ${limit} · memory pressure ${pressure} · current ceiling ${slots}`);
       return r.clis.some((c) => c.installed && c.drivable) ? 0 : 1;
     }
 
@@ -575,6 +590,7 @@ async function main(argv: string[]): Promise<number> {
       return skills(rest, Boolean(values.global), Boolean(values.force));
 
     case 'serve': {
+      if (values.calls) process.env.NOCTIS_EXPERIMENTAL_CALLS = '1';
       const repo = await repoRoot(process.cwd());
       await serve({ repo, port: Number(values.port ?? 4317), host: values.host ?? '127.0.0.1' });
       return new Promise(() => {}); // runs until Ctrl-C

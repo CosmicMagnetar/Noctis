@@ -24,10 +24,10 @@ The installer checks the bundle’s checksum and includes its own runtime. Open 
 
 ## Desktop and phone
 
-Desktop installers for macOS, Windows, and Linux are pending platform checks. In a supported workspace with a reachable address, open **Phone** on your computer and scan the QR code to use Inbox from your phone.
+Desktop installers for macOS, Windows, and Linux are pending platform checks. Run `noctis serve` from a working CLI installation to open the browser workspace. In a workspace with a reachable address, open **Phone** on your computer and scan the QR code to use Inbox from your phone.
 
 ## Contribute
 
-The desktop app, terminal UI, local server, adapters, tests, and launch site are maintained here. [Read the contribution guide](CONTRIBUTING.md) or [browse issues](https://github.com/CosmicMagnetar/Noctis/issues).
+This public repository is home to the desktop app, terminal UI, local server, adapters, and tests. The launch website is maintained separately. [Read the contribution guide](CONTRIBUTING.md) or [browse issues](https://github.com/CosmicMagnetar/Noctis/issues).
 
 [Visit the Noctis website](https://noctis-launch.vercel.app/).

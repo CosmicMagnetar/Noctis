@@ -848,7 +848,9 @@ export function Home({ repo }: { repo?: string }): ReactElement {
     ].filter(Boolean).join(' · '))),
     h(Box, { flexGrow: 1, minWidth: 2 }),
     h(Box, { flexShrink: 0 }, h(Text, afterRun.current && !ed.text && !busy ? { color: T.warn, bold: !T.warn } : { dimColor: true },
-      afterRun.current && !ed.text && !busy ? (dropArmed ? 'drop all changes? d again to drop · any key cancels' : 'k keep · d drop · v diff')
+      speaking ? 'ctrl+c interrupt voice'
+        : busy ? 'ctrl+c stop work'
+        : afterRun.current && !ed.text ? (dropArmed ? 'drop all changes? d again to drop · any key cancels' : 'k keep · d drop · v diff')
         : ed.text ? (layout.narrow ? 'enter send · esc clear' : 'enter send · alt+enter new line · esc clear')
           : layout.narrow ? '/ commands · ctrl+c×2 quit' : '/ commands · tab think · ctrl+b panel · ctrl+c×2 quit')));
   const chip = mode === 'think'

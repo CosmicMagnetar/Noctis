@@ -78,6 +78,9 @@ test('the app loads its scripts and styles under a strict content policy', async
       nativeTargets: ['claude', 'codex', 'opencode'],
       plugins: [{ name: 'local-review', version: '1.0.0', description: 'Local review', changed: true, installed: [], components: ['mcp'], requiresApproval: true }],
     });
+    const launch = await fetch(`${base}/launch?token=local-only`, { redirect: 'manual' });
+    assert.equal(launch.status, 302);
+    assert.equal(launch.headers.get('location'), 'https://noctis-launch.vercel.app/');
     const other = await fetch(`${base}/../etc/passwd`);
     assert.equal(other.status, 404, 'only the three UI files are served');
     assert.doesNotMatch(await other.text(), /root:/);

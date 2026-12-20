@@ -37,9 +37,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #171819; --panel: #1f2021; --sunken: #272727; --raised: #2e2d2b;
-    --line: #383530; --line-strong: #514a40;
-    --text: #f3ebe0; --muted: #c3b8ab; --faint: #a69b90;
+    --bg: #111317; --panel: #191c21; --sunken: #20242b; --raised: #272c34;
+    --line: #353b45; --line-strong: #505966;
+    --text: #f4eee7; --muted: #c0c3cc; --faint: #a7adbb;
     --accent: #e6b884; --accent-ink: #20170f; --accent-soft: #392d24;
     --good: #52c48d; --good-soft: #15291f; --warn: #e0b04f; --warn-soft: #2c2412; --bad: #f2756c; --bad-soft: #321a18;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
@@ -47,9 +47,9 @@
   }
 }
 :root[data-theme="dark"] {
-  --bg: #171819; --panel: #1f2021; --sunken: #272727; --raised: #2e2d2b;
-  --line: #383530; --line-strong: #514a40;
-  --text: #f3ebe0; --muted: #c3b8ab; --faint: #a69b90;
+  --bg: #111317; --panel: #191c21; --sunken: #20242b; --raised: #272c34;
+  --line: #353b45; --line-strong: #505966;
+  --text: #f4eee7; --muted: #c0c3cc; --faint: #a7adbb;
   --accent: #e6b884; --accent-ink: #20170f; --accent-soft: #392d24;
   --good: #52c48d; --good-soft: #15291f; --warn: #e0b04f; --warn-soft: #2c2412; --bad: #f2756c; --bad-soft: #321a18;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
@@ -410,6 +410,7 @@ dialog.sheet::backdrop { background: rgba(10, 10, 12, .35); }
 
 /* Faces (face.js) in avatar slots: the drawing fills the tile, the tile keeps the agent's tint. */
 .avatar.has-face { padding: 0; overflow: hidden; }
+.avatar .agent-portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
 .avatar.has-face .face-svg { width: 118%; height: 118%; margin-top: 6%; }
 .brand-face { width: 30px; height: 30px; display: inline-block; flex: none; }
 
@@ -545,3 +546,92 @@ body[data-character-theme="true"] .office-entry { display: none; }
 .desktop-app #open-mascot,
 .desktop-app .face,
 .desktop-app .setup-kai { display:none !important; }
+
+.top-actions .addon-entry { color: var(--accent); }
+@media (min-width: 1060px) {
+  .top-actions .addon-entry {
+    display: inline-flex; align-items: center; gap: 6px; width: auto;
+    padding-inline: 9px; background: var(--accent-soft); font-size: 12px; font-weight: 650;
+  }
+  .top-actions .addon-entry svg { width: 16px; height: 16px; }
+}
+@media (max-width: 1059px) {
+  .top-actions .addon-entry span { display: none; }
+}
+
+/* Kai's lookout */
+.welcome:has(.twilight) { padding-top: clamp(0px, 3vh, 36px); }
+.welcome-identity:has(.twilight) {
+  --zenith: #111537; --haze: #8065ac; --sunset: #ffac77; --night: #11132b;
+  --city: #352957; --ridge: #605080; --lamp: #ffcb83; --moon: #fff4dc;
+  position: relative;
+  margin: 0 auto 44px;
+}
+.twilight { stroke: none; width: 100%; height: clamp(158px, 28vh, 280px); background: url("/studio/moonlake.webp") calc(76% + var(--drift, 0px)) 24% / cover no-repeat; border-radius: 20px; }
+.welcome-identity .kai-face {
+  position: absolute; bottom: -29px; width: 78px; height: 78px;
+  border: 4px solid var(--panel); box-shadow: var(--shadow);
+}
+.chat:has(.twilight) {
+  background: radial-gradient(ellipse at top, color-mix(in srgb, mediumpurple 15%, transparent), transparent 72%);
+}
+.chat:has(.twilight) :is(.starters button, .box) {
+  background: color-mix(in srgb, var(--panel) 76%, transparent);
+  backdrop-filter: blur(12px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .twilight .mist { animation: sky-drift 22s ease-in-out infinite alternate; }
+  .twilight .near { transition: transform .45s ease-out; transform: translateX(var(--drift, 0px)); }
+  .twilight { transition: background-position .65s ease-out; }
+  .twilight .fireflies { animation: lamp-rise 5s ease-in-out infinite alternate; }
+}
+@keyframes sky-drift { to { transform: translateX(62px); } }
+@keyframes lamp-rise { to { transform: translate(9px,-17px); opacity: .22; } }
+.sky-toggle {
+  position: absolute; right: 9px; bottom: 9px; width: 34px; height: 34px;
+  border-radius: 50%; cursor: pointer; color: var(--moon); font-size: 13px;
+  background: color-mix(in srgb, var(--zenith) 75%, transparent);
+  border: 1px solid color-mix(in srgb, var(--moon) 36%, transparent);
+}
+.sky-toggle:hover { background: var(--city); }
+svg.twilight.paused * { animation-play-state: paused; }
+.welcome .starters button { position: relative; padding-inline-end: 36px; border-radius: 15px; }
+.welcome .starters button::after {
+  content: '→'; position: absolute; right: 16px; top: calc(50% - 12px);
+  font: 18px/24px var(--sans); color: var(--muted);
+}
+.chat:has(.twilight) .starters button:is(:hover,:focus-visible) {
+  background: var(--accent-soft); border-color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) { .sky-toggle { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .twilight .current { animation: ripple 4s ease-in-out infinite alternate; }
+  .twilight .current:nth-child(2) { animation-duration: 6s; animation-delay: -4s; }
+  .twilight .current:nth-child(3) { animation-duration: 5s; animation-delay: -2s; }
+  .starters button, .starters button::after, .sky-toggle {
+    transition: transform .24s ease, background-color .24s ease, border-color .24s ease;
+  }
+  .starters button:hover { transform: translateY(-2px); }
+  .starters button:hover::after { transform: translateX(4px); }
+  .starters button:active, .sky-toggle:active { transform: scale(.98); }
+}
+@keyframes ripple {
+  from { opacity: .16; transform: translate(-8px,-1px); }
+  to { opacity: .93; transform: translate(7px,2px); }
+}
+
+.native-library { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.native-library > div:first-of-type, .plugin-results article { display:flex; gap:.65rem; align-items:center; }
+.native-library input { min-width:0; flex:1; }
+.native-library :is(input,select,button) { font:inherit; color:inherit; background:transparent; border:1px solid currentColor; border-radius:8px; padding:.45rem; }
+.native-library button:hover { background:#9483ff30; }
+.native-library p,.plugin-results small { font-size:.85rem; opacity:.82; }
+.plugin-results { max-height:38vh; overflow:auto; }
+.plugin-results article { justify-content:space-between; padding:.75rem .25rem; border-top:1px solid #8884; overflow-wrap:anywhere; }
+.plugin-results small { display:block; margin-top:.25rem; }
+.plugin-results :is(button,span) { flex:none; }
+.mill-stage {height:clamp(260px,46vh,540px);overflow:hidden;border-radius:18px;background:linear-gradient(#12152b44,#100f23aa),url(/studio/moonlake.webp) center/cover}
+.mill-stage canvas {display:block;touch-action:none}
+.mill-tools {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.mill-tools button {padding:.6em .85em;font:inherit;color:inherit;background:#9483ff14;border:1px solid #9997;border-radius:10px;cursor:pointer}
+.mill-tools button:hover,.mill-tools button:focus-visible {background:#9483ff40}

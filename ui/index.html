@@ -61,6 +61,10 @@
     <button id="view-team" aria-pressed="false">Office <span class="dot-live" id="team-live" hidden></span></button>
   </nav>
   <div class="top-actions">
+    <button class="icon-btn addon-entry" id="open-addons" aria-label="Add-ons" title="Add-ons">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="5" rx="1"/><path d="M14.5 11.5v6m-3-3h6"/></svg>
+      <span class="only-wide-text">Add-ons</span>
+    </button>
     <button class="icon-btn only-wide" id="toggle-layout" aria-label="Show or hide the result beside the chat" title="Show or hide the result">
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13M13 3.5v13"/></svg>
     </button>
@@ -165,13 +169,13 @@
       <div class="team-head">
         <div>
           <h2 id="team-title">No plan running</h2>
-          <p class="muted" id="team-sub">When Kai runs a plan, the team appears here: who is working on what, and who is asking whom.</p>
+          <p class="muted" id="team-sub">Watch agents in the Office, follow their connections, or read the timeline.</p>
         </div>
         <div class="team-stats" id="team-stats"></div>
         <button type="button" class="text-btn" id="edit-office-characters">Edit 3D characters</button>
         <div class="seg team-show" role="group" aria-label="Office view">
           <button type="button" data-show="office" aria-pressed="true">Office</button>
-          <button type="button" data-show="map" aria-pressed="false">Map</button>
+          <button type="button" data-show="map" aria-pressed="false">Agent map</button>
           <button type="button" data-show="timeline" aria-pressed="false">Timeline</button>
         </div>
       </div>
@@ -304,7 +308,7 @@
 
 <!-- First run and settings -->
 <dialog class="sheet" id="plugins-sheet" aria-labelledby="plugins-title">
-  <div class="sheet-head"><h2 id="plugins-title">Plugins</h2><button type="button" class="icon-btn" data-close aria-label="Close">×</button></div>
+  <div class="sheet-head"><h2 id="plugins-title">Add-ons</h2><button type="button" class="icon-btn" data-close aria-label="Close">×</button></div>
   <div class="sheet-body" id="plugins-body"></div>
 </dialog>
 <dialog class="sheet" id="provider-switch" aria-labelledby="provider-switch-title">

@@ -13,7 +13,7 @@ import { OBJLoader } from './vendor/three/OBJLoader.js';
 import { MTLLoader } from './vendor/three/MTLLoader.js';
 import { OrbitControls } from './vendor/three/OrbitControls.js';
 import * as SkeletonUtils from './vendor/three/SkeletonUtils.js';
-import { loadChibiKit, makeChibi, lookFor } from './chibi.js';
+import { loadChibiKit, makeChibi, lookFor, reactionMood } from './chibi.js';
 
 const T = () => window.kaizenTeam;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -62,18 +62,19 @@ async function loadOffice() {
 
 /** Room is 26 x 18 metres around the origin; the camera looks from the front right. */
 /** Room sizes: the medium room's layout is drawn in its own metres; others stretch it and add desks. */
+const WALL_HEIGHT = 3.2;
 const SIZES = { small: { W: 18, D: 12, desks: 6 }, medium: { W: 26, D: 18, desks: 8 }, large: { W: 34, D: 22, desks: 12 } };
 let W = 26, D = 18, SX = 1, SZ = 1;
 /** Where each kind of work happens (medium-room metres): the spot, which way to face, what to do. */
 const BASE_STATION = {
   search: { at: [1.2, -6.6], face: Math.PI, anim: 'Interact' },
-  read: { at: [-9.6, -5.2], face: -Math.PI / 2, anim: 'Sit_Chair_Idle', sit: true },
+  read: { at: [-9.6, -5.2], face: Math.PI / 2, anim: 'Sit_Chair_Idle', sit: true },
   test: { at: [7.4, -4.4], face: Math.PI, anim: 'Use_Item' },
-  run: { at: [10.6, 0.6], face: -Math.PI / 2, anim: 'Interact' },
+  run: { at: [10, -1.8], face: Math.PI, anim: 'Interact' },
   web: { at: [4.8, -6.6], face: Math.PI, anim: 'Interact' },
   think: { at: [-3.2, -7.0], face: Math.PI, anim: 'Spellcasting' },
-  ask: { at: [-2.4, 4.4], face: 0, anim: 'Wave' }, // chibis wave for attention; KayKit falls back to Idle
-  coffee: { at: [10.2, 6.2], face: -Math.PI / 2, anim: 'Idle' },
+  ask: { at: [-3.3, 4.15], face: 0, anim: 'Wave' }, // chibis wave for attention; KayKit falls back to Idle
+  coffee: { at: [9.65, 6.55], face: Math.PI / 2, anim: 'Idle' },
 };
 /** Desks for everyone with a part (and free agents), in the order they fill; Kai has the big one. */
 const BASE_DESKS = [[-8, -1], [-5, -1], [-2, -1], [-8, 2.4], [-5, 2.4], [-2, 2.4], [2.6, 2.4], [5.6, 2.4], [5.6, -1.2], [8.6, -1.2], [8.6, 2.4], [-11, -1]];
@@ -172,13 +173,14 @@ function route(from, to, avoid = new Set()) {
 
 const gltf = new GLTFLoader();
 const cache = new Map();
-const loadGlb = (name) => cache.get(name) || cache.set(name, gltf.loadAsync(`/office3d/models/${name}.glb`)).get(name);
-const loadGltf = (name) => cache.get(name) || cache.set(name, gltf.loadAsync(`/office3d/furniture/${name}.gltf`)).get(name);
+const officeAssets = new URL('./office3d/', import.meta.url);
+const loadGlb = (name) => cache.get(name) || cache.set(name, gltf.loadAsync(new URL(`models/${name}.glb`, officeAssets).href)).get(name);
+const loadGltf = (name) => cache.get(name) || cache.set(name, gltf.loadAsync(new URL(`furniture/${name}.gltf`, officeAssets).href)).get(name);
 function loadObj(name) {
   if (cache.has(name)) return cache.get(name);
-  const p = new MTLLoader().setPath('/office3d/furniture/').loadAsync(`${name}.mtl`).then((m) => {
+  const p = new MTLLoader().setPath(new URL('furniture/', officeAssets).href).loadAsync(`${name}.mtl`).then((m) => {
     m.preload();
-    return new OBJLoader().setMaterials(m).setPath('/office3d/furniture/').loadAsync(`${name}.obj`);
+    return new OBJLoader().setMaterials(m).setPath(new URL('furniture/', officeAssets).href).loadAsync(`${name}.obj`);
   });
   cache.set(name, p);
   return p;
@@ -342,7 +344,9 @@ function applyLook() {
 }
 
 async function buildRoom() {
+  leaveSeat(people.get('you'));
   if (room) scene.remove(room);
+  pieces.clear();
   room = new THREE.Group();
   scene.add(room);
   screens.length = 0;
@@ -361,22 +365,34 @@ async function buildRoom() {
   tiles.material.transparent = true;
   room.add(tiles);
   mats.wall = new THREE.MeshStandardMaterial({ color: '#e9dcc6', roughness: 0.95 });
-  const back = new THREE.Mesh(new THREE.BoxGeometry(W, 3.2, 0.25), mats.wall);
-  back.position.set(0, 1.6, -D / 2);
-  const left = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.2, D), mats.wall);
-  left.position.set(-W / 2, 1.6, 0);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(W, WALL_HEIGHT, 0.25), mats.wall);
+  back.position.set(0, WALL_HEIGHT / 2, -D / 2);
+  const left = new THREE.Mesh(new THREE.BoxGeometry(0.25, WALL_HEIGHT, D), mats.wall);
+  left.position.set(-W / 2, WALL_HEIGHT / 2, 0);
   for (const w of [back, left]) { w.receiveShadow = true; room.add(w); }
   // Windows on both walls; what they show follows the time of day.
   mats.glass = new THREE.MeshStandardMaterial({ color: '#0f1a3a', emissive: '#1c2f66', emissiveIntensity: 0.7, roughness: 0.15, metalness: 0.3 });
-  for (const f of [-0.35, -0.17, 0.17, 0.35]) { const g = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.6), mats.glass); g.position.set(f * W, 1.9, -D / 2 + 0.14); room.add(g); }
-  for (const f of [-0.22, 0.06, 0.33]) { const g = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.6), mats.glass); g.rotation.y = Math.PI / 2; g.position.set(-W / 2 + 0.14, 1.9, f * D); room.add(g); }
+  const trim = new THREE.MeshStandardMaterial({ color: '#564a40', roughness: 0.65 });
+  function windowAt(x, z, angle = 0) {
+    const windowGroup = new THREE.Group();
+    windowGroup.rotation.y = angle;
+    windowGroup.position.set(x, 2.0, z);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.82, 1.48, 0.12), trim);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.65, 1.31), mats.glass);
+    glass.position.z = 0.065;
+    const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.32, 0.035), trim);
+    mullion.position.z = 0.08;
+    windowGroup.add(frame, glass, mullion);
+    room.add(windowGroup);
+  }
+  for (const f of [-0.33, 0.03, 0.17, 0.40]) windowAt(f * W, -D / 2 + 0.19);
+  for (const f of [-0.22, 0.08, 0.33]) windowAt(-W / 2 + 0.19, f * D, Math.PI / 2);
   lights.sun.shadow.camera.left = -W / 2 - 2; lights.sun.shadow.camera.right = W / 2 + 2;
   lights.sun.shadow.camera.top = D / 2 + 2; lights.sun.shadow.camera.bottom = -D / 2 - 2;
   lights.sun.shadow.camera.updateProjectionMatrix();
-  [[-9.6, -6.4], [2.6, -1.2], [11, 0.6], [-2.4, 6]].forEach(([x, z], n) => lights.lamps[n]?.position.set(x * SX, 2.4, z * SZ));
+  [[-9.6, -6.4], [2.6, -1.2], [10.8, -2.9], [-3.3, 5.55]].forEach(([x, z], n) => lights.lamps[n]?.position.set(x * SX, 2.4, z * SZ));
 
   const jobs = [];
-  pieces.clear();
   // Every group of furniture is a piece you can move in Arrange (ids are what the layout file keeps).
   // The desk pod: a desk, monitor, keyboard and chair for each seat.
   for (const [n, [bx, bz]] of [...BASE_DESKS.slice(0, DESKS.length), BASE_KAI].entries()) jobs.push((async () => {
@@ -390,7 +406,7 @@ async function buildRoom() {
     const scr = await put('obj', big ? 'laptop' : 'computerScreen', x, z + 0.2, { size: big ? 0.55 : 0.7, y: h, solid: false, raw: true, into });
     await put('obj', 'computerKeyboard', x, z - 0.15, { size: 0.5, y: h, solid: false, raw: true, into });
     await put('obj', 'chairDesk', x, z - 0.85, { size: 0.7, solid: 'soft', rot: Math.PI, raw: true, into });
-    addScreen(scr, big ? 'kai' : `desk:${x},${z}`, 0.45, h + 0.25, x, z + 0.24, undefined, Math.PI, true, into);
+    addScreen(scr, big ? 'kai' : `desk:${x},${z}`);
   })());
   // One piece made of a single model.
   const one = (id, kind, name, x, z, opts = {}, work = false) => put(kind, name, x, z, { ...opts, into: piece(id, x, z, { work }) });
@@ -400,58 +416,122 @@ async function buildRoom() {
   jobs.push(one('shelf', 'gltf', 'shelf_B_large_decorated', -8.6, -8.3, { size: 2 }));
   jobs.push(one('armchair', 'gltf', 'armchair_pillows', -9.6, -5.2, { size: 1.1, rot: Math.PI / 2, solid: 'soft' }, true));
   jobs.push(one('lamp', 'gltf', 'lamp_standing', -10.6, -7.6, { size: 0.6 }));
-  // Whiteboard wall for thinking: a big screen and a standing frame (think).
-  { const into = piece('whiteboard', -3.2, -8.5, { work: true }); jobs.push(put('obj', 'televisionModern', -3.2, -8.5, { size: 2.4, y: 0.9, into }).then((tv) => addScreen(tv, 'think', 2.1, 1.75, -3.2, -8.42, 1.1, 0, false, into))); }
+  // Cabinets support each display at its actual top surface and move with it.
+  const display = async (id, activity, x, z, width, work = false) => {
+    const into = piece(id, x, z, { work });
+    const cabinet = await put('obj', 'cabinetTelevision', x, z, { size: width + 0.35, into });
+    const tv = await put('obj', 'televisionModern', x, z, { size: width, y: topOf(cabinet), solid: false, rot: Math.PI, into });
+    addScreen(tv, activity);
+  };
+  jobs.push(display('whiteboard', 'think', -3.2, -8.05, 2.15, true));
   // Search kiosk and web terminal at the back (search, web).
-  { const into = piece('search-kiosk', 1.2, -7.6, { work: true }); jobs.push(put('obj', 'sideTable', 1.2, -7.6, { size: 0.9, into }).then(async (t) => { const s = await put('obj', 'computerScreen', 1.2, -7.6, { size: 0.8, y: topOf(t), solid: false, into }); addScreen(s, 'search', 0.55, topOf(t) + 0.3, 1.2, -7.42, undefined, 0, false, into); })); }
-  { const into = piece('web-desk', 4.8, -7.6, { work: true }); jobs.push(put('obj', 'sideTable', 4.8, -7.6, { size: 0.9, into }).then(async (t) => { const s = await put('obj', 'laptop', 4.8, -7.6, { size: 0.6, y: topOf(t), solid: false, into }); addScreen(s, 'web', 0.4, topOf(t) + 0.2, 4.8, -7.5, undefined, 0, false, into); })); }
+  { const into = piece('search-kiosk', 1.2, -7.6, { work: true }); jobs.push(put('obj', 'sideTable', 1.2, -7.6, { size: 0.9, into }).then(async (t) => { const s = await put('obj', 'computerScreen', 1.2, -7.6, { size: 0.8, y: topOf(t), solid: false, rot: Math.PI, into }); addScreen(s, 'search'); })); }
+  { const into = piece('web-desk', 4.8, -7.6, { work: true }); jobs.push(put('obj', 'sideTable', 4.8, -7.6, { size: 0.9, into }).then(async (t) => { const s = await put('obj', 'laptop', 4.8, -7.6, { size: 0.6, y: topOf(t), solid: false, rot: Math.PI, into }); addScreen(s, 'web'); })); }
   // Test lab: a long bench with laptops and dashboards (test).
   { const into = piece('test-bench', 7.4, -5.6, { work: true }); jobs.push(put('gltf', 'table_medium_long', 7.4, -5.6, { size: 2.6, into }).then(async (t) => {
-    for (const dx of [-0.8, 0.8]) await put('obj', 'laptop', 7.4 + dx, -5.6, { size: 0.55, y: topOf(t), solid: false, into });
+    for (const dx of [-0.8, 0.8]) {
+      const laptop = await put('obj', 'laptop', 7.4 + dx, -5.6, { size: 0.55, y: topOf(t), solid: false, rot: Math.PI, into });
+      addScreen(laptop, 'test');
+    }
   })); }
-  { const into = piece('test-screen', 7.4, -8.5); jobs.push(put('obj', 'televisionModern', 7.4, -8.5, { size: 2, y: 1.1, into }).then((tv) => addScreen(tv, 'test', 1.7, 1.85, 7.4, -8.42, 0.95, 0, false, into))); }
-  // Server room: racks with blinking lights (run).
-  for (const [n, z] of [-1.4, 0, 1.4, 2.8].entries()) { const into = piece(`rack-${n + 1}`, 12.1, z, { work: n === 1 }); jobs.push(put('obj', 'bookcaseClosedDoors', 12.1, z, { size: 1.3, rot: -Math.PI / 2, tint: '#3a4258', into }).then((r) => addRack(r, z, into))); }
-  // Lounge: where waiting parts sit, and where agents ask (ask).
-  jobs.push(one('rug', 'gltf', 'rug_rectangle_stripes_A', -2.4, 6, { size: 4.6, solid: false }, true).then((r) => { r.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); mats.rug = m.material; } }); }));
-  jobs.push(one('couch', 'gltf', 'couch_pillows', -2.4, 7.6, { size: 2.6 }));
-  jobs.push(one('lounge-chair', 'obj', 'loungeChair', -5.6, 6, { size: 1.1, rot: Math.PI / 2 }));
-  jobs.push(one('coffee-low-table', 'obj', 'tableCoffee', -2.4, 5.8, { size: 1.3 }));
+  jobs.push(display('test-screen', 'test', 7.4, -8.0, 1.8));
+  // A darker floor insert identifies the equipment zone without closing the aisle.
+  const equipmentFloor = new THREE.Mesh(new THREE.PlaneGeometry(5.2 * SX, 2.6 * SZ),
+    new THREE.MeshStandardMaterial({ color: '#323740', roughness: 0.92 }));
+  equipmentFloor.rotation.x = -Math.PI / 2;
+  equipmentFloor.position.set(10.35 * SX, 0.006, -3.2 * SZ);
+  equipmentFloor.receiveShadow = true;
+  room.add(equipmentFloor);
+  // Glazed partitions separate the rear stations while leaving the main aisle open.
+  const mullion = new THREE.MeshStandardMaterial({ color: '#42484e', metalness: 0.38, roughness: 0.47 });
+  const glazing = new THREE.MeshStandardMaterial({
+    color: '#7596a5', transparent: true, opacity: 0.2, roughness: 0.18,
+    side: THREE.DoubleSide, depthWrite: false,
+  });
+  for (const bx of [-7.0, 6.15]) {
+    const divider = new THREE.Group();
+    const length = 2.45 * SZ;
+    divider.position.set(bx * SX, 0, -7.4 * SZ);
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(length, 1.88), glazing);
+    panel.position.y = 1.04;
+    panel.rotation.y = Math.PI / 2;
+    panel.userData.solid = true;
+    divider.add(panel);
+    for (const z of [-length / 2, 0, length / 2]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.075, 2.04, 0.075), mullion);
+      post.position.set(0, 1.02, z);
+      post.castShadow = true;
+      divider.add(post);
+    }
+    for (const y of [0.1, 2]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, length), mullion);
+      rail.position.y = y;
+      divider.add(rail);
+    }
+    room.add(divider);
+  }
+  // A row of racks opens onto the aisle between the test bench and desks.
+  for (const [n, x] of [8.85, 10, 11.15, 12.3].entries()) {
+    addRack(piece(`rack-${n + 1}`, x, -3.4, { work: n === 1 }));
+  }
+  // Put the sofa against the rug edge and turn the two chairs toward the table.
+  jobs.push(one('rug', 'gltf', 'rug_rectangle_stripes_A', -3.3, 5.55, { size: 4.8, solid: false }, true).then((r) => { r.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); mats.rug = m.material; } }); }));
+  jobs.push(one('couch', 'gltf', 'couch_pillows', -3.3, 7.25, { size: 2.6, rot: Math.PI }));
+  jobs.push(one('lounge-chair', 'obj', 'loungeChair', -5.35, 5.65, { size: 1, rot: -Math.PI / 2 }));
+  jobs.push(one('lounge-chair-right', 'obj', 'loungeChair', -1.25, 5.65, { size: 1, rot: Math.PI / 2 }));
+  jobs.push(one('coffee-low-table', 'obj', 'tableCoffee', -3.3, 5.48, { size: 1.25 }));
   // Kitchenette: coffee machine and fridge (a break between parts).
-  jobs.push(one('fridge', 'obj', 'kitchenFridgeSmall', 12, 7.6, { size: 0.9, rot: -Math.PI / 2 }));
-  { const into = piece('coffee-table', 11.8, 6.2, { work: true }); jobs.push(put('obj', 'sideTable', 11.8, 6.2, { size: 0.9, into }).then((t) => put('obj', 'kitchenCoffeeMachine', 11.8, 6.2, { size: 0.45, y: topOf(t), solid: false, rot: -Math.PI / 2, into }))); }
+  jobs.push(one('fridge', 'obj', 'kitchenFridgeSmall', 11.5, 7.5, { size: 0.9, rot: -Math.PI / 2 }));
+  {
+    const into = piece('coffee-table', 11.5, 6.25, { work: true });
+    jobs.push(put('obj', 'sideTable', 11.5, 6.25, { size: 0.95, into }).then((table) =>
+      put('obj', 'kitchenCoffeeMachine', 11.5, 6.25, { size: 0.45, y: topOf(table), solid: false, rot: -Math.PI / 2, into })));
+  }
   // Plants and life.
-  for (const [n, [x, z, s]] of [[-11.6, -8.4, 1], [-11.6, 3.6, 1.1], [-6.6, -8.4, 0.9], [0.2, -8.4, 0.8], [10.8, -8.4, 1], [12, 4.4, 0.9], [-11.6, 8.2, 1], [8.6, 7.8, 0.9]].entries()) jobs.push(one(`plant-${n + 1}`, 'obj', 'pottedPlant', x, z, { size: s * 0.8 }));
+  for (const [n, [x, z, s]] of [[-11.6, -8.4, 1], [-11.6, 3.6, 1.1], [-6.6, -8.4, 0.9], [0.2, -8.4, 0.8], [10.8, -8.4, 1], [12, 4.4, 0.9], [-11.6, 8.2, 1], [10.25, 7.8, 0.9]].entries()) jobs.push(one(`plant-${n + 1}`, 'obj', 'pottedPlant', x, z, { size: s * 0.8 }));
   for (const [n, [x, z]] of [[-0.6, 0.6], [4.1, 0.6]].entries()) jobs.push(one(`small-plant-${n + 1}`, 'obj', 'plantSmall2', x, z, { size: 0.45 }));
-  jobs.push(one('cactus', 'gltf', 'cactus_medium_A', 9.2, -2.2, { size: 0.5 }));
-  jobs.push(one('picture', 'gltf', 'pictureframe_large_A', -12.8, -0.4, { size: 1.4, y: 1.1, rot: Math.PI / 2, solid: false }));
+  jobs.push(one('cactus', 'gltf', 'cactus_medium_A', 10.8, -5.2, { size: 0.5 }));
+  jobs.push(one('picture', 'gltf', 'pictureframe_large_A', -12.8, -1.45, { size: 1.4, y: 1.1, rot: Math.PI / 2, solid: false }));
   jobs.push(one('bin', 'obj', 'trashcan', 0.6, 3.4, { size: 0.4 }));
   await Promise.all(jobs);
   regrid();
   applyLook();
 }
 
-/** A glowing plane in front of a machine's screen: dim when idle, bright and coloured when in use. */
-function addScreen(machine, station, w, y, x, z, h, rot = 0, raw = false, into = null) {
-  if (!raw) [x, z] = S([x, z]);
-  if (into) { x -= into.userData.home[0]; z -= into.userData.home[1]; }
-  const mat = new THREE.MeshBasicMaterial({ color: '#203050', transparent: true, opacity: 0.9, side: THREE.DoubleSide });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h ?? w * 0.6), mat);
-  m.rotation.y = rot;
-  m.position.set(x, y, z + (rot ? -0.02 : 0.02));
-  (into || room).add(m);
-  screens.push({ mesh: m, station, on: 0 });
+/** The OBJ monitor, TV, and laptop screen faces share the named material. */
+function addScreen(machine, station) {
+  const display = new THREE.MeshBasicMaterial({ color: '#203050' });
+  machine.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const screenMaterial = (material) => material.name === 'metal' ? display : material;
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(screenMaterial) : screenMaterial(mesh.material);
+  });
+  screens.push({ material: display, station, on: 0 });
 }
-function addRack(rack, z, into = null) {
+function addRack(into) {
+  const metal = new THREE.MeshStandardMaterial({ color: '#3c4755', metalness: 0.25, roughness: 0.56 });
+  const bay = new THREE.MeshStandardMaterial({ color: '#1a2633', roughness: 0.74 });
+  const rail = new THREE.MeshStandardMaterial({ color: '#708496', metalness: 0.45, roughness: 0.46 });
+  const box = (w, h, d, x, y, z, mat, parent = into) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  box(0.74, 2.1, 0.85, 0, 1.05, 0, metal).userData.solid = true;
+  for (const x of [-0.32, 0.32]) box(0.045, 2, 0.09, x, 1.05, 0.445, rail);
   const leds = new THREE.Group();
   for (let i = 0; i < 6; i++) {
-    const led = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.05), new THREE.MeshBasicMaterial({ color: i % 3 ? '#5fe3a1' : '#7ba4ff' }));
-    led.position.set(12.1 * SX - 0.52 - (into ? into.userData.home[0] : 0), 0.35 + i * 0.22, z * SZ - 0.3 + (i % 2) * 0.6 - (into ? into.userData.home[1] : 0));
-    led.rotation.y = -Math.PI / 2;
-    led.userData.seed = Math.random() * 10;
-    leds.add(led);
+    const y = 0.29 + i * 0.30;
+    box(0.58, 0.22, 0.08, 0, y, 0.445, bay);
+    for (const x of [-0.07, 0.025, 0.12]) box(0.06, 0.032, 0.015, x, y, 0.492, rail);
+    const led = box(0.04, 0.04, 0.018, -0.21, y, 0.499,
+      new THREE.MeshBasicMaterial({ color: i % 3 ? '#5fe3a1' : '#7ba4ff' }), leds);
+    led.userData.seed = i * 1.7;
   }
-  (into || room).add(leds);
+  into.add(leds);
   screens.push({ mesh: leds, station: 'run', on: 0, leds: true });
 }
 
@@ -514,7 +594,7 @@ function makePerson(id, char) {
   const look = lookOf(char);
   let root, mixer, actions = {}, ch = null;
   if (kit) {
-    ch = makeChibi(look, kit);
+    ch = makeChibi(look, kit, char);
     root = ch.root;
     root.traverse((o) => { if (o.isMesh) o.userData.who = id; });
     mixer = { update: (dt) => ch.update(dt) };
@@ -542,6 +622,8 @@ function redress(old, char) {
   const p = makePerson(old.id, char);
   p.root.position.copy(old.root.position);
   p.root.rotation.y = old.root.rotation.y;
+  p.seat = old.seat;
+  if (p.seat?.seated) p.root.position.y = seatLift(p, p.seat.height);
   Object.assign(p, { placed: old.placed, path: old.path, goal: old.goal, goalKey: old.goalKey, lastStatus: old.lastStatus, seed: old.seed, typing: old.typing, sleeping: old.sleeping, inCall: old.inCall });
   play(p, old.anim || 'Idle');
   people.set(old.id, p);
@@ -552,8 +634,9 @@ function play(p, name, once = false) {
   if (p.ch) {
     // Seated workers type when their part is running; standing up takes a moment.
     const st = name === 'Sit_Chair_Idle' && p.sleeping ? 'sleep' : name === 'Sit_Chair_Idle' && p.typing ? 'type' : CHIBI_STATE[name] || 'idle';
-    if (p.anim === name && p.ch.state === st) return;
-    p.ch.setState(st);
+    const reaction = p.typing && ['sit', 'type', 'interact', 'think'].includes(st) ? 'type' : st;
+    if (p.anim === name && p.ch.state === st && p.ch.mood === reactionMood(p.char, st, reaction)) return;
+    p.ch.setState(st, reaction);
     p.anim = name;
     p.busy = name === 'Sit_Chair_StandUp' ? 0.35 : 0;
     return;
@@ -724,19 +807,19 @@ function sync() {
     const doing = status === 'running' ? s.p.activity : '';
     let spot;
     const sleeping = status === 'idle' && !p.inCall;
-    if (doing && doing !== 'edit' && STATION[doing]) {
+    if (!asking(s.id) && doing && doing !== 'edit' && STATION[doing]) {
       const k = used.get(doing) || 0;
       used.set(doing, k + 1);
       spot = slot(stationNow(doing), k);
       at.add(doing);
+    } else if (asking(s.id)) {
+      spot = slot(stationNow('ask'), used.get('ask') || 0);
+      used.set('ask', (used.get('ask') || 0) + 1);
     } else if (status === 'pending') {
       const k = used.get('ask') || 0;
       used.set('ask', k + 1);
       // Waiting parts sit on the lounge rug, in a row in front of the sofa.
       spot = { at: freeSpot(onPiece('rug', S([-4.2 + (k % 5) * 0.9, 7.0 - Math.floor(k / 5) * 0.9]))), face: turnOf('rug'), anim: 'Sit_Floor_Idle' };
-    } else if (asking(s.id)) {
-      spot = slot(stationNow('ask'), used.get('ask') || 0);
-      used.set('ask', (used.get('ask') || 0) + 1);
     } else if (status === 'passed' && p.lastStatus === 'running') {
       spot = { ...deskSpot(i), anim: 'Cheer' };
     } else if (status === 'failed' || status === 'error') {
@@ -794,14 +877,58 @@ function besideOf(o, from) {
   return { at, face: Math.atan2(ox - at[0], oz - at[1]) };
 }
 function visit(you, o) {
+  leaveSeat(you);
   const { at, face } = besideOf(o, you);
   you.visit = o.id;
   you.goalKey = '';
   go(you, at, face, 'Idle');
   if (!you.path.length) arrive(you);
 }
+// Seat centers and front edges measured on the fitted furniture models.
+const LOUNGE_SEATS = {
+  couch: { face: Math.PI, height: 0.43, front: 0.79 },
+  'lounge-chair': { face: Math.PI / 2, height: 0.47, front: 0.52 },
+  'lounge-chair-right': { face: -Math.PI / 2, height: 0.47, front: 0.52 },
+};
+
+function seatLift(person, height) {
+  // The chair-pose hip sits about 0.39 m above the model origin.
+  return height - 0.39 * person.root.scale.y;
+}
+
+function leaveSeat(you) {
+  if (!you?.seat) return;
+  const { seated, approach } = you.seat;
+  you.seat = null;
+  you.path = [];
+  you.goalKey = '';
+  if (seated) you.root.position.set(approach[0], 0, approach[1]);
+  play(you, 'Idle');
+}
+
+function takeSeat(id) {
+  const you = people.get('you');
+  const piece = pieces.get(id);
+  if (!you || !piece?.visible || !Object.hasOwn(LOUNGE_SEATS, id)) return false;
+  if (you.seat?.id === id) {
+    leaveSeat(you);
+    return true;
+  }
+  leaveSeat(you);
+  const { face: baseFace, height, front } = LOUNGE_SEATS[id];
+  const face = baseFace + piece.rotation.y;
+  const { x, z } = piece.position;
+  const approach = freeSpot([x + Math.sin(face) * front, z + Math.cos(face) * front], true);
+  you.visit = null;
+  you.goalKey = '';
+  you.seat = { id, face, height, approach, seated: false };
+  go(you, approach, face, 'Idle');
+  return true;
+}
+
 function youTag(you) {
-  tagOf(you, 'You', you.path.length || keys.size ? 'walking' : 'your player · click the floor to move', 'you');
+  const status = you.seat?.seated ? 'seated' : you.path.length || keys.size ? 'walking' : 'your player · click the floor to move';
+  tagOf(you, 'You', status, 'you');
 }
 
 function arrive(you) {
@@ -814,6 +941,14 @@ function social() {
   const you = people.get('you');
   if (!you) return;
   if (you.visit && !you.path.length) arrive(you);
+  if (you.seat && !you.seat.seated && !you.path.length) {
+    const { id, face, height } = you.seat;
+    const { x, z } = pieces.get(id).position;
+    you.root.position.set(x, seatLift(you, height), z);
+    you.root.rotation.y = face;
+    you.seat.seated = true;
+    play(you, 'Sit_Chair_Idle');
+  }
   youTag(you);
 }
 // ---------- walking yourself with the keyboard ----------
@@ -849,6 +984,7 @@ function walkKeys(dt) {
   const len = Math.hypot(mx, mz);
   if (len < 1e-3) return false;
   mx /= len; mz /= len;
+  leaveSeat(you);
   you.path = []; you.visit = null; you.goalKey = ''; you.keyWalking = true;
   const v = 2.1 * dt, P = you.root.position;
   const ok = (x, z) => Math.abs(x) < W / 2 - 0.3 && Math.abs(z) < D / 2 - 0.3 && isFree(x, z);
@@ -973,6 +1109,7 @@ function hidePicked() {
   rearranged();
 }
 function setArranging(on) {
+  if (on) leaveSeat(people.get('you'));
   arranging = on;
   if (!on) { picked = null; dragging = null; controls.enabled = true; showPicked(); }
   arrangeNote(on ? 'Drag furniture to move it. R turns it, Delete hides it, arrows nudge it.' : '');
@@ -1083,7 +1220,7 @@ function frame(time) {
   const now = performance.now() / 1000;
   for (const sc of screens) {
     if (sc.leds) sc.mesh.children.forEach((l) => { l.visible = !sc.on || Math.sin(now * 9 + l.userData.seed) > -0.3; });
-    else sc.mesh.material.color.set(sc.on ? (SCREEN_ON[sc.station] || '#7fb0ff') : '#203050');
+    else sc.material.color.set(sc.on ? (SCREEN_ON[sc.station] || '#7fb0ff') : '#203050');
   }
   controls.update();
   renderer.render(scene, camera);
@@ -1112,13 +1249,43 @@ function placeTags() {
   }
 }
 
+// Fit the outer room corners in both axes, including the far walls.
+function frameRoom() {
+  const target = new THREE.Vector3(0, 0, -0.5);
+  const back = new THREE.Vector3(11.5, 14.7, 17.4).normalize();
+  const right = new THREE.Vector3(0, 1, 0).cross(back).normalize();
+  const up = back.clone().cross(right);
+  const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.9;
+  const h = v * camera.aspect;
+  let distance = 0;
+  for (const x of [-W / 2, W / 2]) {
+    for (const z of [-D / 2, D / 2]) {
+      for (const y of [0, x < 0 || z < 0 ? WALL_HEIGHT : 0]) {
+        const corner = new THREE.Vector3(x, y, z).sub(target);
+        distance = Math.max(distance, corner.dot(back) + Math.max(
+          Math.abs(corner.dot(right)) / h, Math.abs(corner.dot(up)) / v,
+        ));
+      }
+    }
+  }
+  const atDefault = controls.target.distanceToSquared(controls.target0) < 0.0001 &&
+    camera.position.distanceToSquared(controls.position0) < 0.0001;
+  controls.maxDistance = Math.max(distance * 1.25, 36 * Math.max(SX, SZ));
+  camera.far = Math.max(120, controls.maxDistance + W + D);
+  scene.fog.near = Math.max(34, distance + Math.hypot(W, D) / 2);
+  scene.fog.far = scene.fog.near + 26;
+  controls.target0.copy(target);
+  controls.position0.copy(target).addScaledVector(back, distance);
+  if (atDefault) controls.reset();
+}
+
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  // Portrait screens see the room from nearer the middle; wide ones see all of it.
   camera.fov = w / h < 0.8 ? 52 : w / h < 1.2 ? 44 : 36;
+  frameRoom();
   camera.updateProjectionMatrix();
   stage.toggleAttribute('data-narrow', w < 620);
 }
@@ -1131,6 +1298,114 @@ function pick(e) {
   let o = hit?.object;
   while (o && !o.userData.who) o = o.parent;
   return o?.userData.who;
+}
+
+const OFFICE_AREAS = {
+  armchair: { label: 'Library', activity: 'read', idle: 'Reference work and reading.' },
+  whiteboard: { label: 'Planning', activity: 'think', idle: 'No agent is planning here right now.' },
+  'test-bench': { label: 'Test bench', activity: 'test', idle: 'No tests are running here right now.' },
+  'kai-desk': { label: 'Kai', idle: 'Kai coordinates work and reports back.' },
+  rug: { label: 'Lounge', activity: 'ask', idle: 'Agents gather here while waiting for input.' },
+  'rack-2': { label: 'Servers', activity: 'run', idle: 'No agent is running commands here right now.' },
+};
+
+function areaForPiece(id) {
+  if (id?.startsWith('rack-')) return 'rack-2';
+  if (id === 'test-screen') return 'test-bench';
+  return id;
+}
+
+function focusArea(id) {
+  const piece = pieces.get(id);
+  if (!piece) return;
+  const target = new THREE.Vector3(piece.position.x, 0, piece.position.z);
+  // Expanding by inverse aspect keeps a nearby avatar readable on a narrow stage.
+  const distance = THREE.MathUtils.clamp(1 / camera.aspect, 1, 1.9);
+  controls.reset();
+  controls.target.copy(target);
+  camera.position.copy(target).addScaledVector(new THREE.Vector3(3.1, 4.8, id === 'rug' ? -5.6 : 5.6), distance);
+  controls.update();
+  needs = true;
+  scheduleFrame();
+}
+
+function officeMap() {
+  const panel = document.createElement('details');
+  panel.className = 'o3-stations';
+  panel.innerHTML = `<summary>Office map</summary><div class="o3-station-panel">
+    <div class="o3-map-grid" role="group" aria-label="Office areas">${Object.entries(OFFICE_AREAS).map(([id, area]) =>
+      `<button type="button" data-area="${id}" aria-pressed="false">${area.label}</button>`).join('')}</div>
+    <div class="o3-map-actions">
+      <button type="button" data-area-reset>Overview</button>
+      <button type="button" data-open-kai hidden>Open Kai’s panel</button>
+      <button type="button" data-sit hidden>Sit on sofa</button>
+    </div>
+    <p class="o3-station-status" role="status">Choose an area to look closer.</p>
+  </div>`;
+  const status = panel.querySelector('.o3-station-status');
+  const buttons = [...panel.querySelectorAll('[data-area]')];
+  const kaiButton = panel.querySelector('[data-open-kai]');
+  const sitButton = panel.querySelector('[data-sit]');
+  let selected;
+
+  function refresh() {
+    if (!panel.open || !selected) return;
+    const you = people.get('you');
+    sitButton.hidden = selected !== 'rug' || !pieces.get('couch')?.visible || !you;
+    const sitLabel = you?.seat?.seated ? 'Stand up' : you?.seat ? 'Cancel seating' : 'Sit on sofa';
+    if (sitButton.textContent !== sitLabel) sitButton.textContent = sitLabel;
+    const area = OFFICE_AREAS[selected];
+    const plan = T()?.plan();
+    const parts = [...(plan?.parts.values() || [])];
+    const active = parts.filter((part) => selected === 'kai-desk'
+      ? part.status === 'running' : part.activity === area.activity &&
+        (part.status === 'running' || (selected === 'rug' && part.status === 'pending')));
+    const detail = selected === 'kai-desk' && active.length
+      ? `Kai is coordinating ${active.length} active ${active.length === 1 ? 'task' : 'tasks'}.`
+      : active.map((part) => part.title || part.harness).join(' · ');
+    const message = detail || area.idle;
+    if (status.textContent !== message) status.textContent = message;
+  }
+
+  function select(id, zoom = false) {
+    if (!Object.hasOwn(OFFICE_AREAS, id)) return false;
+    selected = id;
+    panel.open = true;
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.area === id));
+    kaiButton.hidden = id !== 'kai-desk' || !window.kaizenOffice;
+    if (zoom) focusArea(id);
+    refresh();
+    return true;
+  }
+
+  function overview() {
+    selected = undefined;
+    for (const button of buttons) button.setAttribute('aria-pressed', 'false');
+    kaiButton.hidden = true;
+    sitButton.hidden = true;
+    status.textContent = 'Choose an area to look closer.';
+    controls.reset();
+    needs = true;
+    scheduleFrame();
+  }
+
+  panel.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (button?.dataset.area) select(button.dataset.area, true);
+    else if (button?.hasAttribute('data-area-reset')) overview();
+    else if (button === sitButton) {
+      const you = people.get('you');
+      if (you?.seat) leaveSeat(you);
+      else takeSeat('couch');
+      refresh();
+    } else if (button === kaiButton) {
+      panel.open = false;
+      window.kaizenOffice?.open('kai');
+    }
+  });
+  panel.addEventListener('toggle', refresh);
+  stage.append(panel);
+  return { select, refresh, overview };
 }
 
 async function start() {
@@ -1146,7 +1421,7 @@ async function start() {
   } catch { started = false; fallback(); return; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.domElement.className = 'o3-canvas';
@@ -1158,6 +1433,7 @@ async function start() {
   camera.position.set(10, 13, 15);
   controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 0, -0.5);
+  controls.saveState();
   controls.enableDamping = true;
   controls.minDistance = 8;
   controls.maxDistance = 36;
@@ -1189,9 +1465,6 @@ async function start() {
   try {
     await Promise.all([cast(), loadOffice(), loadLayout(), T().api('/api/looks').then((data) => { saved = data.looks || {}; }).catch(() => {})]);
     await buildRoom();
-    const k = Math.max(SX, SZ, 0.9);
-    camera.position.set(10 * k, 13 * k, 15 * k);
-    controls.maxDistance = 36 * k;
   } catch (err) {
     console.warn('3D office unavailable, keeping the 2.5D one:', err);
     loading.remove();
@@ -1206,12 +1479,12 @@ async function start() {
   stage.append(tags);
   stage.classList.add('o-3d');
   showMode('3D office');
-  controls.saveState();
+  const map = officeMap();
   const reset = document.createElement('button');
   reset.type = 'button';
   reset.className = 'o3-arr-toggle';
   reset.textContent = 'Reset camera';
-  reset.addEventListener('click', () => { controls.reset(); needs = true; });
+  reset.addEventListener('click', map.overview);
   status?.parentElement?.append(reset);
   new ResizeObserver(() => { resize(); needs = true; scheduleFrame(); }).observe(stage);
   document.addEventListener('visibilitychange', scheduleFrame);
@@ -1223,20 +1496,31 @@ async function start() {
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (arranging || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const who = pick(e);
+    const furniture = !who && pickPiece(e);
+    const id = furniture?.userData.piece;
+    if (takeSeat(id)) return;
+    if (id !== 'rug' && map.select(areaForPiece(id))) return;
     const you = people.get('you');
     // With your own character: click someone to walk over and chat, the floor to walk there.
     // Their name tag still opens their panel. Without it, a click opens the panel as before.
     if (!you) { if (who) window.kaizenOffice?.open(who); return; }
+    if (who === 'you' && you.seat) return leaveSeat(you);
     if (who === 'you') { play(you, 'Wave'); say(you, 'That is me!', 1.4); setTimeout(() => { if (you.anim === 'Wave') play(you, 'Idle'); }, 1400); return; }
     if (who) return void visit(you, people.get(who));
     const hit = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     if (!hit || Math.abs(hit.x) > W / 2 || Math.abs(hit.z) > D / 2) return;
     const at = freeSpot([hit.x, hit.z]);
     markFloor(at[0], at[1]);
+    leaveSeat(you);
     you.visit = null; you.goalKey = '';
     go(you, at, Math.atan2(at[0] - you.root.position.x, at[1] - you.root.position.z), 'Idle');
   });
-  renderer.domElement.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') renderer.domElement.style.cursor = arranging ? (dragging ? 'grabbing' : pickPiece(e) ? 'grab' : '') : pick(e) ? 'pointer' : ''; });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    const id = pickPiece(e)?.userData.piece;
+    const clickable = Object.hasOwn(LOUNGE_SEATS, id) || (id !== 'rug' && Object.hasOwn(OFFICE_AREAS, areaForPiece(id)));
+    renderer.domElement.style.cursor = arranging ? (dragging ? 'grabbing' : id ? 'grab' : '') : clickable || pick(e) ? 'pointer' : '';
+  });
   arrangeBar();
   tags.addEventListener('click', (e) => { const b = e.target.closest('[data-who]'); if (b) window.kaizenOffice?.open(b.dataset.who); });
 
@@ -1246,6 +1530,7 @@ async function start() {
   setInterval(() => {
     const plan = T()?.plan();
     const key = plan ? `${plan.id}|${plan.done}|${[...plan.parts.values()].map((p) => `${p.id}:${p.status}:${p.activity || ''}`).join(',')}|${document.querySelectorAll('.o-unit[data-asking]').length}` : 'none';
+    map.refresh();
     if (key !== lastKey || Date.now() % 60000 < 400) { lastKey = key; sync(); }
   }, 400);
   setInterval(() => { if (office.time === 'auto') applyLook(); }, 5 * 60000);
@@ -1264,12 +1549,8 @@ export async function setOffice(next) {
   if (office.size !== size) {
     await buildRoom();
     for (const p of people.values()) { p.placed = false; p.goalKey = ''; p.path = []; }
-    const k = Math.max(SX, SZ, 0.9);
-    camera.position.set(10 * k, 13 * k, 15 * k);
-    controls.maxDistance = 36 * k;
-    controls.target.set(0, 0, -0.5);
-    controls.update();
-    controls.saveState();
+    resize();
+    controls.reset();
     lastKey = '';
     sync();
   } else applyLook();
