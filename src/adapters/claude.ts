@@ -1,5 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { planEnv } from '../core/claude-login.js';
 import { capture, streamLines } from '../core/exec.js';
 import type { KaizenEvent } from '../core/types.js';
 import { detectLimit } from '../core/limits.js';
@@ -230,7 +231,7 @@ export const claudeAdapter: Adapter = {
         },
         onStderr: (line) => opts.onEvent({ t: now(), kind: 'log', text: line.slice(0, 200) }),
         // A question to the manager may wait for the person; give MCP calls room.
-        env: approval || opts.mcp || opts.tools?.length ? { MCP_TOOL_TIMEOUT: '900000' } : undefined,
+        env: { ...(await planEnv(this.bin)), ...(approval || opts.mcp || opts.tools?.length ? { MCP_TOOL_TIMEOUT: '900000' } : {}) },
       });
     } finally {
       lifetime.abort();

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { benchReport, buildsDir, freeModels, heldOutPasses, loadTasks, managerLimit, openSetup, runBench, summarize, tasksDir, type BenchConfig, type BenchTask, type Trial } from '../src/core/bench.js';
+import { benchCommand, benchReport, buildsDir, coreTasks, costVerdict, freeModels, heldOutPasses, loadTasks, managerLimit, openSetup, runBench, summarize, tasksDir, type BenchConfig, type BenchResult, type BenchTask, type Trial } from '../src/core/bench.js';
 
 const env = { ...process.env };
 delete env.NODE_TEST_CONTEXT; // a nested `node --test` would otherwise report to us and always exit 0
@@ -183,4 +183,79 @@ test('usage limits: the bench stops at the first limited trial and leaves it out
   assert.match(md, /Stopped early: a usage limit ran out/);
   assert.match(md, /resets 2026-12-09 00:00 UTC/);
   assert.match(md, /\| debounce \| 0\/1 \| 0\/0 \(\+1 limited\) \|/);
+});
+
+const two: BenchConfig[] = [{ id: 'single:claude', label: 'claude alone', mode: 'single', harness: 'claude' }, { id: 'kaizen', label: 'Noctis (rule router)', mode: 'manager' }];
+/** 20 tasks x 3 reruns; `noctis` and `alone` say what each trial did. */
+const results = (noctis: (i: number, k: number) => Partial<Trial>, alone: (i: number, k: number) => Partial<Trial>): BenchResult => {
+  const tasks = Array.from({ length: 20 }, (_, i) => `t${i}`);
+  const trials = tasks.flatMap((task, i) => [1, 2, 3].flatMap((trial) => two.map((c): Trial => ({ task, config: c.id, trial, passed: true, costUsd: 0.3, tokens: 100, ms: 1, runs: 1, ...(c.mode === 'single' ? alone(i, trial) : noctis(i, trial)) }))));
+  return { startedAt: '2026-12-23T00:00:00.000Z', endedAt: '', dryRun: false, k: 3, retries: 2, tasks, configs: two, trials, learner: null };
+};
+const answer = (r: BenchResult) => costVerdict(r, 'kaizen', 'single:claude')!.verdict;
+
+test('same quality at lower cost: every answer it can give', () => {
+  assert.match(answer(results(() => ({ costUsd: 0.1 }), () => ({}))), /^Yes/);
+  assert.match(answer(results(() => ({ costUsd: 0.4 }), () => ({}))), /^No: same quality, but Noctis cost more/);
+  assert.match(answer(results((i) => ({ costUsd: i % 2 ? 0.1 : 0.5 }), () => ({}))), /too close to call/);
+  assert.match(answer(results((i) => ({ costUsd: 0.1, passed: i > 9 }), () => ({}))), /^No: Noctis passed fewer/);
+  assert.match(answer(results((i) => ({ costUsd: 0.1, passed: i > 1 }), (i) => ({ passed: i < 18 }))), /too few results/);
+  const few = results(() => ({ costUsd: 0.1 }), () => ({}));
+  assert.match(answer({ ...few, tasks: few.tasks.slice(0, 2) }), /2 tasks are too few/);
+  // Codex reports no price: its work must never count as free.
+  assert.match(answer(results(() => ({ costUsd: 0, unpriced: true }), () => ({}))), /cost unknown/);
+});
+
+test('report: a missing price reads as unknown, not $0, and it says who got the work', () => {
+  const md = benchReport(results(() => ({ harness: 'opencode', model: 'free', costUsd: 0 }), () => ({ costUsd: 0, unpriced: true })));
+  assert.match(md, /\| claude alone \| 100% \(60\/60\) .*\| unknown \|/);
+  assert.match(md, /- opencode · free: 60 of 60 trials/);
+});
+
+test('a stopped run carries on: finished trials are kept, limited ones run again, and each one is saved', async () => {
+  const task = (name: string): BenchTask => ({ name, seed: '', prompt: '', verify: '', kind: 'implement' });
+  const base = { tasks: [task('a'), task('b')], configs: two, k: 1, retries: 0, dryRun: false, available: new Set<never>() };
+  const saved: number[] = [];
+  const trial = (cut: boolean) => async (t: BenchTask, c: BenchConfig, n: number): Promise<Trial> => ({ task: t.name, config: c.id, trial: n, passed: true, costUsd: 0.5, tokens: 1, ms: 1, runs: 1, ...(cut && t.name === 'b' ? { passed: false, limited: true, note: 'usage limit' } : {}) });
+  const first = await runBench({ ...base, runTrial: trial(true), save: async (r) => saved.push(r.trials.length) });
+  assert.ok(first.stopped);
+  assert.deepEqual(saved, [1, 2], 'saved after each trial that counts');
+  const seen: string[] = [];
+  const again = await runBench({ ...base, earlier: first, runTrial: async (t, c, n) => { seen.push(`${t.name}/${c.id}`); return trial(false)(t, c, n); } });
+  assert.deepEqual(seen, ['b/single:claude', 'b/kaizen']);
+  assert.equal(again.trials.length, 4);
+  assert.equal(again.startedAt, first.startedAt);
+  assert.equal(again.stopped, undefined);
+});
+
+test('a spending cap stops before the next trial', async () => {
+  const task = (name: string): BenchTask => ({ name, seed: '', prompt: '', verify: '', kind: 'implement' });
+  const r = await runBench({ tasks: [task('a'), task('b')], configs: two, k: 3, retries: 0, dryRun: false, available: new Set(), maxUsd: 1, runTrial: async (t, c, n) => ({ task: t.name, config: c.id, trial: n, passed: true, costUsd: 0.5, tokens: 1, ms: 1, runs: 1 }) });
+  assert.equal(r.trials.length, 2);
+  assert.equal(r.stopped?.budget, true);
+  assert.match(benchReport(r), /spending cap was reached/);
+});
+
+test('core: 20 fixed tasks that all exist', async () => {
+  const core = await coreTasks();
+  assert.equal(new Set(core).size, 20);
+  assert.equal((await loadTasks(tasksDir(), core)).length, 20);
+});
+
+test('a failed trial leaves its changes and the test output beside the report, and the run can be resumed', async () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'kz-bench-out-'));
+  try {
+    // The stand-in agents only know how to fix slugify, so sum-to fails.
+    const file = await benchCommand({ dryRun: true, k: 1, retries: 0, tasks: ['sum-to'], agents: ['claude'], outDir, log: () => undefined });
+    const json = file!.replace(/\.md$/, '.json');
+    const r = JSON.parse(readFileSync(json, 'utf8')) as BenchResult;
+    const failed = r.trials.find((t) => !t.passed)!;
+    assert.match(readFileSync(join(outDir, failed.evidence!), 'utf8'), /== Result ==/);
+    const again = await benchCommand({ resume: json, log: () => undefined });
+    assert.equal(again, file, 'the same report is updated');
+    writeFileSync(json, JSON.stringify({ ...r, version: '0.0.1' }));
+    await assert.rejects(benchCommand({ resume: json, log: () => undefined }), /Mixing versions/);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
 });

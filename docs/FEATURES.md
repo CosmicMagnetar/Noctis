@@ -9,6 +9,7 @@ As of 1 December 2026. "Built" means it is in this branch. Limits are stated.
 - **Learns from results.** Solo work that keeps failing goes back to the manager; medium work the manager never splits stops paying for a plan.
 - **Learns the person.** How you answer questions, change plans, write and speak becomes one line for the manager. Counts only, on this computer, resettable (Settings, How Kai works).
 - **Learning router.** kNN plus Thompson sampling over agent, model and effort, and `noctis bench` to tell gains from noise.
+- **Starts cheap, moves up.** Claude's coding work starts on Sonnet. When tests or the review fail, Opus carries on from that work. `"startCheap": false` in `.kaizen/config.json` starts on Opus.
 - **Recovery.** Failed parts are re-planned, handed to another agent on a usage limit, or combined when they conflict. Plan budgets.
 
 ### Any agent, any model

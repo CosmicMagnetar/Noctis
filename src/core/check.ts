@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Backend } from './chat.js';
+import type { VerifyResult } from './types.js';
 import type { Draft } from './drafts.js';
 import { extractJson, isExtra } from './manager.js';
 
@@ -74,10 +75,16 @@ export function reviewPrompt(task: string, summary: string | undefined, files: s
   return `Task:\n${task.slice(0, 4000)}\n\nDone checks:\n${checklist(done)}\n\nAgent's handoff:\n${summary?.slice(0, 2500) || '(none)'}\n\nFiles produced:\n${files}\n\nDrafts queued (not sent):\n${ds}`;
 }
 
-export function codeReviewPrompt(task: string, done: string[] | undefined, summary: string | undefined, diff: string, retried = false, maxDiff = 14_000): string {
+/** Tests from spec-tests.ts, put to the reviewer as evidence. */
+function specNote({ code, result }: { code: string; result: VerifyResult }): string {
+  if (result.passed) return '\n\nExtra tests, written from the task by someone who never saw this change, all pass. They may not cover everything.';
+  return `\n\nExtra tests, written from the task by someone who never saw this change, FAILED. For each failure decide who is right by the task's own words. If the change breaks what the task says, the matching check is not met: name the requirement and the wrong result. If the test expects something the task does not say, ignore it.\nOutput:\n${result.tail.slice(-3000)}\n\nThe tests:\n${code.slice(0, 8000)}`;
+}
+
+export function codeReviewPrompt(task: string, done: string[] | undefined, summary: string | undefined, diff: string, retried = false, maxDiff = 14_000, spec?: { code: string; result: VerifyResult }): string {
   const d = diff.length > maxDiff ? `${diff.slice(0, maxDiff)}\n… (diff cut at ${maxDiff} of ${diff.length} characters)` : diff;
   const attempts = retried ? '\n\nThis part took several attempts. The task above is what the last one was asked; the diff shows the work of all of them together, so grade the whole.' : '';
-  return `Task:\n${task.slice(0, 4000)}${attempts}\n\nDone checks:\n${checklist(done)}\n\nAgent's handoff:\n${summary?.slice(0, 2000) || '(none)'}\n\nDiff:\n${d || '(no changes)'}`;
+  return `Task:\n${task.slice(0, 4000)}${attempts}\n\nDone checks:\n${checklist(done)}\n\nAgent's handoff:\n${summary?.slice(0, 2000) || '(none)'}\n\nDiff:\n${d || '(no changes)'}${spec ? specNote(spec) : ''}`;
 }
 
 /**
@@ -105,9 +112,9 @@ export function parseReview(raw: string, done?: string[]): ReviewResult {
   return { passed, reason: why, checks };
 }
 
-async function grade(judge: Backend, system: string, prompt: string, done: string[] | undefined, signal?: AbortSignal): Promise<ReviewResult> {
+async function grade(judge: Backend, system: string, prompt: string, done: string[] | undefined, signal?: AbortSignal, light = false): Promise<ReviewResult> {
   try {
-    return parseReview(await judge.ask(prompt, { system, tier: 'strong', signal }), done);
+    return parseReview(await judge.ask(prompt, { system, tier: 'strong', signal, ...(light ? { light } : {}) }), done);
   } catch {
     return { passed: false, reason: 'Open Settings to connect a review model.', ran: false };
   }
@@ -117,8 +124,9 @@ export async function reviewTask(judge: Backend, input: { task: string; done?: s
   return grade(judge, REVIEW_SYSTEM, reviewPrompt(input.task, input.summary, await workspaceDigest(input.workspace), input.drafts, input.done), input.done, signal);
 }
 
-export async function reviewCode(judge: Backend, input: { task: string; done?: string[]; summary?: string; diff: string; retried?: boolean }, signal?: AbortSignal): Promise<ReviewResult> {
-  return grade(judge, CODE_REVIEW_SYSTEM, codeReviewPrompt(input.task, input.done, input.summary, input.diff, input.retried), input.done, signal);
+/** `tested`: the repo's tests passed, so this is a second gate and a lighter, cheaper read is enough. */
+export async function reviewCode(judge: Backend, input: { task: string; done?: string[]; summary?: string; diff: string; retried?: boolean; tested?: boolean; spec?: { code: string; result: VerifyResult } }, signal?: AbortSignal): Promise<ReviewResult> {
+  return grade(judge, CODE_REVIEW_SYSTEM, codeReviewPrompt(input.task, input.done, input.summary, input.diff, input.retried, undefined, input.spec), input.done, signal, input.tested);
 }
 
 /** Which company made a harness or a manager backend; undefined when it depends on the model (OpenCode, Hermes, local). */

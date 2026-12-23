@@ -98,6 +98,7 @@ test('a failed part is re-planned and retried; it passes on the second try', asy
   assert.equal(a.status, 'passed');
   assert.equal(a.attempts?.length, 2);
   assert.equal(a.attempts?.[0]?.status, 'error');
+  assert.deepEqual(a.attempts?.map((x) => x.model), ['sonnet', 'opus'], 'starts cheap, and the strong model takes the retry');
   assert.ok(events.some((e) => e.type === 'recover' && e.action === 'retry'));
   const log = readFileSync(join(repo, '.kaizen', 'manager-log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.deepEqual(log.map((l) => l.kind), ['decide', 'recover', 'outcome', 'part'], 'every decision is logged for Lloyd');
@@ -266,4 +267,9 @@ test('planning is still counted when the person presses Start in a later turn', 
   } finally {
     process.env.PATH = old;
   }
+});
+
+test('no cheap start when a plan may not retry, or it is switched off', async () => {
+  assert.equal((await scenario('overlap', { retries: 0 })).plan.subtasks[0]!.profile?.model, 'opus');
+  assert.equal((await scenario('overlap')).plan.subtasks[0]!.profile?.model, 'sonnet');
 });

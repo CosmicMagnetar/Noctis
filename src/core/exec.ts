@@ -1,7 +1,8 @@
 import { spawn, type SpawnOptions } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { access, constants, realpath, stat } from 'node:fs/promises';
-import { delimiter, isAbsolute, join } from 'node:path';
+import { access, constants, readdir, realpath, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { delimiter, dirname, isAbsolute, join } from 'node:path';
 
 // ---------- Windows ----------
 // npm installs CLIs on Windows as .cmd shims, which Node will only start through cmd.exe. Arguments
@@ -82,7 +83,7 @@ export function capture(
 export function streamLines(
   cmd: string,
   args: string[],
-  opts: { cwd: string; onLine: (line: string) => void; onStderr?: (line: string) => void; signal?: AbortSignal; env?: Record<string, string> },
+  opts: { cwd: string; onLine: (line: string) => void; onStderr?: (line: string) => void; signal?: AbortSignal; env?: NodeJS.ProcessEnv },
 ): Promise<number | null> {
   return new Promise((resolve) => {
     const s = spawnSpec(cmd, args);
@@ -130,6 +131,24 @@ export function stderrTail(keep = 6): { push: (line: string) => void; text: () =
   };
 }
 
+/**
+ * Claude Code or Codex inside its Mac desktop app, for people who never installed the command:
+ * Claude keeps `claude-code/<version>/[<build>/]claude.app`, newest version first; ChatGPT ships `codex-cli`.
+ */
+export async function inDesktopApp(bin: string, home = homedir(), apps = ['/Applications', join(home, 'Applications')]): Promise<string | undefined> {
+  const found: string[] = [];
+  if (bin === 'codex') found.push(...apps.map((d) => join(d, 'ChatGPT.app', 'Contents', 'Resources', 'codex-cli', 'bin', 'codex')));
+  if (bin === 'claude') {
+    const root = join(home, 'Library', 'Application Support', 'Claude', 'claude-code');
+    const list = (d: string) => readdir(d).catch(() => [] as string[]);
+    for (const v of (await list(root)).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))) {
+      for (const d of [join(root, v), ...(await list(join(root, v))).map((b) => join(root, v, b))]) found.push(join(d, 'claude.app', 'Contents', 'MacOS', 'claude'));
+    }
+  }
+  for (const f of found) if (await access(f, constants.X_OK).then(() => true, () => false)) return f;
+  return undefined;
+}
+
 /** Find an executable on PATH without spawning a shell (PATHEXT-aware on Windows). */
 export async function which(bin: string): Promise<string | undefined> {
   if (process.platform === 'win32') return winResolve(bin);
@@ -143,7 +162,12 @@ export async function which(bin: string): Promise<string | undefined> {
       // keep looking
     }
   }
-  return undefined;
+  // Tests and dry runs choose their agents through PATH and must never reach the real ones.
+  if (process.platform !== 'darwin' || process.env.NODE_TEST_CONTEXT || process.env.KAIZEN_DESKTOP_AGENTS === 'off') return undefined;
+  const app = await inDesktopApp(bin);
+  // Adapters start agents by name, so the folder joins the end of PATH.
+  if (app) process.env.PATH = [process.env.PATH, dirname(app)].filter(Boolean).join(delimiter);
+  return app;
 }
 
 /** Every executable with this name on PATH, in the order the shell would try them. */

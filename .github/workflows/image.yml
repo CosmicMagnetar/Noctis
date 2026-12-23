@@ -1,0 +1,26 @@
+# Publishes the server image that deploy/hostinger.yml runs: ghcr.io/cosmicmagnetar/noctis.
+# Runs on a version tag, or from the Actions tab ("Run workflow").
+name: Server image
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+  packages: write
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      # No agents inside: Claude Code may not be redistributed. start.sh installs them on the first start.
+      - run: docker build -f deploy/Dockerfile --build-arg AGENTS= -t ghcr.io/cosmicmagnetar/noctis:${{ steps.version.outputs.version }} -t ghcr.io/cosmicmagnetar/noctis:latest --label org.opencontainers.image.source=https://github.com/${{ github.repository }} .
+      - name: The node answers before anything is published
+        run: |
+          docker run -d --name noctis -e KAIZEN_AGENTS= -p 4317:4317 ghcr.io/cosmicmagnetar/noctis:latest
+          for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:4317/ && exit 0; sleep 1; done
+          docker logs noctis; exit 1
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - run: docker push --all-tags ghcr.io/cosmicmagnetar/noctis

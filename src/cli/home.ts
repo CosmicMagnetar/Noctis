@@ -9,6 +9,7 @@ import { loadProfiles, type AgentProfiles } from '../core/profiles.js';
 import { doctor, type DoctorReport } from '../core/doctor.js';
 import { currentBranch } from '../core/git.js';
 import { keepOrDrop } from '../core/verdict.js';
+import { cheapStart, runAndClimb } from '../core/climb.js';
 import { runWithFallback } from '../core/fallback.js';
 import { lazyAsk, routeOrForge } from '../core/forge.js';
 import { executeRun } from '../core/run.js';
@@ -442,6 +443,10 @@ export function Home({ repo }: { repo?: string }): ReactElement {
     const k = kind ?? 'implement';
     const available = await availableHarnesses(repo);
     let profile = await routeOrForge(k, prompt, available, config, harness ? { harness } : undefined, { design: lazyAsk(), onForge: (a) => note(`No agent fits, so Kai built a makeshift agent: ${a.role}.`, 'info') });
+    // Starting cheap needs tests to judge the result and a checkout the strong model can carry on in.
+    const agents = await loadProfiles(config);
+    const cheap = (p: typeof profile) => (config.verify && config.worktrees ? cheapStart(p, k, config, agents) : p);
+    profile = cheap(profile);
     const label = (p: typeof profile) => `${k} via ${p.harness}${p.model ? ` · ${p.model}` : ''}${p.effort ? ` · ${p.effort}` : ''}${p.why ? ` · ${p.why}` : ''}`;
     const l: Live = { task: prompt, label: label(profile), lines: [], state: 'thinking', started: Date.now() };
     setLive(l);
@@ -455,21 +460,31 @@ export function Home({ repo }: { repo?: string }): ReactElement {
       next: (left) => routeOrForge(k, prompt, left, { ...config, forge: false }),
       onSwitch: (from, to) => {
         note(`${from.harness} cannot do this right now, so ${to.harness} takes over.`, 'warn');
-        profile = to;
-        l.label = label(to);
+        profile = cheap(to);
+        l.label = label(profile);
         paint();
       },
-      execute: (p) => executeRun({
-        repo, task: prompt, kind: k, profile: p, config, signal,
-        onEvent: (e) => {
-          if (e.text) l.lines = [...l.lines, toStep(e)].slice(-8);
-          if (e.state) l.state = e.state;
-          const activity = activityOf(e);
-          if (activity) setKai(ACTIVITY_KAI[activity], FOR_ACTIVITY[activity]);
-          else if (e.state) setKai(e.state);
-          if (e.usage) l.usage = e.usage;
+      execute: (p) => runAndClimb({
+        repo, task: prompt, profile: cheap(p), signal,
+        onClimb: (from, to, r) => {
+          note(`${from.model} did not pass the tests${r.usage ? ` (${fmtUsage(r.usage)})` : ''}, so ${to.model} carries on.`);
+          profile = to;
+          l.label = label(to);
+          addSpend(from.harness, (r.usage?.inputTokens ?? 0) + (r.usage?.outputTokens ?? 0));
           paint();
         },
+        execute: (step, more) => executeRun({
+          repo, kind: k, profile: step, config, signal, ...more,
+          onEvent: (e) => {
+            if (e.text) l.lines = [...l.lines, toStep(e)].slice(-8);
+            if (e.state) l.state = e.state;
+            const activity = activityOf(e);
+            if (activity) setKai(ACTIVITY_KAI[activity], FOR_ACTIVITY[activity]);
+            else if (e.state) setKai(e.state);
+            if (e.usage) l.usage = e.usage;
+            paint();
+          },
+        }),
       }),
     }).finally(() => paint.cancel());
     setLive(undefined);

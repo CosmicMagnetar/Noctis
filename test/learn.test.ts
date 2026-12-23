@@ -202,7 +202,7 @@ test('bench noise statistics: identical configurations are within noise, rerun s
   assert.equal(compare(same!, k!).verdict, 'within rerun noise');
   assert.deepEqual(flaky!.flaky, ['t0', 't1', 't2', 't3']);
   assert.ok(flaky!.noise > k!.noise, 'rerun spread raises the floor');
-  assert.deepEqual(expectedRuns(8, benchConfigs(['claude', 'codex']), 3, 2), { runs: 96, upTo: 8 * 3 * (2 + 2 * 3) });
+  assert.deepEqual(expectedRuns(8, benchConfigs(['claude', 'codex']), 3, 2), { runs: 120, upTo: 8 * 3 * (3 + 2 * 3) });
 });
 
 test('noctis bench --dry-run runs every configuration k times with stand-ins and writes a report with the noise floor', async () => {
@@ -212,7 +212,7 @@ test('noctis bench --dry-run runs every configuration k times with stand-ins and
   const file = await benchCommand({ dryRun: true, k: 3, retries: 0, tasks: ['slugify', 'sum-to'], outDir: out, log: (l) => lines.push(l), confirm: async () => assert.fail('a dry run never asks') });
   assert.equal(process.env.KAIZEN_HOME, home, 'environment restored');
   assert.ok(file && existsSync(file));
-  assert.match(lines.join('\n'), /Learning router left out[\s\S]*2 tasks × 3 reruns × 2 configurations[\s\S]*That is 12 agent runs/);
+  assert.match(lines.join('\n'), /Learning router left out[\s\S]*2 tasks × 3 reruns × 3 configurations[\s\S]*That is 18 agent runs/);
   const md = readFileSync(file!, 'utf8');
   assert.match(md, /Dry run/);
   assert.match(md, /95% noise floor/);
@@ -223,7 +223,7 @@ test('noctis bench --dry-run runs every configuration k times with stand-ins and
   assert.match(md, /\| slugify \| 3\/3 \| 3\/3 \|/);
   assert.match(md, /\| sum-to \| 0\/3 \| 0\/3 \|/);
   const raw = JSON.parse(readFileSync(file!.replace(/\.md$/, '.json'), 'utf8')) as BenchResult;
-  assert.equal(raw.trials.length, 12);
+  assert.equal(raw.trials.length, 18);
   assert.ok(raw.trials.every((t) => t.costUsd > 0 && t.ms > 0), 'cost and time recorded for every trial');
 });
 
@@ -235,7 +235,7 @@ test('a real bench asks before spending usage, and stops on no', async () => {
     const file = await benchCommand({ k: 1, tasks: ['slugify'], log: (l) => lines.push(l), confirm: async (q) => ((asked = q), false) });
     assert.equal(file, undefined);
     assert.match(asked, /spend your agents' usage/);
-    assert.match(lines.join('\n'), /That is 2 agent runs, up to 4[\s\S]*Nothing ran/);
+    assert.match(lines.join('\n'), /That is 3 agent runs, up to 5[\s\S]*Nothing ran/);
   });
 });
 
