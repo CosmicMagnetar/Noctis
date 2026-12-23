@@ -92,3 +92,9 @@ test('no git project, or one with no commits: plain words and the command that f
   assert.match(empty.stderr, /no commits yet.*git commit/i);
   assert.doesNotMatch(outside.stderr + empty.stderr, /rev-parse/);
 });
+
+test('the desktop app has what a Linux .deb needs: a homepage and a maintainer', () => {
+  const app = JSON.parse(readFileSync('app/package.json', 'utf8')) as { homepage?: string; build: { linux: { maintainer?: string } } };
+  assert.match(app.homepage ?? '', /^https:\/\//);
+  assert.ok(app.build.linux.maintainer);
+});
