@@ -48,7 +48,7 @@ export interface Session {
 
 const tokensOf = (u?: { inputTokens?: number; outputTokens?: number }) => (u?.inputTokens ?? 0) + (u?.outputTokens ?? 0);
 
-/** Which lane a plan belongs in. `live`: this Ellery is still running it. `asking`: part ids with an open question. */
+/** Which lane a plan belongs in. `live`: this Noctis is still running it. `asking`: part ids with an open question. */
 export function planLane(p: PlanRecord, live: boolean, asking: Set<string>, approving?: Set<string>): { lane: Lane; why: string } {
   const parts = p.subtasks.filter((s) => !s.combine);
   const passed = parts.filter((s) => s.status === 'passed').length;
@@ -62,7 +62,7 @@ export function planLane(p: PlanRecord, live: boolean, asking: Set<string>, appr
     return { lane: 'running', why: `${passed} of ${parts.length} parts verified so far` };
   }
   if (p.waiting) return { lane: 'needs-you', why: 'waiting for usage to come back' };
-  if (p.status === 'running') return { lane: 'needs-you', why: 'stopped when Ellery closed: resume or drop' };
+  if (p.status === 'running') return { lane: 'needs-you', why: 'stopped when Noctis closed: resume or drop' };
   if (passed) return { lane: 'review', why: `${passed} of ${parts.length} part${parts.length === 1 ? '' : 's'} verified` };
   return { lane: 'done', why: 'nothing passed verify' };
 }

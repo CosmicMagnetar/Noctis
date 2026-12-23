@@ -174,12 +174,12 @@ test('install asks with exactly what the mod runs, then places it in temp harnes
   assert.deepEqual(await listMods(), []);
 });
 
-test('install never overwrites a folder Ellery did not make', async () => {
+test('install never overwrites a folder Noctis did not make', async () => {
   useHome();
   const h = homes();
   mkdirSync(join(h.claude, 'skills', 'sample'), { recursive: true });
   await addMod(sampleMod());
-  await assert.rejects(installMod('sample', { to: ['claude'], homes: h, approve: async () => true }), /was not made by Ellery/);
+  await assert.rejects(installMod('sample', { to: ['claude'], homes: h, approve: async () => true }), /was not made by Noctis/);
 });
 
 test('per-run mods: stored mods load only once approved; Codex takes their MCP servers', async () => {
@@ -203,8 +203,8 @@ test('mods/kaizen compiles for Claude Code with /kaizen and /kaizen-usage', asyn
   const out = tmp();
   const r = await compile(mod, out, 'claude');
   assert.equal(readJson(join(out, '.claude-plugin', 'plugin.json')).name, 'kaizen');
-  assert.match(readFileSync(join(out, 'commands', 'kaizen.md'), 'utf8'), /kaizen run/);
-  assert.match(readFileSync(join(out, 'commands', 'kaizen-usage.md'), 'utf8'), /kaizen usage --json/);
+  assert.match(readFileSync(join(out, 'commands', 'kaizen.md'), 'utf8'), /noctis run/);
+  assert.match(readFileSync(join(out, 'commands', 'kaizen-usage.md'), 'utf8'), /noctis usage --json/);
   assert.ok(existsSync(join(out, 'skills', 'kaizen-delegate', 'SKILL.md')));
   assert.ok(existsSync(join(out, 'bin', 'statusline.mjs')));
   assert.ok(r.gaps.every((g) => g.startsWith('panel')));

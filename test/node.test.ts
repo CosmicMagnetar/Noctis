@@ -15,7 +15,7 @@ import { clearNodeCache, linkNode, listNodes, nodesSummary, unlinkNode, validNod
 import { ensureWorkspace } from '../src/node/serve.js';
 import { createHandler } from '../src/daemon/server.js';
 
-// These tests are about the manager itself; test/adapt.test.ts covers when Ellery skips it.
+// These tests are about the manager itself; test/adapt.test.ts covers when Noctis skips it.
 process.env.KAIZEN_ADAPT ??= 'off';
 
 const FAKE_BIN = resolve(process.cwd(), 'test', 'fixtures', 'bin');
@@ -36,7 +36,7 @@ function localRepo(): string {
   return r;
 }
 
-/** A second Ellery, in this process, serving an empty node workspace. Counts bundle uploads. */
+/** A second Noctis, in this process, serving an empty node workspace. Counts bundle uploads. */
 async function startNode(): Promise<{ url: string; server: Server; uploads: () => number; dir: string }> {
   const dir = mkdtempSync(join(tmpdir(), 'kz-node-'));
   await ensureWorkspace(dir);

@@ -162,12 +162,12 @@ export function deviceCommand(tool: string, args: Args, platform: NodeJS.Platfor
       if (!app || x === undefined || y === undefined) return 'click needs "app", "x" and "y" (screen points).';
       if (mac) return [{ file: 'osascript', args: ['-e', `tell application ${asString(app)} to activate`, '-e', 'delay 0.3', '-e', `tell application "System Events" to click at {${x}, ${y}}`] }];
       return [powershell([
-        `Add-Type -Namespace Ellery -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e);'`,
+        `Add-Type -Namespace Noctis -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e);'`,
         `[void](New-Object -ComObject WScript.Shell).AppActivate(${psString(app)})`,
         'Start-Sleep -Milliseconds 300',
-        `[Ellery.Mouse]::SetCursorPos(${x}, ${y}) | Out-Null`,
-        '[Ellery.Mouse]::mouse_event(2, 0, 0, 0, 0)',
-        '[Ellery.Mouse]::mouse_event(4, 0, 0, 0, 0)',
+        `[Noctis.Mouse]::SetCursorPos(${x}, ${y}) | Out-Null`,
+        '[Noctis.Mouse]::mouse_event(2, 0, 0, 0, 0)',
+        '[Noctis.Mouse]::mouse_event(4, 0, 0, 0, 0)',
       ].join('\n'))];
     }
     case 'run_shortcut': {
@@ -251,7 +251,7 @@ export async function performDeviceAction(tool: string, args: Args, ctx: { platf
     }
     if (shot) {
       const data = await readFile(shot).catch(() => undefined);
-      if (!data) return say('The screenshot did not save. On macOS, allow Screen Recording for the terminal running Ellery.', true);
+      if (!data) return say('The screenshot did not save. On macOS, allow Screen Recording for the terminal running Noctis.', true);
       return { content: [{ type: 'image', data: data.toString('base64'), mimeType: 'image/png' }] };
     }
     return say(out.trim().slice(0, 8000) || `${tool}: done.`);

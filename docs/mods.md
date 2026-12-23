@@ -32,12 +32,12 @@ stdin; exit 2 from a `before-tool` hook blocks the tool. `${MOD_ROOT}` is the mo
 ## Commands
 
 ```
-kaizen mods add <dir|git url> [--force]       check, scan and pin by hash (same rules as skills)
-kaizen mods list [--json]                     what is stored, whether it changed, where it is installed, what it runs
-kaizen mods install <name> [--to claude,codex,opencode] [--yes]
-kaizen mods remove <name> [--to …]            uninstall (everywhere and from the store, or only from --to)
-kaizen mods build <dir|name> [--to …]         compile into ./dist-mods/<name>/<harness> without installing
-kaizen mods statusline [--off]                Claude's 5h and weekly % for the fuel gauge
+noctis mods add <dir|git url> [--force]       check, scan and pin by hash (same rules as skills)
+noctis mods list [--json]                     what is stored, whether it changed, where it is installed, what it runs
+noctis mods install <name> [--to claude,codex,opencode] [--yes]
+noctis mods remove <name> [--to …]            uninstall (everywhere and from the store, or only from --to)
+noctis mods build <dir|name> [--to …]         compile into ./dist-mods/<name>/<harness> without installing
+noctis mods statusline [--off]                Claude's 5h and weekly % for the fuel gauge
 ```
 
 A mod with hooks or MCP servers runs code, so `install` shows every command it would run and asks first.
@@ -68,20 +68,20 @@ name of a stored mod. A stored mod that runs code loads only after it was approv
 
 `mods/kaizen` gives a harness:
 
-- `/kaizen <task>`: runs `kaizen run "<task>"`, which routes the task to the best agent with fuel left, runs it
-  in its own worktree and verifies it. You merge with `kaizen keep <id>`.
-- `/kaizen-usage`: `kaizen usage --json` as one line per agent.
+- `/kaizen <task>`: runs `noctis run "<task>"`, which routes the task to the best agent with fuel left, runs it
+  in its own worktree and verifies it. You merge with `noctis keep <id>`.
+- `/kaizen-usage`: `noctis usage --json` as one line per agent.
 - the `kaizen-delegate` skill, for when the agent decides a task is better handed over.
 - `bin/statusline.mjs`: Claude Code shows its plan percentages only to the status line command (`rate_limits.five_hour`
   and `seven_day`: `used_percentage`, `resets_at` in epoch seconds). The script saves that payload to
-  `~/.kaizen/claude-statusline.json`, which `kaizen usage` reads for Claude's 5h and weekly gauge, then prints your
+  `~/.kaizen/claude-statusline.json`, which `noctis usage` reads for Claude's 5h and weekly gauge, then prints your
   previous status line unchanged (or a short `5h 42% · week 18%`).
 
 ```
-kaizen mods add ./mods/kaizen
-kaizen mods install kaizen --to claude          # or claude,codex,opencode
-kaizen mods statusline                          # shows the settings change and asks; --off restores yours
+noctis mods add ./mods/kaizen
+noctis mods install kaizen --to claude          # or claude,codex,opencode
+noctis mods statusline                          # shows the settings change and asks; --off restores yours
 ```
 
-`kaizen mods statusline` changes `~/.claude/settings.json`, so it prints the old and new `statusLine`, asks, and
+`noctis mods statusline` changes `~/.claude/settings.json`, so it prints the old and new `statusLine`, asks, and
 backs the file up first. Plugins cannot set a status line in Claude Code, so this is a separate step.

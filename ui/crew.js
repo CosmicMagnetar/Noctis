@@ -144,7 +144,7 @@
     if (!found.skills.length && !found.mcp.length) return '';
     const row = (s) => `<tr><td class="mono">/${esc(s.name)}</td><td>${esc(s.kind)}</td><td class="muted">${esc(s.source)}</td><td>${esc(s.description)}</td>
       <td>${s.kind === 'agent' ? '' : `<button class="btn sm" data-run="${esc(s.name)}" title="Type /${esc(s.name)} in the chat">Run</button>`}</td></tr>`;
-    const server = (m) => `<span class="chip" title="${esc(m.unsafe ? `Not passed to other agents: ${m.unsafe}` : `Passed to agents that lack it when a part needs it${m.envNames.length ? `; needs ${m.envNames.join(', ')} in Ellery's environment` : ''}`)}">${esc(m.name)} <small class="muted">${esc(m.source)}${m.unsafe ? ' · kept' : ''}</small></span>`;
+    const server = (m) => `<span class="chip" title="${esc(m.unsafe ? `Not passed to other agents: ${m.unsafe}` : `Passed to agents that lack it when a part needs it${m.envNames.length ? `; needs ${m.envNames.join(', ')} in Noctis's environment` : ''}`)}">${esc(m.name)} <small class="muted">${esc(m.source)}${m.unsafe ? ' · kept' : ''}</small></span>`;
     return `<div class="crew-skills-head"><h3 class="crew-h3">From Claude Code and Codex</h3><span class="muted mono">${found.skills.length} skills and commands · ${found.mcp.length} MCP servers · type / in the chat to run one</span></div>
       <table class="crew-skills"><thead><tr><th>Command</th><th>Kind</th><th>From</th><th>Use it when</th><th></th></tr></thead>
       <tbody>${list.map(row).join('') || '<tr><td colspan="5" class="muted">None match.</td></tr>'}</tbody></table>

@@ -4,7 +4,7 @@ import { join, normalize, isAbsolute } from 'node:path';
 import { lintSkill } from '../skills/store.js';
 
 /**
- * A Ellery mod: written once, compiled into each harness's own plugin layout.
+ * A Noctis mod: written once, compiled into each harness's own plugin layout.
  *
  *   mods/<name>/kaizen-mod.json
  *   mods/<name>/skills/<skill>/SKILL.md     (agentskills.io folders)
@@ -43,7 +43,7 @@ export interface ModMcp {
 
 export interface ModPanel {
   title: string;
-  /** HTML file inside the mod that Ellery's app shows as a panel. */
+  /** HTML file inside the mod that Noctis's app shows as a panel. */
   entry: string;
 }
 

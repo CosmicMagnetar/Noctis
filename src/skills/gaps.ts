@@ -10,15 +10,15 @@ import type { HarnessId } from '../core/types.js';
 import { hashDir, lintSkill, parseFrontmatter, scanSkill } from './store.js';
 
 /**
- * The gap filler. Before a plan part runs, Ellery checks that its agent has the skills (and MCP
+ * The gap filler. Before a plan part runs, Noctis checks that its agent has the skills (and MCP
  * servers) the manager said the part needs. A missing skill is found, scanned, pinned by hash and
  * copied into that agent's own skills folder. It installs on its own only when the skill comes from
- * this machine (another harness, the Ellery store) or from a vetted source; anything else is a
+ * this machine (another harness, the Noctis store) or from a vetted source; anything else is a
  * question for the person. Risky skills are never installed this way.
  *
  *   ~/.kaizen/skills-vetted.json   {"sources":["github.com/anthropics/skills"],"hashes":{"name":"<sha256>"}}
  *   ~/.kaizen/skills-sources.json  {"git":["https://github.com/anthropics/skills"],"registry":"https://skills.sh"}
- *   ~/.kaizen/skills-pins.json     what Ellery installed where, with the hash it installed
+ *   ~/.kaizen/skills-pins.json     what Noctis installed where, with the hash it installed
  */
 
 const run = promisify(execFile);
@@ -73,7 +73,7 @@ export interface GapOptions {
   fetch?: typeof fetch;
 }
 
-/** The folder a harness reads its own skills from, where Ellery installs a missing one. */
+/** The folder a harness reads its own skills from, where Noctis installs a missing one. */
 export function skillTarget(agent: HarnessId, home = homedir()): string | undefined {
   switch (agent) {
     case 'claude': return join(home, '.claude', 'skills');
@@ -150,7 +150,7 @@ export function isVetted(c: Pick<Candidate, 'name' | 'source'>, sha256: string, 
   return (vetted.sources ?? []).map(normSource).some((v) => v && [src, alt].some((x) => x === v || x.startsWith(v + '/')));
 }
 
-/** A skill already on this machine, in another harness's folder or a Ellery store. */
+/** A skill already on this machine, in another harness's folder or a Noctis store. */
 export async function findLocal(name: string, agent: HarnessId, home = homedir(), repo?: string): Promise<Candidate | undefined> {
   for (const root of localSkillRoots(agent, home, repo)) {
     const dir = await findSkillDir(root, name);
@@ -239,7 +239,7 @@ export function gapQuestion(agent: HarnessId, c: Candidate, d: { files: number; 
   ].join('\n');
 }
 
-/** The terminal's ask path for `kaizen skills need`: no terminal, no answer. */
+/** The terminal's ask path for `noctis skills need`: no terminal, no answer. */
 export async function askLine(question: string): Promise<string | undefined> {
   if (!process.stdin.isTTY) return undefined;
   const { createInterface } = await import('node:readline/promises');
@@ -268,7 +268,7 @@ async function pin(agent: HarnessId, name: string, entry: Pin): Promise<void> {
   await writeFile(pinsFile(), JSON.stringify(pins, null, 2) + '\n');
 }
 
-/** Skills Ellery installed whose bytes changed since (by an agent or an update), or that were removed. */
+/** Skills Noctis installed whose bytes changed since (by an agent or an update), or that were removed. */
 export async function checkPins(): Promise<string[]> {
   const pins = await readJson<Record<string, Pin>>(pinsFile(), {});
   const changed: string[] = [];
@@ -287,12 +287,12 @@ export async function fillGap(agent: HarnessId, need: string, opts: GapOptions =
     const server = need.slice(4);
     if (cap?.mcp.includes(server)) return { agent, need, status: 'present', note: `${agent} has MCP server ${server}` };
     const others = (await scanCapabilities((['claude', 'codex', 'opencode', 'hermes'] as HarnessId[]).filter((h) => h !== agent), opts.repo, home)).filter((c) => c.mcp.includes(server)).map((c) => c.id);
-    return { agent, need, status: 'missing', note: `${agent} has no MCP server "${server}"${others.length ? ` (${others.join(', ')} has it)` : ''}; add it to ${agent}'s config yourself: Ellery does not copy MCP config, which may hold keys` };
+    return { agent, need, status: 'missing', note: `${agent} has no MCP server "${server}"${others.length ? ` (${others.join(', ')} has it)` : ''}; add it to ${agent}'s config yourself: Noctis does not copy MCP config, which may hold keys` };
   }
   if (!safeName(need)) return { agent, need, status: 'refused', note: `"${need}" is not a valid skill name` };
   if (cap?.skills.includes(need)) return { agent, need, status: 'present', note: `${agent} has ${need}` };
   const target = skillTarget(agent, home);
-  if (!target) return { agent, need, status: 'unsupported', note: `Ellery does not know where ${agent} reads skills from` };
+  if (!target) return { agent, need, status: 'unsupported', note: `Noctis does not know where ${agent} reads skills from` };
 
   const sources = opts.sources ?? (await loadSources());
   const c = (await findLocal(need, agent, home, opts.repo)) ?? (sources.git?.length ? await findInGit(need, sources.git) : undefined) ?? (sources.registry ? await findInRegistry(need, sources.registry, opts.fetch) : undefined);
@@ -302,7 +302,7 @@ export async function fillGap(agent: HarnessId, need: string, opts: GapOptions =
     const lint = lintSkill(need, text);
     if (lint.problems.length) return { agent, need, status: 'refused', source: c.source, note: `${need} from ${c.source} is not a valid skill: ${lint.problems.join('; ')}` };
     const risky = await scanSkill(c.dir);
-    if (risky.length) return { agent, need, status: 'refused', source: c.source, note: `${need} from ${c.source} was not installed: the scan found risky content (${risky.join('; ')}). Read it, then add it yourself with kaizen skills add --force if you trust it` };
+    if (risky.length) return { agent, need, status: 'refused', source: c.source, note: `${need} from ${c.source} was not installed: the scan found risky content (${risky.join('; ')}). Read it, then add it yourself with noctis skills add --force if you trust it` };
     const sha256 = await hashDir(c.dir);
     const count = (await readdir(target).catch(() => [])).filter((n) => existsSync(join(target, n, 'SKILL.md'))).length;
     if (!c.local && !isVetted(c, sha256, opts.vetted ?? (await loadVetted()))) {

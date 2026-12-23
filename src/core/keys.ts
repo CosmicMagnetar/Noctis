@@ -6,10 +6,10 @@ let saver: ((name: string, value: string) => Promise<void> | void) | undefined;
 let version = 0;
 const held = new Set(['OPENROUTER_API_KEY']);
 
-/** Remember a variable that holds one of Ellery's own keys. */
+/** Remember a variable that holds one of Noctis's own keys. */
 export const holdKey = (name: string): void => void held.add(name);
 
-/** The environment for code an agent may have written (a test run): everything but Ellery's own keys. */
+/** The environment for code an agent may have written (a test run): everything but Noctis's own keys. */
 export const withoutKeys = (env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(env).filter(([k]) => !held.has(k)));
 
 export const KEY_NAME = /^[A-Z][A-Z0-9_]{2,60}_(API_)?KEY$/;

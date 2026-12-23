@@ -8,7 +8,7 @@ import { kaizenHome } from './ledger.js';
  * A repo can carry its own agent configuration that runs code the moment an agent starts there:
  * MCP servers (.mcp.json), Claude Code hooks, status line or key helper (.claude/settings.json),
  * Codex MCP servers (.codex/config.toml), OpenCode MCP servers and plugins. Run headless, the
- * agents start these without asking. Ellery asks once per repo and again whenever they change.
+ * agents start these without asking. Noctis asks once per repo and again whenever they change.
  */
 const FILES: Array<{ path: string; risky: (text: string) => string[] }> = [
   { path: '.mcp.json', risky: (t) => keysUnder(t, 'mcpServers').map((k) => `MCP server "${k}"`) },
@@ -73,7 +73,7 @@ export class UntrustedRepoError extends Error {
     super(
       `This repo has its own agent configuration that agents would run without asking:\n` +
         scan.found.map((f) => `  ${f.path}: ${f.runs.join(', ')}`).join('\n') +
-        `\nRead those files, then run "kaizen trust" in ${repo} (again after they change).`,
+        `\nRead those files, then run "noctis trust" in ${repo} (again after they change).`,
     );
   }
 }

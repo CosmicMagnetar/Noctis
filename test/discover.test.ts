@@ -96,7 +96,7 @@ test('discover: MCP servers from every scope, by reference, never their secrets'
   for (const secret of ['FAKE-VALUE-THAT-MUST', 'sk-fakefake', 'this-is-secret', 'also-secret', 'abcdefabcdef']) assert.ok(!all.includes(secret), `${secret} never leaves the config`);
 });
 
-test('discover: MCP servers are passed to other agents only with values from Ellery\'s environment', async () => {
+test('discover: MCP servers are passed to other agents only with values from Noctis\'s environment', async () => {
   const { home, repo } = setup();
   const mcp = await discoverMcp({ home, repo });
   const env = { GITHUB_PERSONAL_ACCESS_TOKEN: 'from-env' };

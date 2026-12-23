@@ -188,7 +188,7 @@ async function probeCodex(file: string, now: number): Promise<void> {
   if (sample) await upsertWindow('codex', sample, latest.mtime, file);
 }
 
-/** Written by the Ellery mod's status line: Claude Code's own rate_limits payload, the only place it gives percentages. */
+/** Written by the Noctis mod's status line: Claude Code's own rate_limits payload, the only place it gives percentages. */
 export function claudeStatuslineFile(): string {
   return join(kaizenHome(), 'claude-statusline.json');
 }

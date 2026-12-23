@@ -16,7 +16,7 @@ import { kaizenHome } from '../node/client.js';
  *   { "goose":    { "name": "Goose", "acp": { "command": "goose", "args": ["acp"] }, "strengths": "…" } }
  *   { "aider":    { "name": "Aider", "cli": { "command": "aider", "args": ["--yes-always", "--message", "{prompt}"] } } }
  *   { "deepseek": { "name": "DeepSeek", "api": { "endpoint": "https://api.deepseek.com/v1", "model": "deepseek-chat", "apiKeyEnv": "DEEPSEEK_API_KEY" } } }
- * ACP registry agents are added with `kaizen agents add <id>`, which writes the acp form for you.
+ * ACP registry agents are added with `noctis agents add <id>`, which writes the acp form for you.
  * The same id as a built-in (say "hermes" over ACP) replaces the built-in.
  */
 export interface AgentDef {
@@ -25,7 +25,7 @@ export interface AgentDef {
   acp?: { command: string; args?: string[]; env?: Record<string, string> };
   cli?: { command: string; args: string[]; env?: Record<string, string> };
   api?: { endpoint: string; model: string; apiKeyEnv?: string };
-  /** Ellery's own agent: files and commands over any OpenAI-compatible API. Only from ~/.kaizen/agents.json, never a repo. */
+  /** Noctis's own agent: files and commands over any OpenAI-compatible API. Only from ~/.kaizen/agents.json, never a repo. */
   native?: { endpoint?: string; endpoints?: Partial<Record<keyof TierModels, string>>; apiKeyEnv?: string; models: TierModels; freeOnly?: boolean };
   /** The ACP registry id it came from, if any. */
   registry?: string;
@@ -35,7 +35,7 @@ export interface Extra {
   id: string;
   def: AgentDef;
   adapter: Adapter;
-  /** api agents cannot change files: Ellery only gives them read-only work. */
+  /** api agents cannot change files: Noctis only gives them read-only work. */
   readOnly: boolean;
   strengths: string;
 }
@@ -63,7 +63,7 @@ export function toExtra(id: string, def: AgentDef): Extra | undefined {
   if (def.native) {
     const n = def.native;
     if (!TIERS.every((t) => typeof n.models?.[t] === 'string' && n.models[t])) return undefined;
-    return { id, def, readOnly: false, strengths: def.strengths ?? `Ellery's own agent: light ${n.models.light}, medium ${n.models.medium}, hard ${n.models.hard}`, adapter: nativeAdapter({ id, name, endpoint: n.endpoint ?? OPENROUTER, apiKeyEnv: n.apiKeyEnv ?? 'OPENROUTER_API_KEY', models: n.models, endpoints: n.endpoints, freeOnly: n.freeOnly }) };
+    return { id, def, readOnly: false, strengths: def.strengths ?? `Noctis's own agent: light ${n.models.light}, medium ${n.models.medium}, hard ${n.models.hard}`, adapter: nativeAdapter({ id, name, endpoint: n.endpoint ?? OPENROUTER, apiKeyEnv: n.apiKeyEnv ?? 'OPENROUTER_API_KEY', models: n.models, endpoints: n.endpoints, freeOnly: n.freeOnly }) };
   }
   if (def.api?.endpoint && def.api.model) {
     return { id, def, readOnly: true, strengths: `${def.strengths ?? 'a chat model'} (chat only: cannot open or change files; give it plans, reviews, explanations, research)`, adapter: apiAdapter({ id, name, endpoint: def.api.endpoint, model: def.api.model, apiKeyEnv: def.api.apiKeyEnv }) };
@@ -72,7 +72,7 @@ export function toExtra(id: string, def: AgentDef): Extra | undefined {
 }
 
 /**
- * Simple open-source coding agents Ellery drives out of the box when they are installed, so Kai can
+ * Simple open-source coding agents Noctis drives out of the box when they are installed, so Kai can
  * spread work over them and learn which does what best. Your own definition with the same id wins.
  */
 export const OPEN_PRESETS: Record<string, AgentDef> = {
@@ -209,7 +209,7 @@ export function platformKey(platform = process.platform, arch = process.arch): s
 
 /**
  * How to start a registry agent here. A binary counts only if it is already installed (its
- * command is on PATH): Ellery never downloads and runs archives itself. npx and uvx packages are
+ * command is on PATH): Noctis never downloads and runs archives itself. npx and uvx packages are
  * pinned to the registry's version and only used after you add the agent.
  */
 export async function launchFor(e: RegistryEntry, platform = process.platform, arch = process.arch): Promise<{ via: 'installed' | 'npx' | 'uvx'; command: string; args: string[]; env?: Record<string, string> } | undefined> {

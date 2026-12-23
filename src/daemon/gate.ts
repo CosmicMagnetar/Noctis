@@ -13,7 +13,7 @@ import { McpClient, type McpTool } from '../core/mcpclient.js';
 
 type Rpc = { jsonrpc: '2.0'; id?: number | string; method?: string; params?: any };
 
-export const ACT_NOTE = "Needs the person's approval: calling this does not do it now. Ellery saves the call as a draft and the person sends or drops it later.";
+export const ACT_NOTE = "Needs the person's approval: calling this does not do it now. Noctis saves the call as a draft and the person sends or drops it later.";
 
 export class Gate {
   private client?: McpClient;

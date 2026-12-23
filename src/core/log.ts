@@ -6,7 +6,7 @@ import { redactSecrets } from './doctor.js';
 
 /**
  * Every manager decision and how it turned out, one JSON line each, in .kaizen/manager-log.jsonl.
- * It stays on this machine and out of git. It is the training set for Lloyd, Ellery's own manager
+ * It stays on this machine and out of git. It is the training set for Lloyd, Noctis's own manager
  * model: the strong model's decisions are the targets, and whether the plan's parts passed says
  * which decisions were good. Set "manager": { "log": false } in .kaizen/config.json to turn it off.
  */

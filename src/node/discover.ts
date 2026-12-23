@@ -2,7 +2,7 @@ import { createSocket } from 'node:dgram';
 import { networkInterfaces } from 'node:os';
 
 /**
- * Finding Ellery machines on the same network: a small UDP announcement every two seconds. It holds
+ * Finding Noctis machines on the same network: a small UDP announcement every two seconds. It holds
  * only a random id, the machine's short name, its OS and a port. Nothing here is trusted: a fake
  * announcement leads to a TLS handshake that fails without the pairing code or the link's key.
  */

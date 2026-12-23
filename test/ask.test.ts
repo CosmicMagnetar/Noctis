@@ -20,7 +20,7 @@ function repo(): string {
   return r;
 }
 
-test('ellery ask: proposes, keeps the conversation, then "start" runs the plan; --json says what to do next', async () => {
+test('noctis ask: proposes, keeps the conversation, then "start" runs the plan; --json says what to do next', async () => {
   const old = process.env.PATH;
   process.env.PATH = [FAKE_BIN, dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter);
   try {

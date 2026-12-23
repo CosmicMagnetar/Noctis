@@ -12,7 +12,7 @@ export function builtinSkillsDir(): string {
     if (existsSync(join(dir, 'skills', 'kaizen-plan'))) return join(dir, 'skills');
     dir = dirname(dir);
   }
-  throw new Error('Ellery built-in skills not found next to the package.');
+  throw new Error('Noctis built-in skills not found next to the package.');
 }
 
 const AGENTS_MD = (verify: string) => `# Agent rules
@@ -39,7 +39,7 @@ Short on purpose. Every line here is loaded into every session, so each one must
 const MEMORY_MD = `# Repo memory
 
 Itemised lessons, each with an ID so they can be updated or retired one at a time.
-Ellery adds an entry only after a person approves it. Retire entries that stop being true.
+Noctis adds an entry only after a person approves it. Retire entries that stop being true.
 
 <!-- Format: - [M-001] Rule. (why, added YYYY-MM-DD, source run) -->
 `;

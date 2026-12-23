@@ -9,7 +9,7 @@ import type { HarnessId, TaskKind } from './types.js';
  * Agent profiles: what each agent is good at and how much it may do, in one file people can read and
  * edit (~/.kaizen/profiles.json), with per-repo overrides under "agentProfiles" in .kaizen/config.json.
  * (Custom agent definitions live elsewhere: "agents" in ~/.kaizen/agents.json and config.)
- * Ellery ships researched defaults (docs: reports/Adaptive agent harness design.md); anything the
+ * Noctis ships researched defaults (docs: reports/Adaptive agent harness design.md); anything the
  * person writes wins, field by field.
  */
 

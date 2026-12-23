@@ -1,6 +1,6 @@
 ---
 name: usage-limits
-description: Change how Ellery notices that an agent ran out of usage or stopped early, and what happens next. Use when a limit is missed, a working agent is treated as out, or unfinished work passes.
+description: Change how Noctis notices that an agent ran out of usage or stopped early, and what happens next. Use when a limit is missed, a working agent is treated as out, or unfinished work passes.
 paths: src/core/limits.ts, src/core/ledger.ts
 ---
 

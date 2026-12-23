@@ -12,7 +12,7 @@ import { RunStore } from '../src/core/store.js';
 import { decide as decideRun } from '../src/core/review.js';
 import { managerTurn, type ManagerEvent } from '../src/core/turn.js';
 
-// These tests are about the manager itself; test/adapt.test.ts covers when Ellery skips it.
+// These tests are about the manager itself; test/adapt.test.ts covers when Noctis skips it.
 process.env.KAIZEN_ADAPT ??= 'off';
 
 const FAKE_BIN = resolve(process.cwd(), 'test', 'fixtures', 'bin');

@@ -20,7 +20,7 @@ export const ADAPTERS: Adapter[] = [claudeAdapter, codexAdapter, opencodeAdapter
 /** An added agent with the same id replaces the built-in one (say, Hermes over ACP). */
 export function adapterFor(id: HarnessId): Adapter {
   const a = extraAgent(id)?.adapter ?? ADAPTERS.find((x) => x.id === id);
-  if (!a) throw new Error(`Unknown agent "${id}". Add it with "kaizen agents add" or under "agents" in .kaizen/config.json.`);
+  if (!a) throw new Error(`Unknown agent "${id}". Add it with "noctis agents add" or under "agents" in .kaizen/config.json.`);
   return a;
 }
 
@@ -46,7 +46,7 @@ export async function detectAll(repo?: string): Promise<Detection[]> {
   return [...found, ...added];
 }
 
-/** `ELLERY_AGENTS=opencode,codex` limits Ellery to those agents, e.g. to keep a nearly spent plan untouched. */
+/** `ELLERY_AGENTS=opencode,codex` limits Noctis to those agents, e.g. to keep a nearly spent plan untouched. */
 export function agentAllowList(env: NodeJS.ProcessEnv = process.env): Set<string> | undefined {
   const ids = (env.ELLERY_AGENTS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   return ids.length ? new Set(ids) : undefined;

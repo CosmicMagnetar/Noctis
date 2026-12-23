@@ -4,7 +4,7 @@ import { delimiter, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { claudeDelta, classifyIntent, deliberate, fastReply, ollamaBackend, ollamaModel, pickBackends, type ChatEvent } from '../src/core/chat.js';
 
-// These tests are about the manager itself; test/adapt.test.ts covers when Ellery skips it.
+// These tests are about the manager itself; test/adapt.test.ts covers when Noctis skips it.
 process.env.KAIZEN_ADAPT ??= 'off';
 
 const FAKE_BIN = resolve(process.cwd(), 'test', 'fixtures', 'bin');

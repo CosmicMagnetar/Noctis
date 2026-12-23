@@ -70,7 +70,7 @@ export async function loadToken(repo: string): Promise<string> {
   return token;
 }
 
-/** Keep secrets and scratch out of git even in repos that never ran `kaizen init`. */
+/** Keep secrets and scratch out of git even in repos that never ran `noctis init`. */
 export async function ensureIgnored(repo: string): Promise<void> {
   const file = join(kaizenDir(repo), '.gitignore');
   const want = ['serve-token', 'worktrees/', 'runs/'];
@@ -122,7 +122,7 @@ async function hook(req: IncomingMessage, res: ServerResponse, id: string, sched
   const ok = await checkHookToken(id, given);
   if (!a || !ok || whenKind(a.when) !== 'webhook') return send(res, 401, { error: 'Unknown hook or wrong token.' });
   if (a.enabled === false) return send(res, 409, { error: `${id} is disabled.` });
-  if (!scheduler) return send(res, 503, { error: 'Automations run only inside "kaizen serve".' });
+  if (!scheduler) return send(res, 503, { error: 'Automations run only inside "noctis serve".' });
   const body = (await readRaw(req, 16_384)).toString('utf8').trim();
   void scheduler.trigger(id, 'webhook', body || undefined);
   return send(res, 202, { queued: true, id });
@@ -204,7 +204,7 @@ export function createHandler(repo: string, token: string, scheduler?: Scheduler
       const hm = url.pathname.match(/^\/api\/hooks\/([a-z0-9][a-z0-9-]{0,47})$/);
       if (hm) return hook(req, res, hm[1]!, scheduler);
       const who = await authorise(req, token);
-      if (!who) return send(res, 401, { error: 'Enter the token printed by "kaizen serve", or pair this phone.' });
+      if (!who) return send(res, 401, { error: 'Enter the token printed by "noctis serve", or pair this phone.' });
       if (who.kind === 'device' && url.pathname.startsWith('/api/node/')) return send(res, 403, { error: 'Phones cannot act as a node.' });
       if (await node(req, res, url)) return;
 
@@ -270,7 +270,7 @@ export function createHandler(repo: string, token: string, scheduler?: Scheduler
           // "/resume plan-…" from the Work board goes to the manager as it is, like "/start".
           const start = /^\/(start|resume)\b/i.test(message);
           if (!direct && (start || intent.lane === 'task' || answeringPlan)) {
-            if (active) throw new Error(`Ellery is still working on ${active}. Wait for it, or answer its question.`);
+            if (active) throw new Error(`Noctis is still working on ${active}. Wait for it, or answer its question.`);
             active = 'a plan';
             // Closing the page (or locking the phone) no longer stops a plan: Stop does.
             planAbort = new AbortController();
@@ -402,7 +402,7 @@ export function createHandler(repo: string, token: string, scheduler?: Scheduler
       }
       if (req.method === 'POST' && url.pathname === '/api/plan/start') {
         // Start the plan waiting for Start, without a chat stream: the phone follows it through /api/inbox and push.
-        if (active) return send(res, 409, { error: `Ellery is still working on ${active}.` });
+        if (active) return send(res, 409, { error: `Noctis is still working on ${active}.` });
         if (!(await loadPending(repo))) return send(res, 404, { error: 'There is no plan waiting.' });
         active = 'a plan';
         planAbort = new AbortController();
@@ -521,13 +521,13 @@ export function createHandler(repo: string, token: string, scheduler?: Scheduler
           approve: config.manager?.approve === 'auto' ? 'auto' : 'ask',
           exclude: savedExclusions(),
           excluded: [...exclusions(repo)],
-          // What can be switched off: installed agents and the model providers Ellery knows.
+          // What can be switched off: installed agents and the model providers Noctis knows.
           switchable: { agents, providers: ['anthropic', 'openai', 'google', ...PROVIDERS.map((p) => p.id)] },
         });
       }
       if (req.method === 'GET' && url.pathname === '/api/plans/latest') {
         const p = await latestPlan(repo);
-        // A plan whose Ellery was closed still says "running" on disk; `live` tells the page the truth.
+        // A plan whose Noctis was closed still says "running" on disk; `live` tells the page the truth.
         return send(res, 200, p ? { ...p, live: Boolean(livePlan(p.id)) } : null);
       }
       const pm = url.pathname.match(/^\/api\/plans\/(plan-[\w-]+)(\/keep|\/drop)?$/);
@@ -616,7 +616,7 @@ export function createHandler(repo: string, token: string, scheduler?: Scheduler
         const run = await store.get(plan ? sub!.runId ?? '' : id);
         const branch = sub?.branch ?? run?.branch;
         if (!run || !branch || run.status !== 'passed' || run.profile?.readOnly) return send(res, 409, { error: 'Only a verified part with changes can take a fix.' });
-        if (active) return send(res, 409, { error: `Ellery is busy with ${active}. Try again when it is done.` });
+        if (active) return send(res, 409, { error: `Noctis is busy with ${active}. Try again when it is done.` });
         const config = await loadConfig(repo);
         const title = sub?.title ?? run.title ?? run.task.split('\n')[0]!;
         const task = fixPrompt({ title, file, line, code: typeof body.code === 'string' ? body.code : undefined, text });
@@ -718,7 +718,7 @@ export function createHandler(repo: string, token: string, scheduler?: Scheduler
       if (am && req.method === 'POST') {
         const [, id, action] = am;
         if (action === 'run') {
-          if (!scheduler) return send(res, 503, { error: 'Automations run only inside "kaizen serve".' });
+          if (!scheduler) return send(res, 503, { error: 'Automations run only inside "noctis serve".' });
           if (!(await loadAutomations()).automations.some((a) => a.id === id)) return send(res, 404, { error: `No automation ${id}.` });
           void scheduler.trigger(id!, 'manual');
           return send(res, 202, { queued: true });
@@ -754,7 +754,7 @@ export function createHandler(repo: string, token: string, scheduler?: Scheduler
   };
 }
 
-/** Start the server in-process (used by `kaizen serve` and the Mac app). Port 0 picks a free port. */
+/** Start the server in-process (used by `noctis serve` and the Mac app). Port 0 picks a free port. */
 export async function startServer(opts: ServeOptions): Promise<{ url: string; token: string; port: number; close: () => Promise<void> }> {
   const token = await loadToken(opts.repo);
   // The scheduler for ~/.kaizen/automations.json; plans land in the served repo unless an automation names its own.
@@ -774,7 +774,7 @@ export async function startServer(opts: ServeOptions): Promise<{ url: string; to
 export async function serve(opts: ServeOptions): Promise<void> {
   const { token } = await startServer(opts);
   const lan = opts.host === '0.0.0.0' ? Object.values(networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address : undefined;
-  console.log(`Ellery is serving ${opts.repo}`);
+  console.log(`Noctis is serving ${opts.repo}`);
   console.log(`  open   http://${lan ?? opts.host}:${opts.port}`);
   console.log(`  token  ${token}`);
   if (opts.host === '127.0.0.1') console.log('  This machine only. For your phone, use Tailscale (below).');
@@ -790,11 +790,11 @@ export async function printPairing(port: number): Promise<void> {
     if (https.note) console.log(`  ${https.note}`);
     if (https.command) console.log(`  run    ${https.command}`);
     if (https.tailscale.dnsName) console.log(`  then   https://${https.tailscale.dnsName}`);
-    console.log('  then   kaizen pair');
+    console.log('  then   noctis pair');
     return;
   }
   const p = await newPairing(port);
   console.log(`\nPhone: scan this with the camera, or open ${p.url} and type ${p.display}.`);
   console.log(qrTerminal(p.qr!));
-  console.log('  The code works once and expires in 5 minutes. "kaizen pair" makes a new one; "kaizen devices" lists paired phones.');
+  console.log('  The code works once and expires in 5 minutes. "noctis pair" makes a new one; "noctis devices" lists paired phones.');
 }

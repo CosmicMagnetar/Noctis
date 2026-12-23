@@ -33,7 +33,7 @@
       say('kai', 'p3', 'forge', 'No agent here writes emails. Built a makeshift one.'),
       say('p2', 'kai', 'ask', 'Should emails be unique?'),
       say('kai', 'p2', 'answer', 'Yes, one account per email', 'Kai answered for you'),
-      say('p1', 'kai', 'answer', 'Done. Ellery ran the tests: passed.'),
+      say('p1', 'kai', 'answer', 'Done. Noctis ran the tests: passed.'),
       say('kai', 'p1', 'review', 'A second agent from another company checked it: approved.'),
       say('p3', 'kai', 'answer', 'Done. Draft is waiting for your approval.'),
       say('kai', 'you', 'answer', '3 of 3 parts verified. Keep or drop?'),

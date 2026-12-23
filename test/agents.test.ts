@@ -92,7 +92,7 @@ test('registry entries: an installed binary is used as-is, otherwise a pinned np
   });
 });
 
-test('an ACP agent does a run: edits through Ellery, asks the manager over MCP, and is verified', async () => {
+test('an ACP agent does a run: edits through Noctis, asks the manager over MCP, and is verified', async () => {
   await env(async () => {
     const repo = repoWith({ standin: { name: 'Stand-in ACP', acp: { command: 'acp-agent' }, strengths: 'testing ACP' } });
     assert.ok((await availableHarnesses(repo)).has('standin'));
@@ -192,7 +192,7 @@ test('a plain CLI agent and a chat-only API model work too; the API one only eve
   }
 });
 
-test('kaizen agents lists the registry and adds an installed one without asking', async () => {
+test('noctis agents lists the registry and adds an installed one without asking', async () => {
   const home = mkdtempSync(join(tmpdir(), 'kz-cli-'));
   const reg = join(home, 'registry.json');
   writeFileSync(reg, JSON.stringify({ version: '1.0.0', agents: [

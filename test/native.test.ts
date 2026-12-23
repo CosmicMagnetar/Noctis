@@ -28,7 +28,7 @@ async function provider(steps: Array<(body: any) => any>) {
     res.end(JSON.stringify(r.status ? { error: { code: r.status, message: 'no' } } : { choices: [{ message: r }], usage: { prompt_tokens: 100, completion_tokens: 10, prompt_tokens_details: { cached_tokens: 60 } } }));
   });
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
-  const spec: NativeSpec = { id: 'ellery', name: 'Ellery', endpoint: `http://127.0.0.1:${(server.address() as any).port}`, apiKeyEnv: 'FL_TEST_KEY', models: MODELS, freeOnly: true };
+  const spec: NativeSpec = { id: 'ellery', name: 'Noctis', endpoint: `http://127.0.0.1:${(server.address() as any).port}`, apiKeyEnv: 'FL_TEST_KEY', models: MODELS, freeOnly: true };
   process.env.FL_TEST_KEY = 'test';
   return { spec, seen, close: () => { delete process.env.FL_TEST_KEY; server.close(); } };
 }

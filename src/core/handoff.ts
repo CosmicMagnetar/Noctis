@@ -8,7 +8,7 @@ import { ignoreInKaizen } from './log.js';
 import type { RunRecord } from './types.js';
 
 /**
- * The default handoff: when a plan or a lone run finishes (done or stopped), Ellery writes a short
+ * The default handoff: when a plan or a lone run finishes (done or stopped), Noctis writes a short
  * Markdown note to .kaizen/handoffs/<date>-<id>.md and .kaizen/handoffs/latest.md, in the shape of
  * skills/kaizen-handoff (Changed, Verified, Left, Risks). Any agent or person can pick the work up
  * from it, and every new part sees the latest one next to the project notes. `"handoff": false` in
@@ -87,7 +87,7 @@ export function planHandoff(plan: HandoffPlan, o: { files?: Map<string, string[]
   const verified = passed.filter((s) => s.attempts?.at(-1)?.verified);
   const reviewed = passed.filter((s) => s.check?.passed);
   if (o.verify) lines.push(`- \`${o.verify}\`: passed in ${verified.length} of ${passed.length} passed part${passed.length === 1 ? '' : 's'}`);
-  else lines.push('- no verify command is set (.kaizen/config.json "verify"): parts were not tested by Ellery');
+  else lines.push('- no verify command is set (.kaizen/config.json "verify"): parts were not tested by Noctis');
   if (reviewed.length) lines.push(`- ${reviewed.length} part${reviewed.length === 1 ? '' : 's'} checked by a reviewer from another vendor`);
   lines.push('', '**Left**');
   if (!open.length && !passed.some((s) => leftFrom(s.summary))) lines.push('- nothing in this plan');
@@ -96,7 +96,7 @@ export function planHandoff(plan: HandoffPlan, o: { files?: Map<string, string[]
     const left = leftFrom(s.summary);
     if (left) lines.push(`- from "${s.title}": ${left}`);
   }
-  if (plan.status === 'done' && passed.length) lines.push(`- not merged yet: \`ellery keep ${plan.id}\` or \`ellery drop ${plan.id}\``);
+  if (plan.status === 'done' && passed.length) lines.push(`- not merged yet: \`noctis keep ${plan.id}\` or \`noctis drop ${plan.id}\``);
   const risks: string[] = [];
   for (const s of parts) if (s.check && !s.check.passed) risks.push(`review of "${s.title}": ${one(s.check.reason, 200)}`);
   if (plan.drafts) risks.push(`${plan.drafts} draft${plan.drafts === 1 ? '' : 's'} wait for your approval`);
@@ -121,14 +121,14 @@ export function runHandoff(run: RunRecord, now = Date.now()): string {
     ...(run.summary ? [`  ${one(run.summary.split('\n').find((l) => l.trim()) ?? '', 200)}`] : []),
     '',
     '**Verified**',
-    run.verify ? `- \`${run.verify.command}\`: ${run.verify.passed ? 'passed' : `failed (exit ${run.verify.exitCode})`}` : '- not tested by Ellery',
+    run.verify ? `- \`${run.verify.command}\`: ${run.verify.passed ? 'passed' : `failed (exit ${run.verify.exitCode})`}` : '- not tested by Noctis',
     '',
     '**Left**',
     ...(run.status === 'passed' && !leftFrom(run.summary) ? ['- nothing'] : []),
     ...(run.limitHit ? [`- unfinished: the agent hit its usage limit; its work is on \`${run.branch ?? 'its branch'}\``] : []),
     ...(run.unfinished ? ['- the agent says work is left to do'] : []),
     ...(leftFrom(run.summary) ? [`- ${leftFrom(run.summary)}`] : []),
-    ...(run.status === 'passed' && run.branch ? [`- not merged yet: \`ellery keep ${run.id}\` or \`ellery drop ${run.id}\``] : []),
+    ...(run.status === 'passed' && run.branch ? [`- not merged yet: \`noctis keep ${run.id}\` or \`noctis drop ${run.id}\``] : []),
     ...(run.status !== 'passed' && !run.limitHit && !run.unfinished ? [`- the run ${run.status}${run.blocked ? `: ${one(run.blocked, 200)}` : ''}`] : []),
   ];
   return lines.join('\n') + '\n';

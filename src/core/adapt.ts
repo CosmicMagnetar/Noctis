@@ -5,7 +5,7 @@ import { kaizenHome } from './ledger.js';
 import type { Turn } from './chat.js';
 
 /**
- * The adaptive layer: Ellery changes shape per task and per person.
+ * The adaptive layer: Noctis changes shape per task and per person.
  *
  *   solo – Kai codes: one agent, no planning call. Cheapest; for small, clear work.
  *   team – Kai manages: a planning call, then parts across agents. For big or unclear work.
@@ -188,7 +188,7 @@ export interface Trait {
   evidence: string;
 }
 
-/** What Ellery has learned about the person. Empty until there is enough evidence. */
+/** What Noctis has learned about the person. Empty until there is enough evidence. */
 export function traits(p: Person): Trait[] {
   const out: Trait[] = [];
   const pct = (a: number, b: number) => Math.round((100 * a) / Math.max(1, b));

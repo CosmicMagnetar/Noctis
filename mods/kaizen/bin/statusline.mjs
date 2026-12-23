@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Kaizen's Claude Code status line. Claude Code pipes a JSON payload on stdin; its rate_limits
+// Noctis's Claude Code status line. Claude Code pipes a JSON payload on stdin; its rate_limits
 // (five_hour, seven_day: used_percentage, resets_at) is the only place Claude's plan limits show.
-// Save it for Kaizen's fuel ledger, then print the person's previous status line, or a short one.
+// Save it for Noctis's fuel ledger, then print the person's previous status line, or a short one.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';

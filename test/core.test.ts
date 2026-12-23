@@ -195,7 +195,7 @@ test('init sets up a repo for every harness and never overwrites', async () => {
 test('phone server requires the bearer token and serves runs', async () => {
   const repo = tmp();
   await new RunStore(repo).save({ id: '20260101-0000-cccc', task: 't', kind: 'explain', profile: { harness: 'claude' }, repo, cwd: repo, startedAt: '', status: 'passed' });
-  // The same stack `kaizen serve` runs: the app (page, projects) around the project's own handler.
+  // The same stack `noctis serve` runs: the app (page, projects) around the project's own handler.
   const handler = createApp(repo, 'secret-token', (r) => createHandler(r, 'secret-token'));
   const server = createServer((req, res) => void handler(req, res));
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
@@ -242,7 +242,7 @@ test('approve_edit: Claude Code may edit and read only inside the run folder, ne
   assert.equal(approveEdit(undefined, 'Write', { file_path: 'a' }).behavior, 'deny');
 });
 
-test('Claude args: a writable run gets Ellery\'s approver for prompts; read-only runs and old versions refuse them', () => {
+test('Claude args: a writable run gets Noctis\'s approver for prompts; read-only runs and old versions refuse them', () => {
   const flags = new Set(['--mcp-config', '--permission-prompts', '--settings']);
   const args = buildClaudeArgs({ prompt: 'x', cwd: '/w', profile: { harness: 'claude' } }, flags);
   assert.equal(args[args.indexOf('--permission-prompt-tool') + 1], 'mcp__ellery-approve__approve_edit');

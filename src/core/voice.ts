@@ -8,7 +8,7 @@ import { capture, which } from './exec.js';
 
 /**
  * Voice in and out. Dictation tools such as Wispr Flow already type into any text box, so the
- * terminal and the app get voice input for free; Ellery adds what they lack: Kai talking back,
+ * terminal and the app get voice input for free; Noctis adds what they lack: Kai talking back,
  * replies shaped for listening, and its own transcription for windows without dictation
  * (browser speech recognition, or local Whisper / an OpenAI-compatible endpoint on the server).
  */

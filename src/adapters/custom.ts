@@ -6,7 +6,7 @@ import { briefFor, kaizenBrief, now, type Adapter, type AdapterResult, type RunO
  *  - cli: any command line agent. `{prompt}` (and `{model}`) in args are filled in; the agent's
  *    stdout is its handoff. Example: { "command": "aider", "args": ["--yes-always", "--message", "{prompt}"] }.
  *  - api: any OpenAI-compatible chat model (DeepSeek, Groq, a local server, a hosted Lloyd). It cannot
- *    touch files, so Ellery only gives it read-only work: plans, reviews, explanations, research.
+ *    touch files, so Noctis only gives it read-only work: plans, reviews, explanations, research.
  */
 
 export interface CliSpec {

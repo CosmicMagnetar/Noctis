@@ -8,14 +8,14 @@ import { codexMcpArgs } from './codex.js';
 
 /**
  * Codex through `codex app-server` (JSON-RPC over stdio) instead of `codex exec`. The difference that
- * matters: every approval request comes back to Ellery, so one shell policy means the same thing for
+ * matters: every approval request comes back to Noctis, so one shell policy means the same thing for
  * Codex as for Claude Code, and rate limits, token use and interrupts arrive as structured messages.
  *
  * Policy mapping:
  * - sandboxed: workspace-write sandbox, approval "on-request"; requests to leave the sandbox are
  *   refused (network ones accepted only when the profile allows network).
  * - allowlist: workspace-write sandbox, approval "untrusted" (Codex asks before every command that is not
- *   known-safe); Ellery accepts only read-only git, the verify command and the profile's own entries.
+ *   known-safe); Noctis accepts only read-only git, the verify command and the profile's own entries.
  * - open: no sandbox, never asks.
  * Read-only runs get the read-only sandbox and never ask.
  */
@@ -36,10 +36,10 @@ export function codexAppPlan(opts: Pick<RunOptions, 'profile' | 'mcp' | 'tools' 
   return { args, sandbox: 'workspace-write', approvalPolicy: policy === 'allowlist' ? 'untrusted' : 'on-request' };
 }
 
-/** Ellery's answer to one Codex approval request. Pure, so it is unit-tested. */
+/** Noctis's answer to one Codex approval request. Pure, so it is unit-tested. */
 export function answerApproval(method: string, params: any, opts: Pick<RunOptions, 'shell' | 'verifyCommand' | 'profile'>): { result?: unknown; error?: { code: number; message: string } } {
   const policy = opts.shell?.policy ?? 'sandboxed';
-  const deny = (why: string) => ({ error: { code: -32000, message: `Declined by Ellery: ${why}` } });
+  const deny = (why: string) => ({ error: { code: -32000, message: `Declined by Noctis: ${why}` } });
   switch (method) {
     case 'item/commandExecution/requestApproval': {
       const command = String(params?.command ?? '');
@@ -54,7 +54,7 @@ export function answerApproval(method: string, params: any, opts: Pick<RunOption
     case 'item/fileChange/requestApproval':
       return { result: { decision: opts.profile.readOnly ? 'decline' : 'accept' } };
     case 'execCommandApproval':
-      return { result: { decision: policy === 'open' || (policy === 'allowlist' && commandAllowed([].concat(params?.command ?? []).join(' '), allowedCommands(opts))) ? 'approved' : { denied: { rejection: 'Not allowed by this agent\'s shell policy in Ellery.' } } } };
+      return { result: { decision: policy === 'open' || (policy === 'allowlist' && commandAllowed([].concat(params?.command ?? []).join(' '), allowedCommands(opts))) ? 'approved' : { denied: { rejection: 'Not allowed by this agent\'s shell policy in Noctis.' } } } };
     case 'applyPatchApproval':
       return { result: { decision: opts.profile.readOnly ? { denied: { rejection: 'Read-only task.' } } : 'approved' } };
     case 'mcpServer/elicitation/request':
@@ -64,11 +64,11 @@ export function answerApproval(method: string, params: any, opts: Pick<RunOption
     case 'item/tool/requestUserInput':
       return deny('ask the manager with the ask_manager tool instead.');
     default:
-      return { error: { code: -32601, message: `Ellery does not handle ${method}` } };
+      return { error: { code: -32601, message: `Noctis does not handle ${method}` } };
   }
 }
 
-/** Codex app-server message -> Ellery events. Pure, so it is unit-tested. */
+/** Codex app-server message -> Noctis events. Pure, so it is unit-tested. */
 export function appEvents(method: string, params: any, t = now()): KaizenEvent[] {
   const item = params?.item ?? {};
   if (method === 'turn/started') return [{ t, kind: 'state', state: 'thinking', text: 'turn started' }];
@@ -96,7 +96,7 @@ export async function runCodexApp(bin: string, opts: RunOptions): Promise<Adapte
   const child = spawn(bin, plan.args, { cwd: opts.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env } });
   let next = 1;
   const waiting = new Map<number, { ok: (v: any) => void; fail: (e: Error) => void }>();
-  // After the turn ends Ellery closes stdin; a late reply or request must not write to it (that throws).
+  // After the turn ends Noctis closes stdin; a late reply or request must not write to it (that throws).
   let closed = false;
   const approvalLifetime = new AbortController();
   const approvalSignal = opts.signal ? AbortSignal.any([opts.signal, approvalLifetime.signal]) : approvalLifetime.signal;
@@ -228,7 +228,7 @@ export async function runCodexApp(bin: string, opts: RunOptions): Promise<Adapte
   opts.signal?.addEventListener('abort', abort, { once: true });
 
   try {
-    await request('initialize', { clientInfo: { name: 'kaizen', title: 'Ellery', version: '1' }, capabilities: null });
+    await request('initialize', { clientInfo: { name: 'kaizen', title: 'Noctis', version: '1' }, capabilities: null });
     send({ method: 'initialized' });
     const started = await request('thread/start', {
       cwd: opts.cwd,

@@ -9,7 +9,7 @@ if (a.includes('--help')) {
   console.log('--mcp-config --effort --max-budget-usd --append-system-prompt --permission-mode --system-prompt --tools --include-partial-messages --no-session-persistence --disable-slash-commands --strict-mcp-config');
   process.exit(0);
 }
-if (a[0] === 'auth' && a[1] === 'status') { out({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty' }); process.exit(0); }
+if (a[0] === 'auth' && a[1] === 'status') { if (process.env.STAND_IN_SIGNED_OUT) { out({ loggedIn: false }); process.exit(1); } out({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty' }); process.exit(0); }
 if (a.includes('--version')) { console.log('9.9.9 (stand-in)'); process.exit(0); }
 
 const sys = a.includes('--system-prompt') ? a[a.indexOf('--system-prompt') + 1] : undefined;
@@ -17,7 +17,7 @@ const finish = (reply) => {
   out({ type: 'result', subtype: 'success', result: reply, total_cost_usd: 0.0001, usage: { input_tokens: 20, output_tokens: 10 } });
   process.exit(0);
 };
-if (sys !== undefined && /the manager inside Ellery/.test(sys)) {
+if (sys !== undefined && /the manager inside Noctis/.test(sys)) {
   // The manager: ask when the request is vague, otherwise plan two parallel parts and one that needs both.
   const prompt = a[a.indexOf('-p') + 1] ?? '';
   const last = prompt.split('\n').at(-1);
@@ -190,7 +190,7 @@ async function callServer(name, tool, args) {
   return r.result;
 }
 
-/** Speak MCP to the server Ellery put in --mcp-config, the way Claude Code would. */
+/** Speak MCP to the server Noctis put in --mcp-config, the way Claude Code would. */
 async function askManager(question) {
   const { spawn } = await import('node:child_process');
   const { createInterface } = await import('node:readline');

@@ -10,7 +10,7 @@ import { withVoice } from './voice.js';
 import type { HarnessId, TaskKind } from './types.js';
 
 /**
- * The manager: the part of Ellery that talks with the person, works out what they mean, asks
+ * The manager: the part of Noctis that talks with the person, works out what they mean, asks
  * only the questions that matter, and turns the request into precise subtasks for the agents
  * whose strengths fit. It never writes code itself. Today its brain is the strongest model you
  * are signed in to; `manager.model` points it at a local or hosted model (Lloyd) instead.
@@ -28,18 +28,18 @@ export interface Subtask {
   harness?: HarnessId;
   prompt: string;
   skills?: string[];
-  /** Skills (or `mcp:<server>`) the agent lacks; Ellery installs them before the part runs (gaps.ts). */
+  /** Skills (or `mcp:<server>`) the agent lacks; Noctis installs them before the part runs (gaps.ts). */
   needs?: string[];
   files?: string[];
   dependsOn?: string[];
-  /** A linked Ellery node to run this part on; absent means this machine. */
+  /** A linked Noctis node to run this part on; absent means this machine. */
   node?: string;
   /** "task": not code (email, research, documents…). Runs in a scratch folder and is checked by review.
    *  "device": a machine's own apps and desktop (on "node", or here); every change there is a draft unless that device trusts the app. */
   job?: 'code' | 'task' | 'device';
   /** Connectors this part may use, each behind the gate (acting tools become drafts). */
   connectors?: string[];
-  /** No agent here is a specialist for this part: Ellery builds a makeshift one with this role. */
+  /** No agent here is a specialist for this part: Noctis builds a makeshift one with this role. */
   forge?: { role: string; instructions?: string };
   /** The part's "done" contract: 3 to 10 plain-language checks the person sees in the plan and the reviewer grades. */
   done?: string[];
@@ -74,7 +74,7 @@ export type Decision =
   | ({ action: 'plan'; text: string; subtasks: Subtask[] } & Notes);
 
 export interface ManagerContext {
-  /** Harnesses Ellery can drive right now. */
+  /** Harnesses Noctis can drive right now. */
   available: HarnessId[];
   /** summarizeCapabilities() output. */
   capabilities: string;
@@ -86,7 +86,7 @@ export interface ManagerContext {
   maxParts?: number;
   /** The manager's voice (persona.ts); Kai by default. */
   persona?: string;
-  /** Linked Ellery nodes that answered, and what each can do. */
+  /** Linked Noctis nodes that answered, and what each can do. */
   nodes?: { names: string[]; text: string };
   /** gaugeLine() per agent: how much of each one's usage limit is left. Sent with the message, not the system prompt. */
   fuel?: string;
@@ -96,7 +96,7 @@ export interface ManagerContext {
   connectors?: { names: string[]; text: string };
 }
 
-/** Agents Ellery can hand gated connectors to (Hermes and plain CLI or API agents get no MCP servers). */
+/** Agents Noctis can hand gated connectors to (Hermes and plain CLI or API agents get no MCP servers). */
 export const MCP_AGENTS = (available: HarnessId[]) => available.filter((h) => !['hermes'].includes(h));
 
 const KINDS: TaskKind[] = ['plan', 'implement', 'debug', 'mechanical', 'review', 'explain'];
@@ -111,16 +111,16 @@ const READ_ONLY_RULE = 'Parts of kind plan, review and explain are read-only: th
 
 export function managerSystem(ctx: Omit<ManagerContext, 'memory'>): string {
   return `${ctx.persona ?? KAI_PERSONA}
-Role: you are the manager inside Ellery. You understand what the person means, ask what matters, push back when there is a better way, and turn the work into precise prompts for the agents.
+Role: you are the manager inside Noctis. You understand what the person means, ask what matters, push back when there is a better way, and turn the work into precise prompts for the agents.
 Agents you can use now (${ctx.available.join(', ') || 'none'}):
 ${ctx.capabilities || '- none installed'}
-${ctx.nodes?.names.length ? `Linked machines (Ellery nodes) that can take parts with their own agents and logins:\n${ctx.nodes.text}\nTo run a part there, add "node":"<name>" to it; leave it out to run here. Use a node when it has an agent or tool this machine lacks, must stay running, or the work suits that platform. When where to run is a real trade-off the person has not settled (cost, privacy, speed), ask, with "here" and the node as options.\n` : ''}${ctx.connectors?.names.length ? `Connectors parts can use (MCP servers behind Ellery's gate):\n${ctx.connectors.text}\nTo let a part use one, add "connectors":["<name>"]. Reading through a connector works at once. Anything that acts on the world (send, post, reply, create, delete, pay) does not happen: it becomes a draft the person approves later, so plan for drafts and tell the person they will approve them. ${MCP_AGENTS(ctx.available).length ? `Give connector parts to ${MCP_AGENTS(ctx.available).join(', ')}.` : 'No connected agent can handle a connector part.'}\n` : ''}${ctx.inRepo ? '' : 'There is no git repository open, so you cannot plan work: reply or ask only.\n'}
+${ctx.nodes?.names.length ? `Linked machines (Noctis nodes) that can take parts with their own agents and logins:\n${ctx.nodes.text}\nTo run a part there, add "node":"<name>" to it; leave it out to run here. Use a node when it has an agent or tool this machine lacks, must stay running, or the work suits that platform. When where to run is a real trade-off the person has not settled (cost, privacy, speed), ask, with "here" and the node as options.\n` : ''}${ctx.connectors?.names.length ? `Connectors parts can use (MCP servers behind Noctis's gate):\n${ctx.connectors.text}\nTo let a part use one, add "connectors":["<name>"]. Reading through a connector works at once. Anything that acts on the world (send, post, reply, create, delete, pay) does not happen: it becomes a draft the person approves later, so plan for drafts and tell the person they will approve them. ${MCP_AGENTS(ctx.available).length ? `Give connector parts to ${MCP_AGENTS(ctx.available).join(', ')}.` : 'No connected agent can handle a connector part.'}\n` : ''}${ctx.inRepo ? '' : 'There is no git repository open, so you cannot plan work: reply or ask only.\n'}
 Answer every turn with ONE JSON object and nothing else:
 {"action":"reply","text":"..."} for conversation, explanations, or when nothing needs doing.
 {"action":"ask","text":"short lead-in","questions":[{"q":"...","options":["best option","other"]}]} when a wrong guess would waste real work (scope, behaviour, design taste, stack, which files), or when you see a better approach than the one asked for: then make the better approach option a and say why in the lead-in. At most 3 questions, 2-4 options each, your recommendation first. Never ask what the project notes, the repo or a sensible default answers.
 {"action":"plan","text":"one or two warm sentences: what will happen and any assumption you made","subtasks":[{"id":"a","title":"...","kind":"${KINDS.join('|')}","harness":"${ctx.available.join('|') || 'claude'}","prompt":"...","job":"code|task|device","done":["..."],"skills":[],"needs":[],"files":[],"dependsOn":[]${ctx.connectors?.names.length ? ',"connectors":[]' : ''}}]}
-If no agent's strengths fit a part (say, data analysis, design, translation, a niche tool), add "forge":{"role":"a <specialist>","instructions":"how that specialist works, two sentences"} and leave harness out: Ellery builds a makeshift specialist on the best engine here.
-Plan rules: ${READ_ONLY_RULE} One subtask is often right; at most ${partsCap(ctx)}. Each part is verified alone in its own checkout, so a part whose tests or checks exercise another part's code (tests for a feature, docs examples that are run) must dependsOn that part, never run beside it. Split only where parts can run at the same time, or need different agents, machines or kinds of job. A chain of steps that each need the one before is ONE part with ordered steps (handoffs lose context), so mark every dependsOn honestly. Give each to the agent whose strengths fit; if the person names an agent, use it; reviews go to a different vendor than the work. Parallel subtasks never touch the same files; if B needs A's code, B dependsOn A. Each prompt stands alone for an agent that never saw this chat: goal, files, constraints, done-when, in precise engineering terms, short. Give every part "done": 3 to 10 checks in plain language the person understands, each one observable and specific to this part (a page, a behaviour, a file, a number), never "works well" or "code is clean". A reviewer from another company grades the result against exactly these checks, and the person sees them in the plan. Checks come from the request. One you add beyond it (a comparison with outside data, a second tool, a stricter number) starts with "Extra: " and never fails the part; at most 2 per part, and the prompt must not demand it as a condition of being done. Parts run in a sandbox without open internet, so never require a website or download the request did not name. Only list skills from that agent's installed list or the "any agent" line. When a part clearly needs a skill its agent lacks (another agent has it, or it is a well-known skill), put its name in "needs" (an MCP server as "mcp:<name>"): Ellery installs it into that agent before the part runs, asking the person when the source is not vetted. Use needs rarely: each agent works best with about 20 skills. "job" is "code" for changes to this repository (verified by its tests) and "task" for everything else: email, research, writing, files, summaries (checked by a review, in a scratch folder). "device" is for work in a machine's own apps and desktop (open an app or a file, type, click, run a Shortcut or PowerShell, screenshots): set "node" to a machine whose computer use and apps fit, or leave it out for this one, and name the files the person mentioned in "files". Every change on a device waits for the person's approval as a draft unless that device trusts the app, so say so. "Agent fuel now" in the message says how much of each agent's usage limit is left: never give work to an agent that is out, avoid low ones unless only they fit, and when that changes who does the work, say so in the plan text.
+If no agent's strengths fit a part (say, data analysis, design, translation, a niche tool), add "forge":{"role":"a <specialist>","instructions":"how that specialist works, two sentences"} and leave harness out: Noctis builds a makeshift specialist on the best engine here.
+Plan rules: ${READ_ONLY_RULE} One subtask is often right; at most ${partsCap(ctx)}. Each part is verified alone in its own checkout, so a part whose tests or checks exercise another part's code (tests for a feature, docs examples that are run) must dependsOn that part, never run beside it. Split only where parts can run at the same time, or need different agents, machines or kinds of job. A chain of steps that each need the one before is ONE part with ordered steps (handoffs lose context), so mark every dependsOn honestly. Give each to the agent whose strengths fit; if the person names an agent, use it; reviews go to a different vendor than the work. Parallel subtasks never touch the same files; if B needs A's code, B dependsOn A. Each prompt stands alone for an agent that never saw this chat: goal, files, constraints, done-when, in precise engineering terms, short. Give every part "done": 3 to 10 checks in plain language the person understands, each one observable and specific to this part (a page, a behaviour, a file, a number), never "works well" or "code is clean". A reviewer from another company grades the result against exactly these checks, and the person sees them in the plan. Checks come from the request. One you add beyond it (a comparison with outside data, a second tool, a stricter number) starts with "Extra: " and never fails the part; at most 2 per part, and the prompt must not demand it as a condition of being done. Parts run in a sandbox without open internet, so never require a website or download the request did not name. Only list skills from that agent's installed list or the "any agent" line. When a part clearly needs a skill its agent lacks (another agent has it, or it is a well-known skill), put its name in "needs" (an MCP server as "mcp:<name>"): Noctis installs it into that agent before the part runs, asking the person when the source is not vetted. Use needs rarely: each agent works best with about 20 skills. "job" is "code" for changes to this repository (verified by its tests) and "task" for everything else: email, research, writing, files, summaries (checked by a review, in a scratch folder). "device" is for work in a machine's own apps and desktop (open an app or a file, type, click, run a Shortcut or PowerShell, screenshots): set "node" to a machine whose computer use and apps fit, or leave it out for this one, and name the files the person mentioned in "files". Every change on a device waits for the person's approval as a draft unless that device trusts the app, so say so. "Agent fuel now" in the message says how much of each agent's usage limit is left: never give work to an agent that is out, avoid low ones unless only they fit, and when that changes who does the work, say so in the plan text.
 Any action may add "remember":["a durable fact about the project or the person's preferences"] and "forget":["a project note that is wrong or out of date, quoted"].
 When the person answers your questions (often with option numbers), act on the answers; do not ask again.`;
 }
@@ -253,7 +253,7 @@ export type Recovery =
   | { action: 'give_up'; note: string };
 
 export function recoverySystem(available: HarnessId[], capabilities: string): string {
-  return `You are Kai, the manager in Ellery. One part of your plan failed: the agent stopped or Ellery's own verify command failed.
+  return `You are Kai, the manager in Noctis. One part of your plan failed: the agent stopped or Noctis's own verify command failed.
 Agents: ${available.join(', ')}
 ${capabilities}
 Decide what a good engineering manager would do, and answer with ONE JSON object:
@@ -295,7 +295,7 @@ export function formatQuestions(d: Extract<Decision, { action: 'ask' }>): string
 export type AgentAnswer = { answer: string } | { escalate: string };
 
 export function agentQuestionSystem(memory: string): string {
-  return `You are Kai, the manager in Ellery. An agent working on one subtask asks you a question.
+  return `You are Kai, the manager in Noctis. An agent working on one subtask asks you a question.
 Answer it yourself when the conversation, the plan or the project notes settle it, or when there is a sensible default the person would accept. Escalate only when the choice is really the person's: taste, scope, money, something irreversible, or a fact you cannot know.
 Reply with ONE JSON object: {"answer":"precise instruction for the agent"} or {"escalate":"the question in plain words for the person, with 2-4 lettered options, best first"}.
 Project notes:

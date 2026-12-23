@@ -52,7 +52,7 @@ export interface StartRun {
 }
 
 /**
- * One supervised run: isolate -> agent -> commit -> Ellery's own verify -> record.
+ * One supervised run: isolate -> agent -> commit -> Noctis's own verify -> record.
  * The run never merges itself; a person keeps or drops it.
  */
 /** How agents say a change was refused or impossible. Only read when the run changed no files. */
@@ -226,7 +226,7 @@ export async function executeRun(opts: StartRun): Promise<RunRecord> {
   if (!opts.planId && wt && !opts.profile.readOnly && opts.config.handoff !== false) await writeHandoff(opts.repo, id, runHandoff(run));
   // Parts of a plan are kept or dropped together, so only lone runs get this hint.
   if (run.status === 'passed' && !opts.profile.readOnly && wt && !opts.planId) {
-    await emit({ t: Date.now(), kind: 'state', state: 'calling', text: `ready to review: kaizen keep ${id}  or  kaizen drop ${id}` });
+    await emit({ t: Date.now(), kind: 'state', state: 'calling', text: `ready to review: noctis keep ${id}  or  noctis drop ${id}` });
   }
   return run;
 }

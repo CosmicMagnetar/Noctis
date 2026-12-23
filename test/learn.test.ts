@@ -205,7 +205,7 @@ test('bench noise statistics: identical configurations are within noise, rerun s
   assert.deepEqual(expectedRuns(8, benchConfigs(['claude', 'codex']), 3, 2), { runs: 96, upTo: 8 * 3 * (2 + 2 * 3) });
 });
 
-test('kaizen bench --dry-run runs every configuration k times with stand-ins and writes a report with the noise floor', async () => {
+test('noctis bench --dry-run runs every configuration k times with stand-ins and writes a report with the noise floor', async () => {
   const out = mkdtempSync(join(tmpdir(), 'kz-bench-out-'));
   const lines: string[] = [];
   const home = process.env.KAIZEN_HOME;
@@ -216,7 +216,7 @@ test('kaizen bench --dry-run runs every configuration k times with stand-ins and
   const md = readFileSync(file!, 'utf8');
   assert.match(md, /Dry run/);
   assert.match(md, /95% noise floor/);
-  assert.match(md, /## Differences against Ellery \(rule router\)/);
+  assert.match(md, /## Differences against Noctis \(rule router\)/);
   assert.match(md, /within rerun noise/);
   assert.match(md, /2 to 5 points/);
   // The stand-in fixes slug.js (so slugify passes every time) and solves nothing else.

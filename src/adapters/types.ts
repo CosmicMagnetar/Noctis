@@ -6,14 +6,14 @@ export interface Detection {
   id: HarnessId;
   name: string;
   installed: boolean;
-  /** Ellery can drive it headless today (others are detected only). */
+  /** Noctis can drive it headless today (others are detected only). */
   runnable: boolean;
   path?: string;
   version?: string;
   configDir?: string;
 }
 
-/** A stdio MCP server Ellery injects into a run: today only `ask_manager`. */
+/** A stdio MCP server Noctis injects into a run: today only `ask_manager`. */
 export interface McpSpec {
   name: string;
   command: string;
@@ -31,16 +31,16 @@ export interface RunOptions {
   prompt: string;
   cwd: string;
   profile: Profile;
-  /** The command Ellery will run afterwards; agents may run it too, but their result is not trusted. */
+  /** The command Noctis will run afterwards; agents may run it too, but their result is not trusted. */
   verifyCommand?: string;
   approve?: (request: WorkerApproval) => Promise<boolean>;
   maxBudgetUsd?: number;
   signal?: AbortSignal;
-  /** Injected so the agent can ask Ellery's manager instead of guessing or stopping. */
+  /** Injected so the agent can ask Noctis's manager instead of guessing or stopping. */
   mcp?: McpSpec;
   /** The harness's own installed skills the manager wants used for this subtask. */
   skills?: string[];
-  /** Connectors, each behind Ellery's gate: read tools work, act tools become drafts. */
+  /** Connectors, each behind Noctis's gate: read tools work, act tools become drafts. */
   tools?: McpSpec[];
   /** The person's own MCP servers from Claude Code or Codex that this agent lacks, passed as they are. */
   servers?: McpSpec[];
@@ -115,20 +115,20 @@ export interface Adapter {
   open?(opts: SessionOptions): Promise<AgentSession>;
 }
 
-/** The contract Ellery gives every harness, whatever its own instructions say. */
+/** The contract Noctis gives every harness, whatever its own instructions say. */
 export function kaizenBrief(verifyCommand?: string, readOnly?: boolean, extra: { ask?: boolean; skills?: string[]; task?: boolean; tools?: string[] } = {}): string {
   const lines = extra.task
     ? [
-        'You are running under Ellery, which supervises this task. It is not a coding task.',
+        'You are running under Noctis, which supervises this task. It is not a coding task.',
         'The current folder is your scratch space: put any files you produce here. Do not change files anywhere else.',
-        'Ellery checks the result against the task before the person sees it, so do the whole task; if it cannot be done as asked, say so plainly.',
+        'Noctis checks the result against the task before the person sees it, so do the whole task; if it cannot be done as asked, say so plainly.',
         'End with a short handoff: what you did, what you produced (file names), what is left.',
       ]
     : [
-        'You are running under Ellery, which supervises this task.',
+        'You are running under Noctis, which supervises this task.',
         readOnly ? 'This is a read-only task: do not modify files.' : 'Make the smallest change that fully solves the task. Read files before editing them.',
         verifyCommand
-          ? `When you finish, Ellery runs \`${verifyCommand}\` itself in this checkout. Do not weaken or skip tests to make it pass; if the task cannot be done as specified, say so plainly.`
+          ? `When you finish, Noctis runs \`${verifyCommand}\` itself in this checkout. Do not weaken or skip tests to make it pass; if the task cannot be done as specified, say so plainly.`
           : 'When you finish, say exactly how the change should be verified.',
         'End with a short handoff: what you changed, what you decided, what is left.',
       ];

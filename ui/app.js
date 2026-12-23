@@ -1427,7 +1427,7 @@
     const hw = data.local && data.local.hardware;
     const roles = data.local && data.local.roles;
     b.innerHTML = `<p class="muted">Kai sends each kind of work to the agents marked good at it, and runs every agent with the shell access set here.</p>
-      ${hw ? `<p class="note">This machine: ${esc(hw.chip || hw.arch)}, ${esc(hw.totalGB)} GB. Local quick work: ${esc((roles && roles.fast && roles.fast.model) || 'none (cloud)')}. Run <code>kaizen local test</code> to re-check.</p>` : '<p class="note">Local models: run <code>kaizen local test</code> to find and check any you have (Ollama, llama.cpp, LM Studio, MLX, vLLM).</p>'}
+      ${hw ? `<p class="note">This machine: ${esc(hw.chip || hw.arch)}, ${esc(hw.totalGB)} GB. Local quick work: ${esc((roles && roles.fast && roles.fast.model) || 'none (cloud)')}. Run <code>noctis local test</code> to re-check.</p>` : '<p class="note">Local models: run <code>noctis local test</code> to find and check any you have (Ollama, llama.cpp, LM Studio, MLX, vLLM).</p>'}
       <section id="plugin-catalog" data-plugin-catalog aria-label="Local plugins">Loading local plugins…</section>
       <form class="profiles" id="profiles-form">${ids.map((id) => profileCard(id, data.profiles[id], data.available.includes(id), id === ids[0])).join('')}
       <div class="row-end"><span class="muted" id="profiles-msg"></span><button type="submit" class="btn primary">Save roles</button></div></form>

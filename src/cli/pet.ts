@@ -11,7 +11,7 @@ export function assetsDir(): string {
     if (existsSync(join(dir, 'assets', 'codex-pet', 'kai', 'pet.json'))) return join(dir, 'assets');
     dir = dirname(dir);
   }
-  throw new Error('Ellery assets not found next to the package.');
+  throw new Error('Noctis assets not found next to the package.');
 }
 
 /**

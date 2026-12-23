@@ -7,10 +7,10 @@ import { basename, join } from 'node:path';
 import { spawnSpec, which } from './exec.js';
 
 /**
- * llama.cpp as a first-class local backend. Ellery finds GGUF models on disk (including the ones
+ * llama.cpp as a first-class local backend. Noctis finds GGUF models on disk (including the ones
  * Ollama, LM Studio and llama.cpp's own -hf cache already downloaded), reads their headers without
  * loading them, and can start, health-check and stop `llama-server`, whose OpenAI-compatible API the
- * rest of Ellery already speaks. Works the same on macOS, Linux and Windows: no shell is involved.
+ * rest of Noctis already speaks. Works the same on macOS, Linux and Windows: no shell is involved.
  */
 
 export interface GgufInfo {

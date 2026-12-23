@@ -147,9 +147,9 @@
     if (r.failed) return `<p class="rs-empty">The checks could not be read. ${esc(r.failed)}</p>`;
     const v = r.verify;
     const c = r.check;
-    if (!v && !c) return `<p class="rs-empty">${p.status === 'running' ? 'Ellery checks the work when the agent is done.' : 'Nothing was checked in this step.'}</p>`;
+    if (!v && !c) return `<p class="rs-empty">${p.status === 'running' ? 'Noctis checks the work when the agent is done.' : 'Nothing was checked in this step.'}</p>`;
     return `<div class="rs-read"><h2>${esc(p.title)}</h2>
-      ${v ? `<section class="rs-check ${v.passed ? 'ok' : 'no'}"><h3>${v.passed ? 'Tests passed' : 'Tests failed'}</h3><p>Ellery ran <code>${esc(v.command)}</code> itself.</p>${!v.passed && v.tail ? `<pre>${esc(v.tail.slice(-3000))}</pre>` : ''}</section>` : ''}
+      ${v ? `<section class="rs-check ${v.passed ? 'ok' : 'no'}"><h3>${v.passed ? 'Tests passed' : 'Tests failed'}</h3><p>Noctis ran <code>${esc(v.command)}</code> itself.</p>${!v.passed && v.tail ? `<pre>${esc(v.tail.slice(-3000))}</pre>` : ''}</section>` : ''}
       ${c ? `<section class="rs-check ${c.passed ? 'ok' : 'no'}"><h3>${c.passed ? 'Passed review' : 'Review found something missing'}</h3><p>${c.by ? `Reviewed by ${esc(c.by)}. ` : ''}${esc(c.reason)}</p>
         ${c.checks?.length ? `<ul>${c.checks.map((x) => `<li class="${x.met ? 'ok' : 'no'}"><b>${x.met ? 'Met' : 'Not met'}</b><span>${esc(x.check)}${x.why ? `<small>${esc(x.why)}</small>` : ''}</span></li>`).join('')}</ul>` : ''}</section>` : ''}</div>`;
   }

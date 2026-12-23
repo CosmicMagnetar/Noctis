@@ -8,7 +8,7 @@ import type { LearnConfig } from './learn.js';
 import type { Profile, TaskKind } from './types.js';
 
 export interface KaizenConfig {
-  /** One command that proves the work: format + typecheck + lint + tests. Ellery runs it, not the agent. */
+  /** One command that proves the work: format + typecheck + lint + tests. Noctis runs it, not the agent. */
   verify?: string;
   /** Prefer free models for routine work. Paid models only through your own login or keys. */
   freeFirst: boolean;
@@ -97,7 +97,7 @@ export interface KaizenConfig {
   learn?: LearnConfig;
 }
 
-/** Both closed agent vendors switched off: Ellery is running on open models. */
+/** Both closed agent vendors switched off: Noctis is running on open models. */
 function closedOff(repo: string): boolean {
   const ex = exclusions(repo);
   return ex.has('claude') && ex.has('codex');

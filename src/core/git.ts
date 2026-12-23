@@ -43,7 +43,7 @@ export function createWorktree(repo: string, runId: string, base = 'HEAD'): Prom
 
 /** Bring another run's branch into this checkout (a subtask that depends on two earlier ones). */
 export async function mergeInto(cwd: string, branch: string): Promise<void> {
-  await git(cwd, '-c', 'user.name=Ellery', '-c', 'user.email=kaizen@localhost', 'merge', '--no-edit', '-q', branch);
+  await git(cwd, '-c', 'user.name=Noctis', '-c', 'user.email=kaizen@localhost', 'merge', '--no-edit', '-q', branch);
 }
 
 /** Commit whatever the agent changed so the run is a reviewable, mergeable unit. */
@@ -71,7 +71,7 @@ export async function snapshotWorktree(cwd: string, branch: string): Promise<str
     await indexed('add', '-A');
     const tree = await indexed('write-tree');
     if (tree === await indexed('rev-parse', '--verify', head + '^{tree}')) return undefined;
-    return indexed('-c', 'user.name=Ellery', '-c', 'user.email=kaizen@localhost',
+    return indexed('-c', 'user.name=Noctis', '-c', 'user.email=kaizen@localhost',
       'commit-tree', tree, '-p', head, '-m', 'ellery: recover interrupted edits');
   } finally {
     await rm(scratch, { recursive: true, force: true });
@@ -94,7 +94,7 @@ export async function mergeBase(repo: string, base: string, head: string): Promi
 }
 
 export async function mergeBranch(repo: string, branch: string): Promise<void> {
-  await git(repo, '-c', 'user.name=Ellery', '-c', 'user.email=kaizen@localhost', 'merge', '--no-ff', '-q', '-m', `kaizen: merge ${branch}`, branch);
+  await git(repo, '-c', 'user.name=Noctis', '-c', 'user.email=kaizen@localhost', 'merge', '--no-ff', '-q', '-m', `kaizen: merge ${branch}`, branch);
 }
 
 /** Apply the whole prepared result in one Git operation. A diverged target fails cleanly. */
@@ -118,7 +118,7 @@ export async function trialMerge(repo: string, branches: string[], id: string, v
   await git(repo, 'worktree', 'add', '--detach', path, 'HEAD');
   try {
     for (const b of branches) {
-      const r = await capture('git', ['-c', 'user.name=Ellery', '-c', 'user.email=kaizen@localhost', 'merge', '--no-ff', '--no-edit', '-q', b], { cwd: path });
+      const r = await capture('git', ['-c', 'user.name=Noctis', '-c', 'user.email=kaizen@localhost', 'merge', '--no-ff', '--no-edit', '-q', b], { cwd: path });
       if (r.code !== 0) {
         const files = (await capture('git', ['diff', '--name-only', '--diff-filter=U'], { cwd: path })).stdout.split('\n').filter(Boolean);
         await capture('git', ['merge', '--abort'], { cwd: path });
@@ -138,7 +138,7 @@ export async function trialMerge(repo: string, branches: string[], id: string, v
 
 /** Merge, and if it conflicts, commit the conflict markers so an agent can resolve them. Returns the conflicted files. */
 export async function mergeKeepingMarkers(cwd: string, branch: string): Promise<string[]> {
-  const r = await capture('git', ['-c', 'user.name=Ellery', '-c', 'user.email=kaizen@localhost', 'merge', '--no-ff', '--no-edit', '-q', branch], { cwd });
+  const r = await capture('git', ['-c', 'user.name=Noctis', '-c', 'user.email=kaizen@localhost', 'merge', '--no-ff', '--no-edit', '-q', branch], { cwd });
   if (r.code === 0) return [];
   const files = (await capture('git', ['diff', '--name-only', '--diff-filter=U'], { cwd })).stdout.split('\n').filter(Boolean);
   await git(cwd, 'add', '-A');
@@ -146,7 +146,7 @@ export async function mergeKeepingMarkers(cwd: string, branch: string): Promise<
   return files;
 }
 
-// ---------- moving work between Ellery nodes ----------
+// ---------- moving work between Noctis nodes ----------
 
 export async function revParse(repo: string, ref: string): Promise<string> {
   return git(repo, 'rev-parse', '--verify', `${ref}^{commit}`);

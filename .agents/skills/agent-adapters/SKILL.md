@@ -1,6 +1,6 @@
 ---
 name: agent-adapters
-description: Change how Ellery starts a coding agent (Claude Code, Codex, OpenCode, ACP and others) or reads its output. Use when an agent's run looks wrong, a flag changes, or a new agent needs its own adapter.
+description: Change how Noctis starts a coding agent (Claude Code, Codex, OpenCode, ACP and others) or reads its output. Use when an agent's run looks wrong, a flag changes, or a new agent needs its own adapter.
 paths: src/adapters/**, src/core/session.ts, src/core/exec.ts
 ---
 
@@ -23,7 +23,7 @@ Most agents need no adapter: see "Adding an agent" in `CONTRIBUTING.md`.
 
 ## Traps
 
-- **An agent's own "tests pass" is a claim.** Ellery runs the check itself.
+- **An agent's own "tests pass" is a claim.** Noctis runs the check itself.
 - **A sandboxed Claude cannot start a local server** unless `network.allowLocalBinding` is on. Without it the agent cannot open the app it built.
 - **Never answer a permission request with "allow" for the person.** With nobody there, refuse.
 - **Do not lower a setting silently.** If the agent does not support the chosen effort, log the change.

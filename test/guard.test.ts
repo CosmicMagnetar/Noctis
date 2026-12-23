@@ -25,7 +25,7 @@ test('guard: memory pressure by absolute and relative free memory', () => {
   assert.equal(pressureOf(6 * GB, 128 * GB), 'ok', 'a big machine is not held back');
 });
 
-test('guard: tight memory allows one part; critical twice pauses; ellery stop stops', async () => {
+test('guard: tight memory allows one part; critical twice pauses; noctis stop stops', async () => {
   let free = 0.7 * GB;
   let critical = 0;
   let stopped = 0;
@@ -47,5 +47,5 @@ test('guard: tight memory allows one part; critical twice pauses; ellery stop st
 test('offload hint only when parts wait and no machine is linked', () => {
   assert.equal(offloadHint(2, 3, 0), undefined);
   assert.equal(offloadHint(5, 3, 1), undefined);
-  assert.match(offloadHint(5, 3, 0) ?? '', /2 wait.*ellery link/);
+  assert.match(offloadHint(5, 3, 0) ?? '', /2 wait.*noctis link/);
 });

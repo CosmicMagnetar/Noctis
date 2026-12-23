@@ -90,7 +90,7 @@ export async function openClaudeSession(bin: string, opts: SessionOptions, flags
     const toolUseID = request.tool_use_id;
     const deny = (message: string) => sendControlResponse(requestId, { behavior: 'deny', message, toolUseID });
     if (closing || request.subtype !== 'can_use_tool' || (opts.profile.readOnly && name === 'Bash')) {
-      deny('Ellery declined this permission request.');
+      deny('Noctis declined this permission request.');
       return;
     }
     if (name === 'AskUserQuestion' && Array.isArray(input.questions) && input.questions.length > 0) {

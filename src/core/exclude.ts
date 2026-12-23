@@ -5,9 +5,9 @@ import { kaizenHome } from './ledger.js';
 
 /**
  * Switch harnesses and model providers off without uninstalling anything. Nothing is removed from
- * Ellery: an excluded agent is simply never routed to, and an excluded provider is never used as a
+ * Noctis: an excluded agent is simply never routed to, and an excluded provider is never used as a
  * brain or a model. Used for open-model benchmarks ("no Claude, no Codex") and for people who want
- * Ellery on free models only.
+ * Noctis on free models only.
  *
  * An entry is a harness id ("claude", "codex", "gemini"…), a provider ("anthropic", "openai",
  * "openrouter", "omniroute", "qwen", "ollama"…) or a preset:

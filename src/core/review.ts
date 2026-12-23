@@ -18,7 +18,7 @@ export async function serializeDecision<T>(repo: string, key: string, operation:
   }
 }
 
-/** A person's decision on a finished run. Ellery never merges on its own. */
+/** A person's decision on a finished run. Noctis never merges on its own. */
 export async function decide(repo: string, id: string, keep: boolean, baseSha?: string): Promise<RunRecord> {
   return serializeDecision(repo, id, () => decideRun(repo, id, keep, baseSha));
 }
@@ -26,7 +26,7 @@ export async function decide(repo: string, id: string, keep: boolean, baseSha?: 
 async function decideRun(repo: string, id: string, keep: boolean, baseSha?: string): Promise<RunRecord> {
   const store = new RunStore(repo);
   const run = await store.get(id);
-  if (!run) throw new Error(`No run ${id}. See "kaizen runs".`);
+  if (!run) throw new Error(`No run ${id}. See "noctis runs".`);
   const verdict = keep ? 'kept' : 'dropped';
   if (run.status === verdict) {
     if (run.branch) await removeWorktree(repo, run.id, run.branch, true);

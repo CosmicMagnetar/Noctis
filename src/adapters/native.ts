@@ -14,7 +14,7 @@ import { insideCwd } from './acp.js';
 import { allMcp, allowedCommands, briefFor, commandAllowed, now, type Adapter, type AdapterResult, type RunOptions } from './types.js';
 
 /**
- * Ellery's own coding agent: it needs an API key and nothing else installed. Any OpenAI-compatible
+ * Noctis's own coding agent: it needs an API key and nothing else installed. Any OpenAI-compatible
  * endpoint (OpenRouter by default). It reads, searches, edits and runs commands inside the run's
  * checkout only, and spends few tokens: the system prompt and tool list never change during a run
  * (so the provider's cache is reused), a file already read is not sent twice, and old tool output is
@@ -74,7 +74,7 @@ export function trimOld(messages: Msg[], keep = KEEP_FULL): Msg[] {
   return messages.map((m, i) => (old.has(i) && (m.content?.length ?? 0) > 400 ? { ...m, content: `${m.content!.slice(0, 260)}\n… shortened; read again if needed` } : m));
 }
 
-/** A path the model gave, resolved inside the checkout. Never the git folder or Ellery's own state. */
+/** A path the model gave, resolved inside the checkout. Never the git folder or Noctis's own state. */
 export function safePath(cwd: string, p: string): string {
   const full = insideCwd(cwd, resolve(cwd, String(p ?? '.')));
   if (!full) throw new Error(`"${p}" is outside this checkout.`);

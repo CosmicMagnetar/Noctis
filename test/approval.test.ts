@@ -9,7 +9,7 @@ import { managerSystem } from '../src/core/manager.js';
 import { KAI_PERSONA, loadPersona } from '../src/core/persona.js';
 import { awaitingManager, isStart, managerTurn, setApprove, type ManagerEvent } from '../src/core/turn.js';
 
-// These tests are about the manager itself; test/adapt.test.ts covers when Ellery skips it.
+// These tests are about the manager itself; test/adapt.test.ts covers when Noctis skips it.
 process.env.KAIZEN_ADAPT ??= 'off';
 
 const FAKE_BIN = resolve(process.cwd(), 'test', 'fixtures', 'bin');
@@ -57,7 +57,7 @@ test("Kai's voice: warm, brief, pushes back; any model wears it; the person can 
   assert.match(managerSystem(ctx), /better approach than the one asked for: then make the better approach option a/);
   const custom = managerSystem({ ...ctx, persona: 'You are Lloyd. Formal and dry.' });
   assert.ok(custom.startsWith('You are Lloyd.'));
-  assert.match(custom, /Role: you are the manager inside Ellery/, 'the role and rules stay whatever the voice');
+  assert.match(custom, /Role: you are the manager inside Noctis/, 'the role and rules stay whatever the voice');
 
   const r = repo();
   writeFileSync(join(r, 'voice.md'), 'You are Edith. Crisp.\n');

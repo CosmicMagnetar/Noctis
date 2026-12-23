@@ -146,7 +146,7 @@ export function nodeRoutes(repo: string) {
       const line = (l: NodeStreamLine) => { if (!res.writableEnded) res.write(JSON.stringify(l) + '\n'); };
       const ac = new AbortController();
       res.on('close', () => { if (!res.writableEnded) ac.abort(); });
-      // Questions from the node's agent travel back up this stream to the Ellery that asked for the run,
+      // Questions from the node's agent travel back up this stream to the Noctis that asked for the run,
       // whose manager (or person) answers through POST /api/node/answer. Works behind any router.
       const ask = await startAskServer((question) => new Promise<string>((resolve) => {
         const id = randomBytes(6).toString('hex');
@@ -196,7 +196,7 @@ export function nodeRoutes(repo: string) {
       res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': String((await stat(file)).size) });
       await new Promise<void>((ok) => createReadStream(file).pipe(res).on('finish', () => ok()).on('close', () => ok()));
       await rm(dir, { recursive: true, force: true });
-      // Collected: the node keeps nothing. The requesting Ellery owns the result from here.
+      // Collected: the node keeps nothing. The requesting Noctis owns the result from here.
       bundles.delete(run.id);
       await decide(repo, run.id, false).catch(() => undefined);
       return true;

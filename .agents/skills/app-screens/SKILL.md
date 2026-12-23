@@ -1,6 +1,6 @@
 ---
 name: app-screens
-description: Change a screen in Ellery's desktop, web or phone app. Use for layout, colours, wording and behaviour in ui/.
+description: Change a screen in Noctis's desktop, web or phone app. Use for layout, colours, wording and behaviour in ui/.
 paths: ui/**
 ---
 

@@ -21,11 +21,11 @@ import { executeRun } from './run.js';
 import type { HarnessId, TaskKind } from './types.js';
 
 /**
- * `kaizen bench`: does Ellery's routing help, measured against rerun noise?
+ * `noctis bench`: does Noctis's routing help, measured against rerun noise?
  *
  * A small suite of self-contained repo tasks (bench/tasks/<name>/: seed/, task.json with a prompt and
  * a verify command) runs k times (default 3) under each configuration: every installed agent on its
- * own, Ellery's manager with the rule router, and the manager with the learning router. Each trial
+ * own, Noctis's manager with the rule router, and the manager with the learning router. Each trial
  * starts from a fresh git copy of the seed. Swapping one harness for another moves pass rate by about
  * 2 to 5 points, which is rerun noise, so every difference in the report sits next to its noise floor.
  * Real runs spend the person's usage: the command states how many agent runs to expect and asks first.
@@ -122,12 +122,12 @@ export async function loadTasks(dir = tasksDir(), only?: string[]): Promise<Benc
   return out;
 }
 
-/** Each installed agent alone, then Ellery's manager with the rule router and with the learning router. */
+/** Each installed agent alone, then Noctis's manager with the rule router and with the learning router. */
 export function benchConfigs(available: Iterable<HarnessId>): BenchConfig[] {
   return [
     ...[...available].sort().map((h): BenchConfig => ({ id: `single:${h}`, label: `${h} alone`, mode: 'single', harness: h })),
-    { id: 'kaizen', label: 'Ellery (rule router)', mode: 'manager' },
-    { id: 'kaizen+learn', label: 'Ellery (learning router)', mode: 'learned' },
+    { id: 'kaizen', label: 'Noctis (rule router)', mode: 'manager' },
+    { id: 'kaizen+learn', label: 'Noctis (learning router)', mode: 'learned' },
   ];
 }
 
@@ -145,7 +145,7 @@ async function seedRepo(task: BenchTask, retries: number, extra: Record<string, 
   const git = (...a: string[]) => run('git', a, { cwd: repo });
   await git('init', '-q');
   await git('config', 'user.email', 'bench@kaizen.local');
-  await git('config', 'user.name', 'Ellery bench');
+  await git('config', 'user.name', 'Noctis bench');
   await git('add', '-A');
   await git('commit', '-qm', 'seed');
   await mkdir(join(repo, '.kaizen'), { recursive: true });
@@ -315,7 +315,7 @@ export interface ConfigSummary {
   meanTokens: number;
   meanMs: number;
   runs: number;
-  /** Runs that passed Ellery's verify but failed the hidden grading: false passes the bench caught. */
+  /** Runs that passed Noctis's verify but failed the hidden grading: false passes the bench caught. */
   caught: number;
 }
 
@@ -367,7 +367,7 @@ const signed = (x: number) => `${x >= 0 ? '+' : ''}${pts(x)}`;
 export function benchReport(r: BenchResult): string {
   const s = summarize(r);
   const L: string[] = [];
-  L.push(`# Ellery bench: ${r.startedAt.slice(0, 16).replace('T', ' ')} UTC`, '');
+  L.push(`# Noctis bench: ${r.startedAt.slice(0, 16).replace('T', ' ')} UTC`, '');
   if (r.dryRun) L.push('> **Dry run.** Stand-in agents from `test/fixtures/bin` did the work. These numbers test the bench itself, not any real agent.', '');
   L.push(`${r.tasks.length} tasks × ${r.k} reruns × ${r.configs.length} configurations = ${r.trials.length} trials, ${s.reduce((n, c) => n + c.runs, 0)} agent runs. Manager retries per part: ${r.retries}.`, '');
   if (r.stopped) L.push(`> **Stopped early: a usage limit ran out** (${r.stopped.reason}).${r.stopped.resetsAt ? ` It resets ${new Date(r.stopped.resetsAt).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : ''} Trials that hit the limit are left out of the pass rates below; the rest never ran. Rerun after the reset, or with fewer models.`, '');
@@ -376,7 +376,7 @@ export function benchReport(r: BenchResult): string {
   if (r.k < 3) L.push(`> **Warning:** k = ${r.k}. The research asks for at least 3 reruns; with fewer, the noise floor below is not trustworthy.`, '');
   if (r.learner) {
     const rows = Object.entries(r.learner.rows).map(([k, n]) => `${k} ${n}${n >= r.learner!.minRows ? ' (active)' : ''}`).join(', ');
-    L.push(`Learning router: labelled parts per task kind: ${rows}. It reorders a kind after ${r.learner.minRows}; below that "Ellery (learning router)" routes exactly like the rule router, and any gap between the two is rerun noise.`, '');
+    L.push(`Learning router: labelled parts per task kind: ${rows}. It reorders a kind after ${r.learner.minRows}; below that "Noctis (learning router)" routes exactly like the rule router, and any gap between the two is rerun noise.`, '');
   }
   L.push('## Results', '', '| Configuration | Pass rate | 95% noise floor | Rerun pass rates | Flaky tasks | False passes caught | Mean cost | Mean tokens | Mean wall time | Agent runs |', '|---|---|---|---|---|---|---|---|---|---|');
   for (const c of s) {
@@ -384,7 +384,7 @@ export function benchReport(r: BenchResult): string {
   }
   const baseline = s.find((c) => c.config.mode === 'manager');
   if (baseline) {
-    L.push('', '## Differences against Ellery (rule router)', '', '| Configuration | Δ pass rate | Noise floor of Δ | Verdict | Δ mean cost | Δ mean tokens |', '|---|---|---|---|---|---|');
+    L.push('', '## Differences against Noctis (rule router)', '', '| Configuration | Δ pass rate | Noise floor of Δ | Verdict | Δ mean cost | Δ mean tokens |', '|---|---|---|---|---|---|');
     for (const c of s.filter((x) => x !== baseline)) {
       const d = compare(c, baseline);
       L.push(`| ${c.config.label} | ${signed(d.delta)} pts | ±${pts(d.noise)} pts | ${d.verdict} | ${c.meanCostUsd - baseline.meanCostUsd >= 0 ? '+' : '−'}${usd(Math.abs(c.meanCostUsd - baseline.meanCostUsd))} | ${Math.round(c.meanTokens - baseline.meanTokens).toLocaleString('en-US')} |`);
@@ -447,7 +447,7 @@ export interface BenchCommand {
   k?: number;
   retries?: number;
   tasks?: string[];
-  /** Only these agents: their solo runs, and the only agents Ellery may route to. */
+  /** Only these agents: their solo runs, and the only agents Noctis may route to. */
   agents?: string[];
   /** "tasks" (default): focused fixes and functions. "builds": small products from a brief. */
   suite?: 'tasks' | 'builds';
@@ -474,7 +474,7 @@ async function askTerminal(question: string): Promise<boolean> {
   }
 }
 
-/** `kaizen bench`: returns the report path, or undefined when the person said no. */
+/** `noctis bench`: returns the report path, or undefined when the person said no. */
 export const OPENROUTER = 'https://openrouter.ai/api/v1';
 
 /**
@@ -518,7 +518,7 @@ export async function benchCommand(c: BenchCommand = {}): Promise<string | undef
     const installed = await availableHarnesses();
     const available = c.agents?.length ? new Set([...installed].filter((h) => c.agents!.includes(h))) : installed;
     for (const a of c.agents ?? []) if (!installed.has(a as HarnessId)) throw new Error(`${a} is not installed and drivable here. Installed: ${[...installed].join(', ') || 'none'}.`);
-    if (!available.size) throw new Error('No drivable agents found. Run "ellery detect".');
+    if (!available.size) throw new Error('No drivable agents found. Run "noctis detect".');
     // Below its threshold the learning router routes exactly like the rule router: running it too
     // would spend usage on a copy, so it joins only once it can differ.
     const learns = Boolean(learner) && [...new Set(tasks.map((t) => t.kind))].some((kind) => learner!.rows(kind) >= learner!.opts.minRows);
@@ -532,7 +532,7 @@ export async function benchCommand(c: BenchCommand = {}): Promise<string | undef
     if (!c.dryRun && !c.yes) {
       const ok = await (c.confirm ?? askTerminal)('These runs spend your agents\' usage. Start?');
       if (!ok) {
-        log('Nothing ran. kaizen bench --dry-run tries the bench with stand-in agents.');
+        log('Nothing ran. noctis bench --dry-run tries the bench with stand-in agents.');
         return undefined;
       }
     }

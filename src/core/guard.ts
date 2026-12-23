@@ -13,7 +13,7 @@ import { kaizenHome } from './ledger.js';
  *   tight     free memory below max(1 GB, 10% up to 4 GB): no new part starts while one is running
  *   critical  free memory below max(0.5 GB, 5% up to 2 GB) twice in a row: the newest part is paused (stopped
  *             and put back in the queue), until one is left
- *   stop      `ellery stop` (or the Stop button) writes ~/.kaizen/STOP: every running part stops at once
+ *   stop      `noctis stop` (or the Stop button) writes ~/.kaizen/STOP: every running part stops at once
  */
 
 const GB = 1024 ** 3;
@@ -38,7 +38,7 @@ export function parallelLimit(configured: number | string | undefined, totalByte
  */
 export function offloadHint(parts: number, limit: number, linked: number): string | undefined {
   if (linked > 0 || parts <= limit) return undefined;
-  return `${parts} parts, this machine runs ${limit} at once, so ${parts - limit} wait. To run them sooner, link another computer (ellery link) or a hosted server (deploy/README.md).`;
+  return `${parts} parts, this machine runs ${limit} at once, so ${parts - limit} wait. To run them sooner, link another computer (noctis link) or a hosted server (deploy/README.md).`;
 }
 
 export type Pressure = 'ok' | 'tight' | 'critical';
