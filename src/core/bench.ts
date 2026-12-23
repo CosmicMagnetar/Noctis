@@ -12,7 +12,6 @@ import { loadConfig } from './config.js';
 import { loadLearner, type Learner } from './learn.js';
 import { detectLimit } from './limits.js';
 import { managerBrain, openAiBackend } from './manager.js';
-import { brainTokens } from './tokens.js';
 import { backendFor, resolveModel } from './providers.js';
 import { orchestrate } from './orchestrate.js';
 import { loadProfiles } from './profiles.js';
@@ -232,7 +231,6 @@ async function oneTrial(task: BenchTask, cfg: BenchConfig, trial: number, o: Ben
       return { ...base, passed: r.status === 'passed' && held !== false, ...(held !== undefined ? { heldOut: held } : {}), costUsd: u?.costUsd ?? 0, tokens: (u?.inputTokens ?? 0) + (u?.outputTokens ?? 0), ms: Date.now() - t0, runs: 1, harness: cfg.harness, ...(r.status !== 'passed' ? { note: r.status } : held === false ? { note: HELD_OUT_FAILED } : {}) };
     }
     if (!o.brain) throw new Error('no manager model');
-    const brainBefore = brainTokens();
     const plan = await orchestrate({
       repo, request: task.prompt, text: `Bench task ${task.name}`, config, available: o.available, brain: o.brain, memory: '',
       subtasks: [{ id: 'a', title: task.name, kind: task.kind, prompt: task.prompt }],
@@ -240,10 +238,7 @@ async function oneTrial(task: BenchTask, cfg: BenchConfig, trial: number, o: Ben
       signal: o.signal,
     });
     const part = plan.subtasks.find((s) => s.id === 'a');
-    const u = plan.usage;
-    // The manager's own tokens count too (reviews, answers to agents), or managed runs look cheaper than they are.
-    const brainNow = brainTokens();
-    const brainSpent = brainNow.input + brainNow.output - brainBefore.input - brainBefore.output;
+    const u = plan.usage; // the manager's own calls included, or managed runs look cheaper than they are
     const runs = plan.subtasks.reduce((n, s) => n + (s.attempts?.length ?? 0), 0);
     if (part?.status !== 'passed') {
       const limit = managerLimit(part?.note, part?.attempts?.some((a) => a.limit));
@@ -251,7 +246,7 @@ async function oneTrial(task: BenchTask, cfg: BenchConfig, trial: number, o: Ben
     }
     const held = part?.status === 'passed' ? await heldOutPasses(repo, part.branch, task) : undefined;
     return {
-      ...base, passed: part?.status === 'passed' && held !== false, ...(held !== undefined ? { heldOut: held } : {}), costUsd: u?.costUsd ?? 0, tokens: (u?.inputTokens ?? 0) + (u?.outputTokens ?? 0) + brainSpent, ms: Date.now() - t0,
+      ...base, passed: part?.status === 'passed' && held !== false, ...(held !== undefined ? { heldOut: held } : {}), costUsd: u?.costUsd ?? 0, tokens: (u?.inputTokens ?? 0) + (u?.outputTokens ?? 0), ms: Date.now() - t0,
       runs, ...(part?.profile?.harness ? { harness: part.profile.harness } : {}),
       ...(part?.status !== 'passed' ? { note: part?.note?.slice(0, 120) ?? part?.status } : held === false ? { note: HELD_OUT_FAILED } : {}),
     };

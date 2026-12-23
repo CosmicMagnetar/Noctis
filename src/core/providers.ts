@@ -107,7 +107,7 @@ function grokBackend(r: ResolvedModel): Backend {
   return {
     id: `xai:${r.model}`,
     label: r.model,
-    async ask(prompt, { system, signal, onDelta }) {
+    async ask(prompt, { system, signal, onDelta, onUsage }) {
       const res = await fetch(`${r.url}/responses`, {
         method: 'POST', signal, redirect: 'error',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${r.apiKey}` },
@@ -127,11 +127,11 @@ function grokBackend(r: ResolvedModel): Backend {
       const text = (body.output ?? []).filter((item) => item.type === 'message')
         .flatMap((item) => item.content ?? []).filter((item) => item.type === 'output_text')
         .map((item) => item.text ?? '').join('').trim();
-      countBrain({
+      onUsage?.(countBrain({
         prompt_tokens: body.usage?.input_tokens,
         completion_tokens: body.usage?.output_tokens,
         prompt_tokens_details: body.usage?.input_tokens_details,
-      }, { in: system.length + prompt.length, out: text.length });
+      }, { in: system.length + prompt.length, out: text.length }));
       if (!text || body.status === 'failed' || body.status === 'incomplete') throw new Error('Grok returned no complete response');
       onDelta?.(text);
       return text;

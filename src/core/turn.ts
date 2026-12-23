@@ -9,12 +9,12 @@ import { discoverMcp, discoverSkills, sharedSetupLine } from '../skills/discover
 import { loadProfiles } from './profiles.js';
 import { loadParts, routingHistory } from './learn.js';
 import { adapt, chainToSolo, forcedMode, loadPerson, noteFinished, noteMessage, personLine, updatePerson, type Adapted, type WorkMode } from './adapt.js';
-import { gaugeLine, gauges } from './ledger.js';
+import { gaugeLine, gauges, sumUsage } from './ledger.js';
 import { loadConnectors, summarizeConnectors } from './connectors.js';
 import type { FuelMap } from './router.js';
 import type { Backend, Backends, ChatEvent, Turn } from './chat.js';
 import { accountUnavailable, detectLimit } from './limits.js';
-import { inFolder } from './chat.js';
+import { inFolder, metered } from './chat.js';
 import { kaizenDir, loadConfig, updateConfig, type KaizenConfig } from './config.js';
 import { decide, formatQuestions, managerBrain, managerSystem, type Decision, type Question, type Subtask } from './manager.js';
 import { ignoreInKaizen, logManager } from './log.js';
@@ -24,7 +24,7 @@ import { loadPersona } from './persona.js';
 import { listNodes, nodesSummary } from '../node/client.js';
 import { classify } from './router.js';
 import { signInStates, type AuthInfo } from './doctor.js';
-import type { HarnessId } from './types.js';
+import type { HarnessId, Usage } from './types.js';
 
 /**
  * One turn with the manager, shared by the terminal, the browser/phone view and the Mac app:
@@ -76,6 +76,8 @@ interface Pending {
   text: string;
   subtasks: Subtask[];
   at: number;
+  /** What the planning call used, charged to the plan when it starts. */
+  planning?: Usage;
   adapt?: Pick<Adapted, 'mode' | 'size'>;
 }
 
@@ -273,7 +275,7 @@ export async function managerTurn(t: ManagerTurn): Promise<TurnResult> {
     t.emit({ type: 'status', text: p.text });
     const plan = await orchestrate({
       repo: t.repo!, request: p.request, text: p.text, subtasks: p.subtasks, config: config!, available: availableSet,
-      brain, fast: t.backends.fast, memory, capabilities: caps, askPerson: t.askPerson, approveWorker: t.approveWorker, approveProviderSwitch: t.approveProviderSwitch, signal: t.signal, nodes: linked, fuel: fuelMap,
+      brain, ...(p.planning ? { planning: p.planning } : {}), fast: t.backends.fast, memory, capabilities: caps, askPerson: t.askPerson, approveWorker: t.approveWorker, approveProviderSwitch: t.approveProviderSwitch, signal: t.signal, nodes: linked, fuel: fuelMap,
       connectors: connectorMap, judge: t.backends.other && authReady(t.backends.other, signIn) ? inFolder(t.backends.other, t.repo) : brain, ...(resume ? { resume } : {}),
       onEvent: (event) => t.emit({ type: 'orchestra', event }),
     });
@@ -355,8 +357,10 @@ export async function managerTurn(t: ManagerTurn): Promise<TurnResult> {
   const record = config?.learn === false ? '' : routingHistory(await loadParts(t.repo ? [t.repo] : []).catch(() => []), message);
   const ctx = { available, capabilities: caps, memory: about ? `${memory}\n${about}` : memory, persona, nodes, fuel, connectors, inRepo: Boolean(t.repo), maxParts: config?.manager?.maxParts, ...(record ? { record } : {}) };
   let result: Awaited<ReturnType<typeof decide>>;
+  // Changing a proposal plans again: the calls behind the earlier version still count.
+  let planning = t.history.at(-1)?.proposal ? (await loadPending(t.repo))?.planning : undefined;
   try {
-    result = await decide(message, t.history, ctx, brain, t.signal, t.voice);
+    result = await decide(message, t.history, ctx, metered(brain, (u) => { planning = sumUsage(planning, u); }), t.signal, t.voice);
   } catch (err) {
     if (err instanceof ManagerUnavailable) return replyWithoutModel(err.message);
     throw err;
@@ -383,7 +387,7 @@ export async function managerTurn(t: ManagerTurn): Promise<TurnResult> {
     decision.text = `${decision.text} These steps each need the one before, so one agent does them in order instead of handing off between them.`;
     decision.subtasks = [chain];
   }
-  const pending: Pending = { request: requestOf(message, t.history), text: decision.text, subtasks: decision.subtasks, at: Date.now(), ...(adapted ? { adapt: chain ? { mode: 'solo', size: adapted.size } : adapted } : {}) };
+  const pending: Pending = { request: requestOf(message, t.history), text: decision.text, subtasks: decision.subtasks, at: Date.now(), ...(planning ? { planning } : {}), ...(adapted ? { adapt: chain ? { mode: 'solo', size: adapted.size } : adapted } : {}) };
   if (config?.manager?.approve === 'auto' || t.autoStart) return run(pending, decision);
   await savePending(t.repo!, pending);
   const text = formatProposal(decision.text, decision.subtasks);
