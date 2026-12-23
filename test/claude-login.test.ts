@@ -34,7 +34,29 @@ test('a key in the shell does not replace the plan, unless the person chooses it
   assert.deepEqual(await planEnv(claude(PLAN), { ...env, ANTHROPIC_BASE_URL: 'https://api.anthropic.com' }), gone, 'the usual address is not another server');
   assert.deepEqual(await planEnv('/nowhere/claude', { PATH: '' }), {}, 'no key: nothing is asked');
   assert.equal(onPlan(JSON.stringify({ ...PLAN, apiProvider: 'bedrock' })), false);
-  assert.equal(onPlan('not json'), false);
+  assert.equal(onPlan(JSON.stringify({ ...PLAN, authMethod: 'oauth_token' })), true, 'claude setup-token');
+  assert.equal(onPlan(JSON.stringify({ ...PLAN, authMethod: 'api_key' })), false);
+  assert.equal(onPlan('not json'), undefined);
+});
+
+test('no answer about the sign-in is asked again, said out loud and never remembered', async () => {
+  const env = { PATH: process.env.PATH, ANTHROPIC_API_KEY: 'test-key' };
+  const flaky = (silent: number) => {
+    const bin = join(mkdtempSync(join(tmpdir(), 'noctis-login-')), 'claude');
+    return executable(bin, `#!/usr/bin/env node
+const fs = require('node:fs');
+fs.appendFileSync(${JSON.stringify(bin + '.asked')}, 'x');
+if (fs.readFileSync(${JSON.stringify(bin + '.asked')}, 'utf8').length > ${silent}) console.log(${JSON.stringify(JSON.stringify(PLAN))});
+`);
+  };
+  const said: string[] = [];
+  const say = (text: string) => { said.push(text); };
+  assert.ok('ANTHROPIC_API_KEY' in await planEnv(flaky(1), env, say), 'the second try answers');
+  assert.deepEqual(said, []);
+  const bin = flaky(2);
+  assert.deepEqual(await planEnv(bin, env, say), {});
+  assert.match(said.join(), /may be billed/);
+  assert.ok('ANTHROPIC_API_KEY' in await planEnv(bin, env, say), 'the next run asks again');
 });
 
 test('Claude as Kai really starts without the key', async () => {

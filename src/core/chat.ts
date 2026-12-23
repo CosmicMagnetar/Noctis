@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { capture, streamLines, which } from './exec.js';
 import { planEnv } from './claude-login.js';
 import { exclusions, modelExcluded } from './exclude.js';
@@ -182,6 +184,18 @@ export function claudeDelta(line: string): { delta?: string; final?: string; err
 
 const CLAUDE_TIER = { fast: { model: 'haiku', effort: 'low' }, strong: { model: 'sonnet', effort: 'medium' }, top: { model: 'opus', effort: 'high' } } as const;
 
+/** Does this project's own Claude settings hold a sign-in (Bedrock, Vertex, a key helper)? Then Claude only works when started here. */
+export function signsInHere(dir: string): boolean {
+  return ['settings.json', 'settings.local.json'].some((name) => {
+    try {
+      const s = JSON.parse(readFileSync(join(dir, '.claude', name), 'utf8')) as Record<string, unknown> | null;
+      return Boolean(s && (s.apiKeyHelper || s.awsAuthRefresh || s.awsCredentialExport || Object.keys(s.env ?? {}).some((k) => /^(ANTHROPIC_|CLAUDE_CODE_|AWS_|GOOGLE_|CLOUD_ML_)/.test(k))));
+    } catch {
+      return false; // no such file, or not readable
+    }
+  });
+}
+
 /** Claude Code as a plain chat model: no tools, a short system prompt, nothing saved. Much faster than a full session. */
 export function claudeBackend(bin: string, flags: Set<string>, tier: 'fast' | 'strong' | 'top'): Backend {
   const t = CLAUDE_TIER[tier];
@@ -203,7 +217,7 @@ export function claudeBackend(bin: string, flags: Set<string>, tier: 'fast' | 's
       let final: string | undefined;
       let error: string | undefined;
       const code = await streamLines(bin, args, {
-        cwd: light ? tmpdir() : cwd ?? process.cwd(),
+        cwd: light && !signsInHere(cwd ?? process.cwd()) ? tmpdir() : cwd ?? process.cwd(),
         env: await planEnv(bin),
         signal,
         onLine: (line) => {

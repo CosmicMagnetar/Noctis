@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { reviewCode } from '../src/core/check.js';
-import { claudeBackend, codexBackend, inFolder, metered, ollamaBackend, opencodeBackend, type Backend } from '../src/core/chat.js';
+import { claudeBackend, codexBackend, signsInHere, inFolder, metered, ollamaBackend, opencodeBackend, type Backend } from '../src/core/chat.js';
 import { openAiBackend } from '../src/core/manager.js';
 import { planReport, type PlanRecord } from '../src/core/orchestrate.js';
 import type { Usage } from '../src/core/types.js';
@@ -86,5 +86,10 @@ console.log(JSON.stringify({ type: 'result', result: '{"checks":[{"check":"c","m
     return { model: args[args.indexOf('--model') + 1], effort: args[args.indexOf('--effort') + 1], hooks: !args.includes('{"disableAllHooks":true}'), inRepo: cwd === realpathSync(dir) };
   };
   assert.deepEqual(await seen(true), { model: 'opus', effort: 'low', hooks: false, inRepo: false });
+  mkdirSync(join(dir, '.claude'));
+  writeFileSync(join(dir, '.claude', 'settings.json'), '{"permissions":{}}');
+  assert.equal(signsInHere(dir), false);
+  writeFileSync(join(dir, '.claude', 'settings.json'), '{"env":{"CLAUDE_CODE_USE_BEDROCK":"1"}}');
+  assert.equal((await seen(true)).inRepo, true, 'the sign-in is in the project, so the review must start there');
   assert.deepEqual(await seen(false), { model: 'opus', effort: 'high', hooks: true, inRepo: true }, 'the only check there is keeps its full care');
 });

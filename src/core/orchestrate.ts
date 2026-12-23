@@ -891,7 +891,7 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
           profile,
           config: o.config,
           after: after.length ? after : undefined,
-          ...(s.resumeFrom && (o.config.verify || o.config.manager?.reviewCode !== false) ? { continues: true } : {}),
+          ...(s.resumeFrom && o.config.manager?.reviewCode !== false ? { continues: true } : {}), // the review decides
           keepConflicts: s.combine,
           mcp: ask.spec(s.id),
           skills: part.skills,

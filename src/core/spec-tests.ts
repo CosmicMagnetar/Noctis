@@ -22,7 +22,8 @@ export interface SpecRunner {
 }
 
 const TEST_FILE = /(^|\/)([^/]+\.(test|spec)\.[cm]?[jt]sx?|test_[^/]+\.py|[^/]+_test\.py)$/;
-const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+/** One shell word. cmd.exe knows only double quotes, and a Windows file name cannot contain one. */
+export const quote = (s: string, platform = process.platform) => (platform === 'win32' ? `"${s}"` : `'${s.replace(/'/g, `'\\''`)}'`);
 
 /** How to run one extra test file here; undefined when that is not clear, and then this step is left out. */
 export function specRunner(files: string[], pkg: { type?: string; scripts?: Record<string, string>; dependencies?: Record<string, string>; devDependencies?: Record<string, string> } | undefined, verify = ''): SpecRunner | undefined {

@@ -5,7 +5,7 @@ import { cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { benchCommand, benchReport, buildsDir, coreTasks, costVerdict, freeModels, heldOutPasses, loadTasks, managerLimit, openSetup, runBench, summarize, tasksDir, type BenchConfig, type BenchResult, type BenchTask, type Trial } from '../src/core/bench.js';
+import { benchConfigs, benchCommand, benchReport, buildsDir, coreTasks, costVerdict, freeModels, heldOutPasses, loadTasks, managerLimit, openSetup, runBench, summarize, tasksDir, type BenchConfig, type BenchResult, type BenchTask, type Trial } from '../src/core/bench.js';
 
 const env = { ...process.env };
 delete env.NODE_TEST_CONTEXT; // a nested `node --test` would otherwise report to us and always exit 0
@@ -234,6 +234,25 @@ test('a spending cap stops before the next trial', async () => {
   assert.equal(r.trials.length, 2);
   assert.equal(r.stopped?.budget, true);
   assert.match(benchReport(r), /spending cap was reached/);
+});
+
+test('an agent that cannot work on this account is left out, and the others are still measured', async () => {
+  const task = (name: string): BenchTask => ({ name, seed: '', prompt: '', verify: '', kind: 'implement' });
+  const seen: string[] = [];
+  const r = await runBench({ tasks: [task('a'), task('b')], configs: two, k: 1, retries: 0, dryRun: false, available: new Set(), runTrial: async (t, c, n) => {
+    seen.push(`${t.name}/${c.id}`);
+    const base = { task: t.name, config: c.id, trial: n, costUsd: 0.5, tokens: 1, ms: 1, runs: 1 };
+    return c.mode === 'single' ? { ...base, passed: false, limited: true, unusable: true, note: 'cannot work on this account: no such model' } : { ...base, passed: true };
+  } });
+  assert.deepEqual(seen, ['a/single:claude', 'a/kaizen', 'b/kaizen']);
+  assert.equal(r.stopped, undefined);
+  const md = benchReport(r);
+  assert.match(md, /Left out: claude alone.*no such model/);
+  assert.doesNotMatch(md, /usage limit|\| claude alone \|/);
+});
+
+test('Claude alone is one model for every task, not whatever the router picks', () => {
+  assert.deepEqual(benchConfigs(['claude']).filter((c) => c.mode === 'single').map((c) => c.model), ['opus', 'sonnet']);
 });
 
 test('core: 20 fixed tasks that all exist', async () => {

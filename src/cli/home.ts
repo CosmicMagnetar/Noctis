@@ -465,7 +465,7 @@ export function Home({ repo }: { repo?: string }): ReactElement {
         paint();
       },
       execute: (p) => runAndClimb({
-        repo, task: prompt, profile: cheap(p), signal,
+        repo, task: prompt, profile: cheap(p), signal, maxBudgetUsd: config.maxBudgetUsd,
         onClimb: (from, to, r) => {
           note(`${from.model} did not pass the tests${r.usage ? ` (${fmtUsage(r.usage)})` : ''}, so ${to.model} carries on.`);
           profile = to;

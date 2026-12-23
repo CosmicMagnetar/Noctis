@@ -9,5 +9,8 @@ test('the one-click Compose file stands on its own and keeps the node behind HTT
   assert.doesNotMatch(yml, /^\s*- ["']?\.{0,2}\//m, 'no files to mount');
   const ports = yml.match(/^ {4}ports:\n((?: {6}- .*\n)+)/m)![1]!;
   assert.doesNotMatch(ports, /4317/, 'the node itself is never public');
-  assert.match(readFileSync('deploy/README.md', 'utf8'), /docker-hosting\?compose_url=https:\/\/raw\.githubusercontent\.com\/CosmicMagnetar\/Noctis\/main\/deploy\/hostinger\.yml/);
+  const readme = readFileSync('deploy/README.md', 'utf8');
+  assert.match(readme, /docker-hosting\?compose_url=https:\/\/raw\.githubusercontent\.com\/CosmicMagnetar\/Noctis\/main\/deploy\/hostinger\.yml/);
+  // Nobody should pay for a server and then find there is no image to pull.
+  if (/not published/.test(readme)) assert.doesNotMatch(readme.replace(/<!--[\s\S]*?-->/g, ''), /docker-hosting/, 'the button stays hidden until the image exists');
 });

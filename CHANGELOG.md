@@ -5,10 +5,11 @@
 **Cheaper by default**
 - Claude's coding and debugging work starts on Sonnet. When the tests or the review fail, Opus carries on from what Sonnet did. This applies to `noctis run`, tasks in the terminal app and parts of a plan.
 - It starts on Opus, as before, when nothing would catch a bad result: no test command, no retries, or edits made in place. A model you choose is never changed, and `"startCheap": false` turns this off.
+- `maxBudgetUsd` covers both tries of a lone run together, not each one.
 - When Claude reviews code whose tests passed, it uses low effort and leaves out your hooks and the project's notes. Code without tests, and tasks that are not code, get the full review as before.
 
 **Your plan, your agents**
-- An `ANTHROPIC_API_KEY` in your shell no longer replaces the Claude plan you are signed in with. `ELLERY_CLAUDE_KEY=1` uses the key; without a plan login, or with `ANTHROPIC_BASE_URL` set, the key is used as before.
+- An `ANTHROPIC_API_KEY` in your shell no longer replaces the Claude plan you are signed in with, including a `claude setup-token` login. When Claude Code does not say how it is signed in, the key is used and the run's log says so. `ELLERY_CLAUDE_KEY=1` uses the key; without a plan login, or with `ANTHROPIC_BASE_URL` set, the key is used as before.
 - On a Mac with only the Claude or ChatGPT desktop app, Noctis finds and uses the Claude Code or Codex inside it.
 
 **Checking**
@@ -18,15 +19,16 @@
 - A retry that finds the earlier work already complete is judged by the tests and the review. Before, a word like "refused" or "couldn't" in its summary marked finished work as failed.
 
 **Hosting**
-- A "Deploy on Hostinger" button in `deploy/README.md`, with a Compose file that needs no checkout. The image is published to GitHub's registry on every release and installs your agents on the first start.
+- `deploy/hostinger.yml`, a Compose file that needs no checkout. Its image will be published to GitHub's registry on every release and installs your agents on the first start. The "Deploy on Hostinger" button stays hidden until that image exists.
 
 **Benchmark**
 - `noctis bench --suite core`: a fixed set of 20 tasks, with six new, harder ones across several files.
 - The report answers "same quality at lower cost?" for each agent, and lists who Noctis gave the work to.
 - Every trial is saved as it finishes, and `--resume` carries on after a usage limit or Ctrl+C. `--max-usd` caps the spending.
-- Claude is also measured alone on Sonnet, so Noctis cannot take credit for simply using a cheaper model.
+- Claude alone is pinned to Opus. It is also measured alone on Sonnet, so Noctis cannot take credit for simply using a cheaper model.
 - Work without a reported price (Codex) reads as "unknown" instead of $0.
 - A failed trial keeps its changes and test output.
+- An agent that cannot work on your account is left out and named, and the other configurations are still measured.
 
 ## 0.3.2
 

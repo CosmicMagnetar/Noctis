@@ -231,7 +231,7 @@ export const claudeAdapter: Adapter = {
         },
         onStderr: (line) => opts.onEvent({ t: now(), kind: 'log', text: line.slice(0, 200) }),
         // A question to the manager may wait for the person; give MCP calls room.
-        env: { ...(await planEnv(this.bin)), ...(approval || opts.mcp || opts.tools?.length ? { MCP_TOOL_TIMEOUT: '900000' } : {}) },
+        env: { ...(await planEnv(this.bin, process.env, (text) => opts.onEvent({ t: now(), kind: 'log', text }))), ...(approval || opts.mcp || opts.tools?.length ? { MCP_TOOL_TIMEOUT: '900000' } : {}) },
       });
     } finally {
       lifetime.abort();

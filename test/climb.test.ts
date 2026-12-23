@@ -4,10 +4,10 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { cheapStart } from '../src/core/climb.js';
+import { cheapStart, runAndClimb } from '../src/core/climb.js';
 import { DEFAULT_CONFIG, type KaizenConfig } from '../src/core/config.js';
 import { orchestrate } from '../src/core/orchestrate.js';
-import type { Profile } from '../src/core/types.js';
+import type { Profile, RunRecord } from '../src/core/types.js';
 
 /** Code work starts on a cheaper model; the strong one takes over when a check fails. */
 const MAIN = resolve(process.cwd(), 'dist', 'src', 'cli', 'main.js');
@@ -76,6 +76,19 @@ test('run: when Sonnet fails the tests, Opus carries on from its work, and keep 
   assert.equal(p.noctis('keep', id(r.text)).code, 0);
   assert.equal(readFileSync(join(p.repo, 'second.txt'), 'utf8'), 'built on it');
   assert.equal(readFileSync(join(p.repo, 'first.txt'), 'utf8'), 'half');
+});
+
+test('run: a second try that refuses and changes nothing is no pass when the tests never failed', async () => {
+  const first = (over: object) => ({ id: 'one', status: 'failed', branch: 'b', diff: { files: 1 }, verify: { command: 'npm test', passed: true, tail: '' }, usage: { costUsd: 0.4 }, ...over }) as unknown as RunRecord;
+  const seen = async (one: RunRecord, maxBudgetUsd?: number) => {
+    const calls: Array<{ continues?: boolean; maxBudgetUsd?: number }> = [];
+    await runAndClimb({ repo: '/nowhere', task: 't', profile: { ...opus, model: 'sonnet', climbTo: 'opus' }, maxBudgetUsd, execute: async (_, more) => { calls.push(more); return calls.length === 1 ? one : { ...one, id: 'two', status: 'error', branch: undefined, diff: undefined } as RunRecord; } });
+    return calls;
+  };
+  assert.equal((await seen(first({})))[1]!.continues, false, 'work was left undone: the refusal check stays on');
+  assert.equal((await seen(first({ verify: { command: 'npm test', passed: false, tail: 'x' } })))[1]!.continues, true, 'the tests decide');
+  assert.ok(Math.abs((await seen(first({}), 1))[1]!.maxBudgetUsd! - 0.6) < 1e-9, 'the second try gets what is left');
+  assert.equal((await seen(first({}), 0.4)).length, 1, 'nothing left: no second try');
 });
 
 test('run: a Sonnet result that passes is the end of it', () => {

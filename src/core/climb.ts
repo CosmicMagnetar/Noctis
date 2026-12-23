@@ -29,7 +29,9 @@ export interface Climb {
   task: string;
   profile: Profile;
   signal?: AbortSignal;
-  execute(profile: Profile, more: { task: string; after?: string[]; continues?: boolean; title?: string }): Promise<RunRecord>;
+  /** The person's hard stop for one run: both tries together stay within it. */
+  maxBudgetUsd?: number;
+  execute(profile: Profile, more: { task: string; after?: string[]; continues?: boolean; title?: string; maxBudgetUsd?: number }): Promise<RunRecord>;
   onClimb?(from: Profile, to: Profile, run: RunRecord): void;
 }
 
@@ -42,6 +44,8 @@ export async function runAndClimb(o: Climb): Promise<RunRecord> {
   const first = await o.execute(o.profile, { task: o.task });
   // Only a failed check is the model's doing: a crash, a limit or a refused command would stop the strong one too.
   if (!o.profile.climbTo || first.status !== 'failed' || first.blocked || o.signal?.aborted) return first;
+  const left = o.maxBudgetUsd ? o.maxBudgetUsd - (first.usage?.costUsd ?? 0) : undefined;
+  if (left !== undefined && left < 0.01) return first;
   const strong = climb(o.profile);
   o.onClimb?.(o.profile, strong, first);
   const built = Boolean(first.branch && first.diff?.files);
@@ -49,7 +53,10 @@ export async function runAndClimb(o: Climb): Promise<RunRecord> {
   const task = built
     ? `${o.task}\n\nAn earlier try at this is already committed in this checkout but did not pass. ${why}\nKeep what is right, fix what is wrong and finish the task.`
     : o.task;
-  const run = await o.execute(strong, { task, title: first.title ?? o.task, ...(built ? { after: [first.branch!], continues: true } : {}) });
+  // Nobody reviews a lone run. When its tests already passed and the agent still left work undone, a
+  // second try that changes nothing and says it could not is no pass, so only failed tests count as `continues`.
+  const continues = first.verify?.passed === false;
+  const run = await o.execute(strong, { task, title: first.title ?? o.task, ...(left !== undefined ? { maxBudgetUsd: left } : {}), ...(built ? { after: [first.branch!], continues } : {}) });
   // The strong model never got to work (a usage limit, a crash): the first try is still the best there is.
   if (run.status === 'error' && !run.diff?.files) {
     if (run.branch) await decide(o.repo, run.id, false).catch(() => undefined);

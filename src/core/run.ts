@@ -31,7 +31,7 @@ export interface StartRun {
   approve?: (request: WorkerApproval & { runId: string }) => Promise<boolean>;
   /** Start from these runs' branches instead of HEAD: the first is the base, the rest are merged in. */
   after?: string[];
-  /** `after` already holds an earlier try at this same task: changing nothing may mean it was finished. */
+  /** `after` already holds an earlier try at this same task, and the tests or a review will show whether it was finished: changing nothing may be right. */
   continues?: boolean;
   /** ask_manager, injected by the orchestrator. */
   mcp?: McpSpec;

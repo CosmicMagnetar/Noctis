@@ -16,10 +16,10 @@ paths: src/core/check.ts, src/core/orchestrate.ts, src/core/climb.ts
 ## Traps
 
 - **Show the reviewer everything the part changed.** A retry starts from the earlier attempt's branch, so compare with `baseSha`, where the part began. Compared with the latest attempt only, finished work failed because the reviewer saw a six-line note.
-- **A retry that changes nothing still needs a review.** It may have found the earlier work complete, so a word like "refused" in its summary must not fail it (`continues` in `src/core/run.ts`). A first try that changed nothing and says it could not is still a failure.
+- **A retry that changes nothing still needs a review.** It may have found the earlier work complete, so a word like "refused" in its summary must not fail it (`continues` in `src/core/run.ts`). A first try that changed nothing and says it could not is still a failure, and so is a second try with no reviewer behind it when the tests never failed.
 - **A reviewer that could not run is not a "no"** for code whose tests passed. For a task without tests, it is.
 - **An unmet check fails the part** even when the reviewer says "passed", except for checks that start with `Extra: `.
 - **Reviews cost money too.** Call models only through `o.brain`, `o.judge` and `o.fast` in `src/core/orchestrate.ts`: they are metered, so the plan's total and budget include them. A new kind of backend must call `onUsage`.
-- **A review after passing tests is light** (`light` in `src/core/chat.ts`): low effort, no hooks, no project notes, because those notes cost more than the review itself. When the review is the only check, keep it at full effort.
+- **A review after passing tests is light** (`light` in `src/core/chat.ts`): low effort, no hooks, no project notes, because those notes cost more than the review itself. When the review is the only check, keep it at full effort. It starts outside the repo, except when the repo's own Claude settings hold the sign-in (`signsInHere`).
 - **Start cheap only where a check can catch a bad result** and the strong model still gets a turn. A caller that runs an agent once, with no retry (the web app's single runs), must not call `cheapStart`.
 - **Never throw away a failed attempt that changed files.** Build on it or keep its branch.

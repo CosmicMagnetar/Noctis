@@ -71,6 +71,8 @@ export interface Trial {
   heldOut?: boolean;
   /** An agent or the manager's model hit a usage limit: the trial measured the limit, not the agent, and is left out of pass rates. */
   limited?: boolean;
+  /** The agent cannot work on this account at all: not counted, and its other trials are left out. */
+  unusable?: boolean;
   /** When the limit resets, if known (epoch ms). */
   resetsAt?: number;
   /** Some of the work reported tokens but no price (Codex), so `costUsd` is too low. */
@@ -140,10 +142,10 @@ export async function coreTasks(): Promise<string[]> {
   return JSON.parse(await readFile(join(tasksDir(), 'core.json'), 'utf8')) as string[];
 }
 
-/** Each installed agent alone (Claude also on the cheaper model Noctis starts with, or starting cheap would look like Noctis's doing), then Noctis's manager with the rule router and with the learning router. */
+/** Each installed agent alone (Claude pinned to Opus, or mechanical tasks would go to Haiku and the row would mix models; and also on the cheaper model Noctis starts with, or starting cheap would look like Noctis's doing), then Noctis's manager with the rule router and with the learning router. */
 export function benchConfigs(available: Iterable<HarnessId>): BenchConfig[] {
   return [
-    ...[...available].sort().map((h): BenchConfig => ({ id: `single:${h}`, label: `${h} alone`, mode: 'single', harness: h })),
+    ...[...available].sort().map((h): BenchConfig => ({ id: `single:${h}`, label: h === 'claude' ? 'claude opus alone' : `${h} alone`, mode: 'single', harness: h, ...(h === 'claude' ? { model: 'opus' } : {}) })),
     ...([...available].includes('claude') ? [{ id: 'single:claude:sonnet', label: 'claude sonnet alone', mode: 'single' as const, harness: 'claude', model: 'sonnet' }] : []),
     { id: 'kaizen', label: 'Noctis (rule router)', mode: 'manager' },
     { id: 'kaizen+learn', label: 'Noctis (learning router)', mode: 'learned' },
@@ -273,7 +275,7 @@ async function oneTrial(task: BenchTask, cfg: BenchConfig, trial: number, o: Ben
       const profile = route(task.kind, new Set([cfg.harness!]), config, { harness: cfg.harness, model: cfg.model }, undefined, await loadProfiles(config));
       const r = await executeRun({ repo, task: task.prompt, kind: task.kind, profile, config, title: `bench ${task.name}`, signal: o.signal });
       const u = r.usage;
-      if (r.status !== 'passed' && (r.accountUnavailable || r.providerUnavailable)) return limitedTrial(base, t0, 1, `${cfg.harness} cannot work on this account: ${r.summary ?? r.status}`, undefined, cfg.harness);
+      if (r.status !== 'passed' && (r.accountUnavailable || r.providerUnavailable)) return { ...limitedTrial(base, t0, 1, '', undefined, cfg.harness), unusable: true, note: `cannot work on this account: ${(r.summary?.trim() || r.status).split('\n')[0]!.slice(0, 110)}` };
       if (r.status !== 'passed' && r.limitHit) return limitedTrial(base, t0, 1, r.limitHit.text, r.limitHit.resetsAt, cfg.harness);
       const held = r.status === 'passed' ? await heldOutPasses(repo, r.branch, task, (x) => { hidden = x; }) : undefined;
       const tokens = (u?.inputTokens ?? 0) + (u?.outputTokens ?? 0);
@@ -311,6 +313,7 @@ async function oneTrial(task: BenchTask, cfg: BenchConfig, trial: number, o: Ben
  * Trials run one at a time, rounds outermost, so drift (limits, load) spreads over every configuration alike.
  * The first trial that hits a usage limit ends the run: every trial after it would only measure the
  * same exhausted limit (a free OpenRouter cap lasts until midnight UTC) and report it as failures.
+ * An agent that cannot work on this account only leaves its own configuration out; --resume tries it again.
  */
 export async function runBench(o: BenchOptions): Promise<BenchResult> {
   const startedAt = o.earlier?.startedAt ?? new Date().toISOString();
@@ -325,11 +328,12 @@ export async function runBench(o: BenchOptions): Promise<BenchResult> {
   });
   const total = o.tasks.length * o.configs.length * o.k;
   let stopped: BenchResult['stopped'];
+  const unusable = new Set<string>();
   run: for (let t = 1; t <= o.k; t++) {
     for (const task of o.tasks) {
       for (const cfg of o.configs) {
         if (o.signal?.aborted) break run;
-        if (ran.has(`${task.name}|${cfg.id}|${t}`)) continue;
+        if (unusable.has(cfg.id) || ran.has(`${task.name}|${cfg.id}|${t}`)) continue;
         const spent = trials.reduce((n, x) => n + x.costUsd, 0);
         if (o.maxUsd !== undefined && spent >= o.maxUsd) {
           stopped = { reason: `$${spent.toFixed(2)} of $${o.maxUsd.toFixed(2)} spent`, budget: true };
@@ -338,7 +342,8 @@ export async function runBench(o: BenchOptions): Promise<BenchResult> {
         const done = await (o.runTrial ?? oneTrial)(task, cfg, t, o);
         trials.push(done);
         o.onTrial?.(done, trials.length, total);
-        if (done.limited) {
+        if (done.unusable) unusable.add(cfg.id);
+        else if (done.limited) {
           stopped = { reason: `${done.config} · ${done.task}: ${done.note}`, ...(done.resetsAt ? { resetsAt: done.resetsAt } : {}) };
           break run;
         }
@@ -478,14 +483,16 @@ const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 const signed = (x: number) => `${x >= 0 ? '+' : ''}${pts(x)}`;
 
 export function benchReport(r: BenchResult): string {
-  const s = summarize(r);
+  const left = new Set(r.trials.filter((t) => t.unusable).map((t) => t.config));
+  const s = summarize(r).filter((c) => c.n || !left.has(c.config.id));
   const L: string[] = [];
   L.push(`# Noctis bench: ${r.startedAt.slice(0, 16).replace('T', ' ')} UTC`, '');
   if (r.dryRun) L.push('> **Dry run.** Stand-in agents from `test/fixtures/bin` did the work. These numbers test the bench itself, not any real agent.', '');
   L.push(`${r.tasks.length} tasks × ${r.k} reruns × ${r.configs.length} configurations = ${r.trials.length} trials, ${s.reduce((n, c) => n + c.runs, 0)} agent runs. Manager retries per part: ${r.retries}.`, '');
   if (r.stopped?.budget) L.push(`> **Stopped early: the spending cap was reached** (${r.stopped.reason}). The trials after it never ran.`, '');
   else if (r.stopped) L.push(`> **Stopped early: a usage limit ran out** (${r.stopped.reason}).${r.stopped.resetsAt ? ` It resets ${new Date(r.stopped.resetsAt).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : ''} Trials that hit the limit are left out of the pass rates below; the rest never ran. Rerun after the reset, or with fewer models.`, '');
-  const limited = r.trials.filter((t) => t.limited).length;
+  for (const t of r.trials.filter((x) => x.unusable)) L.push(`> **Left out: ${r.configs.find((c) => c.id === t.config)?.label ?? t.config}** (${t.note}). Fix that and use --resume to measure it.`, '');
+  const limited = r.trials.filter((t) => t.limited && !t.unusable).length;
   if (limited) L.push(`${limited} trial${limited === 1 ? '' : 's'} hit a usage limit and ${limited === 1 ? 'is' : 'are'} not counted.`, '');
   if (r.k < 3) L.push(`> **Warning:** k = ${r.k}. The research asks for at least 3 reruns; with fewer, the noise floor below is not trustworthy.`, '');
   if (r.learner) {
@@ -705,7 +712,8 @@ export async function benchCommand(c: BenchCommand = {}): Promise<string | undef
   if (result.stopped?.budget) log(`Stopped early: the spending cap was reached (${result.stopped.reason}).`);
   else if (result.stopped) log(`Stopped early: a usage limit ran out (${result.stopped.reason}).${result.stopped.resetsAt ? ` Resets ${new Date(result.stopped.resetsAt).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : ''}`);
   const file = await saveReport(result, c.outDir);
-  for (const row of summarize(result)) log(`${row.config.label.padEnd(26)} pass ${pct(row.rate).padStart(4)} ±${pts(row.noise)} pts · ${costOf(row)}/task · ${secs(row.meanMs)}`);
+  for (const t of result.trials.filter((x) => x.unusable)) log(`Left out: ${result.configs.find((x) => x.id === t.config)?.label ?? t.config} (${t.note}).`);
+  for (const row of summarize(result).filter((x) => x.n)) log(`${row.config.label.padEnd(26)} pass ${pct(row.rate).padStart(4)} ±${pts(row.noise)} pts · ${costOf(row)}/task · ${secs(row.meanMs)}`);
   const alone = result.configs.filter((x) => x.mode === 'single');
   const managed = result.configs.find((x) => x.mode === 'manager');
   for (const x of managed ? alone : []) {

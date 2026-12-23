@@ -343,7 +343,7 @@ async function main(argv: string[]): Promise<number> {
           // Starting cheap needs tests to judge the result and a checkout the strong model can carry on in.
           const start = config.verify && config.worktrees && !values.model && !values['in-place'] ? cheapStart(p, kind, config, agents) : p;
           return runAndClimb({
-            repo, task, profile: start, signal: ac.signal,
+            repo, task, profile: start, signal: ac.signal, maxBudgetUsd: config.maxBudgetUsd,
             execute: async (profile, more) => {
               const view = new LiveView(task, profile, values.plain);
               const r = await executeRun({ repo, kind, profile, config, inPlace: values['in-place'], onEvent: (e) => view.push(e), signal: ac.signal, ...more });

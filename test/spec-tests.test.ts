@@ -5,11 +5,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { codeReviewPrompt } from '../src/core/check.js';
-import { runSpecTests, specRunner, writeSpecTests } from '../src/core/spec-tests.js';
+import { quote, runSpecTests, specRunner, writeSpecTests } from '../src/core/spec-tests.js';
 
 /** Tests written from the request by a model that never saw the solution. */
+test('a file name is quoted the way the system shell reads it', () => {
+  assert.equal(quote('test\\a b.js', 'win32'), '"test\\a b.js"', 'cmd.exe takes single quotes literally');
+  assert.equal(quote("it's.js", 'linux'), `'it'\\''s.js'`);
+});
+
 test('it runs one extra test file only where the way to do so is clear', () => {
-  assert.equal(specRunner(['a.js', 'test/a.test.js'], { scripts: { test: 'node --test' } })?.command('test/x.test.js'), "node --test 'test/x.test.js'");
+  assert.equal(specRunner(['a.js', 'test/a.test.js'], { scripts: { test: 'node --test' } })?.command('test/x.test.js'), `node --test ${quote('test/x.test.js')}`);
   assert.equal(specRunner(['src/a.ts', 'src/a.test.ts'], { devDependencies: { vitest: '3' } })?.dir, 'src');
   assert.equal(specRunner(['a.py', 'tests/test_a.py'], undefined, 'python -m pytest -q')?.ext, '.py');
   assert.equal(specRunner(['src/a.ts', 'src/a.test.ts'], { scripts: { test: 'tsc && node --test dist' } }), undefined, 'needs a build first');

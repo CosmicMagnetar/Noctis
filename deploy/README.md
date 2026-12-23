@@ -10,7 +10,11 @@ An online Noctis is a **node**: an always-on machine with its own agents and log
 
 ## The quick way: one click on Hostinger
 
+> **Not available yet.** The image this uses, `ghcr.io/cosmicmagnetar/noctis`, is not published. Until it is, build it yourself: start at step 1 below.
+
+<!-- Show this button, and drop the note above, once the image is published, public and has been tried on a server:
 [![Deploy on Hostinger](https://assets.hostinger.com/vps/deploy.svg)](https://www.hostinger.com/docker-hosting?compose_url=https://raw.githubusercontent.com/CosmicMagnetar/Noctis/main/deploy/hostinger.yml)
+-->
 
 1. Pick a plan with 8 GB of memory and finish the checkout. Docker Manager opens with [hostinger.yml](hostinger.yml) loaded.
 2. Set `KAIZEN_DOMAIN` to your server's name (such as `srv123456.hstgr.cloud`, shown in the VPS overview) or to your own domain, then deploy.

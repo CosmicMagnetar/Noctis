@@ -55,7 +55,7 @@ The report answers one question for each agent: **same quality at lower cost?** 
 What it does not measure:
 
 - Noctis gets each task as one ready part with its kind already known, so the cost of planning a request, and mistakes in sizing it, are not included. Reviews, retries and re-planning are.
-- Each agent alone runs on the strongest model Noctis uses for it, which may differ from that agent's own default. Claude also runs alone on Sonnet, the model Noctis starts with. If Sonnet alone does as well for less, the saving is Sonnet's, not Noctis's.
+- Claude alone runs on Opus for every task. Other agents alone run on the model Noctis would pick for the task, which may differ from their own default. (In results saved before 2026-12-24, "claude alone" also used Haiku for mechanical tasks.) Claude also runs alone on Sonnet, the model Noctis starts with. If Sonnet alone does as well for less, the saving is Sonnet's, not Noctis's.
 
 ## Running it
 
