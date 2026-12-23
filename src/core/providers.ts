@@ -7,7 +7,7 @@ import { countBrain } from './tokens.js';
  * provider directly (instead of through OpenCode) skips OpenCode's own agent prompt, so a planning
  * turn costs only Kai's prompt: far fewer tokens and about a second less per call.
  *
- * Every provider is named by environment variables only; keys are never stored by Ellery.
+ * Every provider is named by environment variables only; keys are never stored by Noctis.
  *   openrouter  OPENROUTER_API_KEY                     free ":free" models, hundreds of open ones
  *   omniroute   OMNIROUTE_URL (default localhost:20128) one local endpoint over many free tiers, model "auto"
  *   qwen        QWEN_BASE_URL + QWEN_API_KEY (+ QWEN_MODEL)  any Qwen-serving OpenAI-compatible API

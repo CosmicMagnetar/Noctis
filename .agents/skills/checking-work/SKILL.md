@@ -1,6 +1,6 @@
 ---
 name: checking-work
-description: Change how Ellery reviews finished work, grades "done" checks, or retries a part. Use when good work fails, bad work passes, or a reviewer says it cannot see something.
+description: Change how Noctis reviews finished work, grades "done" checks, or retries a part. Use when good work fails, bad work passes, or a reviewer says it cannot see something.
 paths: src/core/check.ts, src/core/orchestrate.ts
 ---
 

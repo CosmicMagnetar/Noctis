@@ -8,7 +8,7 @@ import type { HarnessId, Profile, TaskKind } from './types.js';
 /**
  * Cheap, transparent task classification. Rules first, by design: research found
  * learned routers rarely beat a simple baseline until they have outcome data,
- * and Ellery's run records will supply that data later.
+ * and Noctis's run records will supply that data later.
  */
 const RULES: Array<[TaskKind, RegExp]> = [
   ['review', /\b(review|audit|critique|second opinion|look over)\b/i],
@@ -104,7 +104,7 @@ export function route(kind: TaskKind, available: Set<HarnessId>, config: KaizenC
   // not it is one of the three the defaults below know. Fuel and the learner can still move it.
   const spec = !override.harness && tag && agents ? specialist(tag, kind, available, agents, fuel) : undefined;
   if (override.harness) {
-    if (!available.has(override.harness)) throw new Error(`${override.harness} is not installed (run "kaizen detect").`);
+    if (!available.has(override.harness)) throw new Error(`${override.harness} is not installed (run "noctis detect").`);
     if (out(override.harness)) {
       const r = fuel!.get(override.harness)!.resetsAt;
       throw new Error(`${override.harness} is out of usage${r ? ` until ${when(r)}` : ''}. Pick another agent or wait.`);
@@ -113,7 +113,7 @@ export function route(kind: TaskKind, available: Set<HarnessId>, config: KaizenC
     // A named agent still gets its profile's model; a model named with it wins.
     return { ...withModel(base as Profile, agents?.[override.harness], kind), ...override } as Profile;
   }
-  // Ellery's own agent goes last: it works with only an API key, and picks its model by difficulty itself.
+  // Noctis's own agent goes last: it works with only an API key, and picks its model by difficulty itself.
   let candidates: Profile[] = [...DEFAULTS[kind], { harness: 'ellery', ...(DEFAULTS[kind][0]!.readOnly ? { readOnly: true } : {}) }];
   if (agents) {
     // The profiles' "goodAt" decides who goes first for this kind of work.
@@ -158,7 +158,7 @@ export function route(kind: TaskKind, available: Set<HarnessId>, config: KaizenC
   // results for every agent instead of only the favourite. A failed try is retried like any failure.
   const rate = config.explore ?? (config.preferOpen ? 0.1 : 0);
   const tryOut = candidates.filter((p) => p !== pick && available.has(p.harness) && OPEN_SOURCE.has(p.harness));
-  if (pick && rate > 0 && tryOut.length && random() < rate) pick = { ...tryOut[Math.floor(random() * tryOut.length)]!, why: 'trying it out, so Ellery learns what it is good at' };
+  if (pick && rate > 0 && tryOut.length && random() < rate) pick = { ...tryOut[Math.floor(random() * tryOut.length)]!, why: 'trying it out, so Noctis learns what it is good at' };
   if (!pick) {
     // Next by priority: any other agent here (Gemini, Hermes, an ACP/CLI agent you added, a makeshift
     // one the forge built earlier), ranked by its profile's strengths. Chat-only agents only get work
@@ -169,7 +169,7 @@ export function route(kind: TaskKind, available: Set<HarnessId>, config: KaizenC
     const real = others.filter((h) => !h.startsWith('forged-'));
     const other = real.find((h) => h !== 'ollama-worker') ?? real[0] ?? others.find((h) => h.endsWith('-ro') === readOnly);
     if (other) return { harness: other, ...(readOnly ? { readOnly: true } : {}), ...override };
-    if (fuel && [...DEFAULTS[kind], { harness: 'ellery' }].some((p) => available.has(p.harness))) throw new Error(`Every agent that can do a ${kind} task is out of usage right now (see "kaizen usage").`);
+    if (fuel && [...DEFAULTS[kind], { harness: 'ellery' }].some((p) => available.has(p.harness))) throw new Error(`Every agent that can do a ${kind} task is out of usage right now (see "noctis usage").`);
     throw new NoHarnessError(kind);
   }
   return { ...pick, ...override, ...(spec && pick.harness === spec ? { why: `good at ${TAG_WORDS[tag!]}` } : {}) };
@@ -186,7 +186,7 @@ const CURATED = new Set<HarnessId>(['claude', 'codex', 'opencode', 'ellery']);
 /** Nothing here can take the work: the forge (forge.ts) can build a makeshift agent instead. */
 export class NoHarnessError extends Error {
   constructor(readonly kind: TaskKind) {
-    super(`No supported harness found for a ${kind} task. Install Claude Code, Codex or OpenCode, add an API key for the built-in agent, or run Ollama so Ellery can build a makeshift agent.`);
+    super(`No supported harness found for a ${kind} task. Install Claude Code, Codex or OpenCode, add an API key for the built-in agent, or run Ollama so Noctis can build a makeshift agent.`);
   }
 }
 

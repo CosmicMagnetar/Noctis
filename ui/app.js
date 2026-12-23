@@ -153,6 +153,7 @@
   });
 
   function setView(v) {
+    if (v === 'team' && document.documentElement.dataset.office !== 'true') v = 'work';
     if (v === 'result' && wide() && !new URLSearchParams(location.search).has('result')) v = 'chat';
     document.body.dataset.view = v;
     $('view-result').setAttribute('aria-pressed', v === 'result');
@@ -1041,7 +1042,8 @@
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let srBroken = false;
   let voiceCaps = { stt: 'none' };
-  let speakOn = store.get('kz:speak', false);
+  const voiceReady = document.documentElement.dataset.voiceCalls === 'true';
+  let speakOn = voiceReady && store.get('kz:speak', false);
   let talk = false;
   let listening = null;
   let lastVoice = false;
@@ -1155,6 +1157,8 @@
 
   // ---------- first run and settings ----------
   const STEPS = ['Welcome', 'Agents', 'Voice', 'Machines', 'How Kai works', 'Agent roles'];
+  // Steps are drawn by number, so a step that is switched off is skipped, not removed.
+  const stepOff = (i) => i === 2 && !voiceReady;
   let step = 0;
   const INSTALL = { claude: 'npm install -g @anthropic-ai/claude-code', codex: 'npm install -g @openai/codex', opencode: 'npm install -g opencode-ai', gemini: 'npm install -g @google/gemini-cli', hermes: 'see hermes-agent install docs' };
   async function openSetup(first, target = 0) {
@@ -1176,7 +1180,7 @@
     $('adapt-reset').addEventListener('click', (e) => { if (!e.currentTarget.dataset.sure) { e.currentTarget.dataset.sure = '1'; e.currentTarget.textContent = 'Press again to forget'; } else renderAdapt(true); });
   }
   async function renderStep() {
-    $('setup-steps').innerHTML = STEPS.map((s, i) => `<li${i === step ? ' aria-current="step"' : ''} class="${i < step ? 'done' : ''}">${i + 1}. ${esc(s)}</li>`).join('');
+    $('setup-steps').innerHTML = STEPS.map((s, i) => ({ s, i })).filter(({ i }) => !stepOff(i)).map(({ s, i }, n) => `<li${i === step ? ' aria-current="step"' : ''} class="${i < step ? 'done' : ''}">${n + 1}. ${esc(s)}</li>`).join('');
     $('setup-back').disabled = step === 0;
     $('setup-next').textContent = step === STEPS.length - 1 ? 'Start using Noctis' : 'Next';
     const b = $('setup-body');
@@ -1427,7 +1431,7 @@
     const hw = data.local && data.local.hardware;
     const roles = data.local && data.local.roles;
     b.innerHTML = `<p class="muted">Kai sends each kind of work to the agents marked good at it, and runs every agent with the shell access set here.</p>
-      ${hw ? `<p class="note">This machine: ${esc(hw.chip || hw.arch)}, ${esc(hw.totalGB)} GB. Local quick work: ${esc((roles && roles.fast && roles.fast.model) || 'none (cloud)')}. Run <code>kaizen local test</code> to re-check.</p>` : '<p class="note">Local models: run <code>kaizen local test</code> to find and check any you have (Ollama, llama.cpp, LM Studio, MLX, vLLM).</p>'}
+      ${hw ? `<p class="note">This machine: ${esc(hw.chip || hw.arch)}, ${esc(hw.totalGB)} GB. Local quick work: ${esc((roles && roles.fast && roles.fast.model) || 'none (cloud)')}. Run <code>noctis local test</code> to re-check.</p>` : '<p class="note">Local models: run <code>noctis local test</code> to find and check any you have (Ollama, llama.cpp, LM Studio, MLX, vLLM).</p>'}
       <section id="plugin-catalog" data-plugin-catalog aria-label="Local plugins">Loading local plugins…</section>
       <form class="profiles" id="profiles-form">${ids.map((id) => profileCard(id, data.profiles[id], data.available.includes(id), id === ids[0])).join('')}
       <div class="row-end"><span class="muted" id="profiles-msg"></span><button type="submit" class="btn primary">Save roles</button></div></form>
@@ -1470,9 +1474,9 @@
       <label>Mods (plugin folders)<input name="mods" value="${esc((p.mods || []).join(', '))}" placeholder="~/plugins/my-mod"></label>
     </fieldset></details>`;
   }
-  $('setup-back').addEventListener('click', () => { if (step > 0) { step--; renderStep(); } });
+  $('setup-back').addEventListener('click', () => { if (step > 0) { step--; if (stepOff(step)) step--; renderStep(); } });
   $('setup-next').addEventListener('click', async () => {
-    if (step < STEPS.length - 1) { step++; return renderStep(); }
+    if (step < STEPS.length - 1) { step++; if (stepOff(step)) step++; return renderStep(); }
     await api('/api/setup', { method: 'POST', body: '{}' }).catch(() => {});
     $('setup').close();
     ta.focus();

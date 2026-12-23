@@ -90,7 +90,7 @@ test('starts llama-server, waits through loading, serves the OpenAI API, and sto
   try {
     assert.match(s.url, /^http:\/\/127\.0\.0\.1:\d+\/v1$/);
     assert.deepEqual(await llamaModels(s.url), ['tiny']);
-    // Ellery's existing detection and model test see it like any llama.cpp server.
+    // Noctis's existing detection and model test see it like any llama.cpp server.
     process.env.KAIZEN_LOCAL_ENDPOINTS = s.url;
     const servers = (await detectServers(undefined, 2_000)).filter((x) => x.url === s.url);
     assert.deepEqual(servers.map((x) => x.models), [['tiny']]);

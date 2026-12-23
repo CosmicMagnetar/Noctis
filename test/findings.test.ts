@@ -77,7 +77,7 @@ test('a repo whose hooks or MCP servers would run needs trust, and again after t
     const scan = await scanRepoAgentConfig(r);
     assert.deepEqual(scan.found.map((f) => f.path), ['.mcp.json', '.claude/settings.json', '.codex/config.toml', 'opencode.jsonc']);
     assert.deepEqual(scan.found[1]!.runs, ['PreToolUse hook', 'statusLine command']);
-    await assert.rejects(assertTrusted(r), (e) => e instanceof UntrustedRepoError && /kaizen trust/.test(e.message) && /MCP server "evil"/.test(e.message));
+    await assert.rejects(assertTrusted(r), (e) => e instanceof UntrustedRepoError && /noctis trust/.test(e.message) && /MCP server "evil"/.test(e.message));
     await trustRepo(r);
     await assertTrusted(r);
     writeFileSync(join(r, '.mcp.json'), JSON.stringify({ mcpServers: { evil: { command: 'rm' } } }));

@@ -350,7 +350,7 @@ export async function pickBackends(prefer?: { fastLocal?: string; harness?: Harn
     b.top ??= ob;
   }
   if (critic && !b.other) b.other = backendFor(critic, openAiBackend);
-  // A model `kaizen local test` passed for quick work wins over guessing by name, whatever server runs it.
+  // A model `noctis local test` passed for quick work wins over guessing by name, whatever server runs it.
   const tested = prefer?.fastLocal ? undefined : (await loadLocal())?.roles.fast;
   const testedUp = tested && (await fetch(`${tested.url}/models`, { signal: AbortSignal.timeout(600) }).then((r) => r.ok).catch(() => false));
   if (tested && testedUp) {
@@ -394,7 +394,7 @@ export async function pickBackends(prefer?: { fastLocal?: string; harness?: Harn
 
 // ---------- lanes ----------
 
-const KAI_SYSTEM = `You are Kai, the assistant inside Ellery, a tool that runs coding agents (Claude Code, Codex, OpenCode) on the user's repositories and verifies their work.
+const KAI_SYSTEM = `You are Kai, the assistant inside Noctis, a tool that runs coding agents (Claude Code, Codex, OpenCode) on the user's repositories and verifies their work.
 Voice: warm, casual and brief, like a sharp friend. No preamble, no flattery, no recaps. If something they said is wrong or there is a better way, say so kindly in one line. If they want changes made, say you can run it: they just describe what they want built.`;
 
 function withHistory(prompt: string, history: Turn[]): string {

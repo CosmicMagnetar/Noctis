@@ -8,7 +8,7 @@ import { allMcp, briefFor, now, type Adapter, type AdapterResult, type RunOption
 
 /**
  * Any agent that speaks the Agent Client Protocol (ACP): Gemini CLI, Goose, Qwen Code, Kiro,
- * Cline, Copilot CLI, OpenCode, Hermes and the rest of the ACP registry. Ellery is the client:
+ * Cline, Copilot CLI, OpenCode, Hermes and the rest of the ACP registry. Noctis is the client:
  * it starts a session in the run's worktree, hands the agent `ask_manager` through `mcpServers`,
  * answers permission requests itself (read-only runs never get to edit), and serves file reads and
  * writes only inside the worktree. JSON-RPC 2.0, one message per line on stdio.
@@ -51,7 +51,7 @@ function safeReal(p: string): string | undefined {
   }
 }
 
-/** The permission option Ellery picks: allow once, or reject when a read-only run wants to change things. */
+/** The permission option Noctis picks: allow once, or reject when a read-only run wants to change things. */
 export function choosePermission(options: Array<{ optionId: string; kind?: string }>, toolKind: string | undefined, readOnly: boolean): string | undefined {
   const want = readOnly && toolKind && WRITE_KINDS.has(toolKind) ? ['reject_once', 'reject_always'] : ['allow_once', 'allow_always'];
   return (options.find((o) => o.kind === want[0]) ?? options.find((o) => o.kind === want[1]))?.optionId;
@@ -137,7 +137,7 @@ export function acpAdapter(spec: AcpSpec): Adapter {
           }
           if (m.method === 'fs/read_text_file') {
             const file = insideCwd(opts.cwd, p.path);
-            if (!file) return refuse('Ellery only shares files inside this run\'s checkout.');
+            if (!file) return refuse('Noctis only shares files inside this run\'s checkout.');
             let text = await readFile(file, 'utf8');
             if (p.line || p.limit) text = text.split('\n').slice(Math.max(0, (p.line ?? 1) - 1), p.limit ? Math.max(0, (p.line ?? 1) - 1) + p.limit : undefined).join('\n');
             return reply({ content: text });
@@ -145,12 +145,12 @@ export function acpAdapter(spec: AcpSpec): Adapter {
           if (m.method === 'fs/write_text_file') {
             if (opts.profile.readOnly) return refuse('This is a read-only run: no file changes.');
             const file = insideCwd(opts.cwd, p.path);
-            if (!file) return refuse('Ellery only allows writes inside this run\'s checkout.');
+            if (!file) return refuse('Noctis only allows writes inside this run\'s checkout.');
             await writeFile(file, String(p.content ?? ''));
             emit({ kind: 'tool', state: 'focused', text: `write ${relative(opts.cwd, file)}` });
             return reply(null);
           }
-          return refuse(`Ellery does not offer ${m.method}.`, -32601);
+          return refuse(`Noctis does not offer ${m.method}.`, -32601);
         } catch (err) {
           return refuse((err as Error).message);
         }

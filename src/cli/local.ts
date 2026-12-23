@@ -5,7 +5,7 @@ import { findGgufs, llamaModels, pickGguf, startLlamaServer } from '../core/llam
 import { detectServers, loadLocal } from '../core/local.js';
 import type { KaizenConfig } from '../core/config.js';
 
-/** `ellery local models | serve | route | thresholds`: llama.cpp models and the adaptive cascade. */
+/** `noctis local models | serve | route | thresholds`: llama.cpp models and the adaptive cascade. */
 export interface LocalFlags { json?: boolean; port?: string; ctx?: string; small?: string; 'small-model'?: string; big?: string; 'big-model'?: string; votes?: string; budget?: string; 'latency-ms'?: string }
 
 const gb = (b: number) => `${(b / 2 ** 30).toFixed(1)} GB`;
@@ -15,7 +15,7 @@ export async function localSub(sub: string, rest: string[], f: LocalFlags, confi
     case 'models': {
       const all = await findGgufs();
       if (f.json) return void console.log(JSON.stringify(all, null, 2)), 0;
-      if (!all.length) return void console.log('No GGUF models found. Ellery looks in ~/models, llama.cpp\'s cache, LM Studio, the Hugging Face cache and Ollama\'s store, plus KAIZEN_GGUF_DIRS.'), 0;
+      if (!all.length) return void console.log('No GGUF models found. Noctis looks in ~/models, llama.cpp\'s cache, LM Studio, the Hugging Face cache and Ollama\'s store, plus KAIZEN_GGUF_DIRS.'), 0;
       for (const g of all) console.log(`${g.projector ? '◌' : '●'} ${g.name.padEnd(36)} ${gb(g.bytes).padStart(8)}  ${[g.sizeLabel, g.quant, g.arch, g.contextLength ? `${g.contextLength / 1024}K ctx` : '', g.source].filter(Boolean).join(' · ')}`);
       console.log('\nfl local serve <name> starts llama-server on one of these.');
       return 0;
@@ -23,12 +23,12 @@ export async function localSub(sub: string, rest: string[], f: LocalFlags, confi
 
     case 'serve': {
       const want = rest[0];
-      if (!want) throw new Error('Usage: ellery local serve <model name or .gguf path> [--port 8080] [--ctx 8192]');
+      if (!want) throw new Error('Usage: noctis local serve <model name or .gguf path> [--port 8080] [--ctx 8192]');
       const g = pickGguf(await findGgufs(), want) ?? (/\.gguf$/i.test(want) || want.includes('/') || want.includes('\\') ? { path: want, name: want } : undefined);
-      if (!g) throw new Error(`No single GGUF model matches "${want}". See: ellery local models`);
+      if (!g) throw new Error(`No single GGUF model matches "${want}". See: noctis local models`);
       console.log(`Starting llama-server on ${g.path}…`);
       const s = await startLlamaServer({ model: g.path, alias: g.name.replace(/[^\w.:-]/g, '-'), port: f.port ? Number(f.port) : 8080, ctx: f.ctx ? Number(f.ctx) : undefined, parallel: 3, bin: config?.local?.llamaServer });
-      console.log(`Serving ${s.alias} at ${s.url} (OpenAI-compatible). Ellery finds it there automatically; Ctrl+C stops it.`);
+      console.log(`Serving ${s.alias} at ${s.url} (OpenAI-compatible). Noctis finds it there automatically; Ctrl+C stops it.`);
       await new Promise<void>((r) => { process.once('SIGINT', r); process.once('SIGTERM', r); s.child.once('exit', () => r()); });
       await s.stop();
       return 0;
@@ -37,7 +37,7 @@ export async function localSub(sub: string, rest: string[], f: LocalFlags, confi
     case 'route':
     case 'plan': {
       const task = rest.join(' ').trim();
-      if (!task) throw new Error(`Usage: ellery local ${sub} "<task>" [--small <url>] [--big <url>]`);
+      if (!task) throw new Error(`Usage: noctis local ${sub} "<task>" [--small <url>] [--big <url>]`);
       const votes = Number(f.votes ?? DEFAULT_POLICY.votes);
       const budget = f.budget === undefined ? undefined : Number(f.budget);
       const latency = f['latency-ms'] === undefined ? undefined : Number(f['latency-ms']);
@@ -45,7 +45,7 @@ export async function localSub(sub: string, rest: string[], f: LocalFlags, confi
       if (budget !== undefined && (!f.budget?.trim() || !Number.isFinite(budget) || budget < 0)) throw new Error('--budget needs a nonnegative dollar amount.');
       if (latency !== undefined && (!f['latency-ms']?.trim() || !Number.isInteger(latency) || latency < 0 || latency > 0x7fffffff)) throw new Error('--latency-ms needs an integer between 0 and 2147483647.');
       const ladder = await ladderFor(f, config, sub === 'route');
-      if (!ladder.length && sub === 'route') throw new Error('No model to ask. Start one (ellery local serve <model>), or pass --small <url> --small-model <name>.');
+      if (!ladder.length && sub === 'route') throw new Error('No model to ask. Start one (noctis local serve <model>), or pass --small <url> --small-model <name>.');
       const history = await loadHistory();
       const thresholds = learnThresholds(history, DEFAULT_POLICY);
       const kind = classify(task);

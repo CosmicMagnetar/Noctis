@@ -1,11 +1,11 @@
-# Working on Ellery
+# Working on Noctis
 
 Instructions for any coding agent (OpenCode, Codex, Claude Code, Cursor…) working in this repository.
 
 ## Setup
 
 - Node 22 or newer. Older Node fails every test with `ERR_UNKNOWN_FILE_EXTENSION`.
-- `npm ci`, then `npm run build`. The CLI is `node dist/src/cli/main.js` (or `ellery` after `npm link`).
+- `npm ci`, then `npm run build`. The CLI is `node dist/src/cli/main.js` (or `noctis` after `npm link`).
 
 ## Check your work
 
@@ -27,12 +27,12 @@ Every tracked folder is listed here. `test/contexts.test.ts` fails when a folder
 | `src/skills/` | Finding, installing and comparing agents' skills | hand |
 | `src/mods/` | Mods: one format, compiled for each agent | hand |
 | `src/agents/` | The registry of agents that can be added | hand |
-| `src/init/` | `ellery init` | hand |
+| `src/init/` | `noctis init` | hand |
 | `ui/` | The app's screens: plain HTML, CSS and JavaScript, with no build step | hand, except `ui/vendor/` |
 | `app/` | The Electron desktop app around `ui/` | hand |
 | `test/` | Tests, with stand-in agents and recorded agent output in `test/fixtures/` | hand |
 | `bench/` | Benchmark tasks and builds, each with a seed, a reference solution and hidden tests | hand |
-| `skills/`, `mods/` | What Ellery installs into every agent | hand |
+| `skills/`, `mods/` | What Noctis installs into every agent | hand |
 | `claude-plugins/` | Plugins for Claude Code | hand |
 | `docs/` | Plans, designs, research and launch text | hand |
 | `scripts/`, `setup/`, `deploy/` | Build helpers, first-time setup, running it on a server | hand |
@@ -73,34 +73,34 @@ Use `main` as the base for a short-lived feature, fix, or documentation branch. 
 - Never commit `.kaizen/`, keys or tokens. Keys are read from environment variables by name only.
 - Commit, push and open pull requests only when the person asks. Pull requests target `dev`; only a release goes from `dev` to `main`.
 
-## Running Ellery on OpenCode only
+## Running Noctis on OpenCode only
 
 To work without a Claude or ChatGPT plan (free OpenCode models, OpenRouter, a local model):
 
 ```sh
 export ELLERY_AGENTS=opencode                          # only OpenCode does the work
 export ELLERY_BRAIN=opencode/deepseek-v4.1-flash-free  # Kai plans and reviews on this model, through OpenCode
-ellery                                                 # or: ellery ask "…" --yes
+noctis                                                 # or: noctis ask "…" --yes
 ```
 
 `opencode models` lists the models OpenCode can reach; the `-free` ones cost nothing.
 
 ## Switching agents and providers off
 
-Nothing is ever removed from Ellery; anything can be switched off instead:
+Nothing is ever removed from Noctis; anything can be switched off instead:
 
 ```sh
-ellery exclude add closed            # no Claude, Codex or Gemini, and no Anthropic, OpenAI or Google models
-ellery exclude add claude codex      # just those two
-ellery exclude remove codex          # back on;  ellery exclude clear  turns everything back on
-ELLERY_EXCLUDE=closed ellery bench … # for one command only (benchmarks)
+noctis exclude add closed            # no Claude, Codex or Gemini, and no Anthropic, OpenAI or Google models
+noctis exclude add claude codex      # just those two
+noctis exclude remove codex          # back on;  noctis exclude clear  turns everything back on
+ELLERY_EXCLUDE=closed noctis bench … # for one command only (benchmarks)
 ```
 
 The terminal app has `/exclude` and `/include`, and the app has a "Switched off" row in Settings. The list lives in `~/.kaizen/exclude.json`; a repo can add its own under `"exclude"` in `.kaizen/config.json`.
 
 ## Open model providers for Kai
 
-`ellery providers` shows which are set up. Kai calls these directly (no OpenCode prompt in between, so fewer tokens):
+`noctis providers` shows which are set up. Kai calls these directly (no OpenCode prompt in between, so fewer tokens):
 
 | Provider | Set up with | Example `ELLERY_BRAIN` |
 |---|---|---|
@@ -114,4 +114,4 @@ With Claude and Codex switched off and no `ELLERY_BRAIN`, Kai thinks with the fi
 
 ## Open-source agents first
 
-With Claude and Codex switched off (or `"preferOpen": true` in `.kaizen/config.json`), open-source agents get the work first: OpenCode, Aider, Goose, Qwen Code and Hermes. Aider, Goose and Qwen Code are driven out of the box when installed. About one part in ten goes to another open agent to try it out (`"explore": 0` turns that off), so the learning router (`ellery learn`) has results for every agent.
+With Claude and Codex switched off (or `"preferOpen": true` in `.kaizen/config.json`), open-source agents get the work first: OpenCode, Aider, Goose, Qwen Code and Hermes. Aider, Goose and Qwen Code are driven out of the box when installed. About one part in ten goes to another open agent to try it out (`"explore": 0` turns that off), so the learning router (`noctis learn`) has results for every agent.

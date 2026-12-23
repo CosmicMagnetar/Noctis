@@ -1,4 +1,4 @@
-/* Fuel: how much of each agent's usage limit is left, when it comes back, and what Ellery saved.
+/* Fuel: how much of each agent's usage limit is left, when it comes back, and what Noctis saved.
    A block at the top of the plan column, read from /api/fuel every 30 seconds. "Off Claude" is the
    share of the last 7 days' tokens that other agents spent, so it never came out of Claude's limits. */
 'use strict';

@@ -207,7 +207,7 @@ interface Forward {
 const forwards = new Map<string, Promise<Forward>>();
 
 /**
- * A loopback door to one paired machine, so the rest of Ellery talks to it like any other node.
+ * A loopback door to one paired machine, so the rest of Noctis talks to it like any other node.
  * The door has its own random token: other programs on this computer cannot use it.
  */
 export function forwardTo(t: Tunnel, moved?: (t: Tunnel) => Promise<void>): Promise<Forward> {

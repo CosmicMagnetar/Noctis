@@ -9,7 +9,7 @@ import { allMcp, allowedCommands, briefFor, mergeUsage, now, type Adapter, type 
 
 const WRITE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash']);
 
-/** Map one line of `claude -p --output-format stream-json` to Ellery events. Pure, so it is unit-tested. */
+/** Map one line of `claude -p --output-format stream-json` to Noctis events. Pure, so it is unit-tested. */
 export function parseClaudeLine(line: string): Parsed {
   let msg: any;
   try {
@@ -22,6 +22,10 @@ export function parseClaudeLine(line: string): Parsed {
   if (msg.rate_limit_info && typeof msg.rate_limit_info === 'object') return parseRateLimitInfo(msg.rate_limit_info, t);
   if (msg.type === 'system' && msg.subtype === 'init') {
     events.push({ t, kind: 'state', state: 'thinking', text: `session ${String(msg.session_id ?? '').slice(0, 8)} on ${msg.model ?? 'default model'}` });
+  } else if (msg.type === 'system' && msg.subtype === 'api_retry') {
+    // error_status is the HTTP status; null means no answer came back at all.
+    const why = msg.error_status ? `Claude's servers answered ${msg.error_status}` : 'no connection to Claude';
+    events.push({ t, kind: 'log', state: 'thinking', text: `${why}, trying again (${msg.attempt} of ${msg.max_retries})` });
   } else if (msg.type === 'assistant') {
     for (const block of msg.message?.content ?? []) {
       if (block.type === 'tool_use') {
@@ -112,7 +116,7 @@ export function buildClaudeArgs(opts: { cwd?: string } & Pick<RunOptions, 'promp
       args.push('--allowedTools', 'Bash', ...askTool, ...webTools);
     }
   }
-  // Headless runs must never stop to ask. Writable runs get Ellery's own approver, which allows file
+  // Headless runs must never stop to ask. Writable runs get Noctis's own approver, which allows file
   // edits inside the checkout that Claude Code would otherwise ask about, and refuses the rest.
   if (!profile.readOnly && opts.cwd && canMcp && flags.has('--permission-prompts')) {
     const at = args.indexOf('--mcp-config');
@@ -148,6 +152,9 @@ export function claudeSandbox(network: boolean, extra: string[] = []): object {
       enabled: true,
       autoAllowBashIfSandboxed: true,
       allowUnsandboxedCommands: false,
+      // Without its OS helpers (bubblewrap and socat on Linux) Claude Code only warns and runs
+      // commands unsandboxed. This makes it stop instead.
+      failIfUnavailable: true,
       // Local binding lets a part start its own dev server or test server on this machine and check
       // it, which the sandbox otherwise refuses (listen EPERM). Outside hosts stay as listed.
       network: { allowedDomains: network ? ['*'] : [...new Set([...PACKAGE_REGISTRIES, ...extra])], allowLocalBinding: true },
@@ -166,7 +173,7 @@ function webFetchGuard(domains: string[]): object {
         host.startsWith("*.") ? url.hostname.endsWith(host.slice(1)) : url.hostname === host
       )) process.exit(0);
     } catch {}
-    console.error("WebFetch host is outside the Ellery profile allowlist");
+    console.error("WebFetch host is outside the Noctis profile allowlist");
     process.exit(2);
   `;
   const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";

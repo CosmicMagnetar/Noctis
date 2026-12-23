@@ -1,6 +1,6 @@
 {
   "name": "@cosmicmagnetar/noctis",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Noctis: an open-source manager for the AI agents on your computer. Asks what you mean, hands each part to the agent best at it, builds a makeshift one when none fits, answers their questions for you, and checks the work.",
   "license": "MIT",
   "type": "module",
@@ -30,6 +30,7 @@
   "scripts": {
     "build": "tsc -p . && node -e \"require('fs').chmodSync('dist/src/cli/main.js',0o755)\"",
     "postbuild": "node scripts/path-hint.cjs",
+    "prepack": "npm run build 1>&2",
     "typecheck": "tsc -p . --noEmit",
     "test": "npm run build && node --test --no-warnings \"dist/test/**/*.test.js\"",
     "verify": "npm run test",

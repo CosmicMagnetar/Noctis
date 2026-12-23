@@ -9,8 +9,8 @@ import type { McpTool } from './mcpclient.js';
 
 /**
  * Connectors: MCP servers (Gmail, Calendar, Slack, a filesystem…) that agents reach only through
- * Ellery's gate. Defined in ~/.kaizen/connectors.json (they belong to the person, not a repo) and
- * optionally in .kaizen/config.json under "connectors". Ellery stores commands and the names of
+ * Noctis's gate. Defined in ~/.kaizen/connectors.json (they belong to the person, not a repo) and
+ * optionally in .kaizen/config.json under "connectors". Noctis stores commands and the names of
  * environment variables, never secret values: each server keeps its own login.
  */
 export interface Connector {
@@ -19,7 +19,7 @@ export interface Connector {
   args?: string[];
   /** Plain, non-secret settings. */
   env?: Record<string, string>;
-  /** Names of environment variables to pass through from Ellery's own environment. */
+  /** Names of environment variables to pass through from Noctis's own environment. */
   envFrom?: string[];
   /** One line for the manager: what this connector reaches. */
   description?: string;
@@ -111,7 +111,7 @@ export function gateEntry(): string {
   return process.env.KAIZEN_GATE_ENTRY ?? fileURLToPath(new URL('../daemon/gate.js', import.meta.url));
 }
 
-/** The MCP server spec an agent gets for one connector: Ellery's gate, wrapping the real server. */
+/** The MCP server spec an agent gets for one connector: Noctis's gate, wrapping the real server. */
 export function gateSpec(name: string, c: Connector, ctx: { draftsDir: string; planId?: string; subtaskId?: string; title?: string; tools?: string[] }): McpSpec {
   const cfg: GateConfig = {
     name,

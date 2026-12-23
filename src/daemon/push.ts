@@ -127,7 +127,7 @@ export function notice(kind: NoticeKind, facts: { title?: string; count?: number
     case 'plan-ready':
       return { title: 'Plan ready', body: `${n ? `${n} part${n === 1 ? '' : 's'}` : 'A plan'} waiting for Start${t ? `: ${t}` : ''}`, url: '/?tab=inbox', tag: 'plan' };
     case 'agent-ask':
-      return { title: 'An agent needs you', body: t ? `Question about: ${t}` : 'Open Ellery to answer.', url: '/?tab=inbox', tag: 'ask' };
+      return { title: 'An agent needs you', body: t ? `Question about: ${t}` : 'Open Noctis to answer.', url: '/?tab=inbox', tag: 'ask' };
     case 'drafts':
       return { title: 'Drafts need you', body: `${n || 'Some'} action${n === 1 ? '' : 's'} wait for approval. Nothing was sent.`, url: '/?tab=inbox', tag: 'drafts' };
     case 'run-done':

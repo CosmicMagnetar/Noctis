@@ -87,7 +87,7 @@ export async function sendDraft(id: string, opts: { dir?: string; connectors?: C
   const connectors = opts.connectors ?? (await loadConnectors());
   const c = connectors[d.connector];
   if (!c) return saveDraft({ ...d, status: 'failed', result: `No connector named ${d.connector} any more.`, doneAt: Date.now() }, dir);
-  await saveDraft({ ...d, status: 'failed', result: 'Ellery stopped while sending; check the connector before trying again.' }, dir);
+  await saveDraft({ ...d, status: 'failed', result: 'Noctis stopped while sending; check the connector before trying again.' }, dir);
   const client = new McpClient({ command: c.command, args: c.args, env: connectorEnv(c) });
   try {
     await client.initialize();
@@ -103,7 +103,7 @@ export async function sendDraft(id: string, opts: { dir?: string; connectors?: C
 
 /** A device action (open, type, click…) the person approved: done now, on this machine. */
 async function sendDeviceDraft(d: Draft, dir: string): Promise<Draft> {
-  await saveDraft({ ...d, status: 'failed', result: 'Ellery stopped while doing this; check the screen before trying again.' }, dir);
+  await saveDraft({ ...d, status: 'failed', result: 'Noctis stopped while doing this; check the screen before trying again.' }, dir);
   try {
     const [{ performDeviceAction }, { loadDevice }] = await Promise.all([import('../daemon/device.js'), import('../node/abilities.js')]);
     const r = await performDeviceAction(d.tool, d.args, { powershell: (await loadDevice()).powershell });
@@ -116,7 +116,7 @@ async function sendDeviceDraft(d: Draft, dir: string): Promise<Draft> {
 
 async function pendingDraft(id: string, dir: string): Promise<Draft> {
   const d = await getDraft(id, dir);
-  if (!d) throw new Error(`No draft ${id}. See "kaizen drafts".`);
+  if (!d) throw new Error(`No draft ${id}. See "noctis drafts".`);
   if (d.status !== 'pending') throw new Error(`Draft ${id} was already ${d.status}.`);
   return d;
 }

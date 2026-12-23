@@ -163,7 +163,7 @@ test('usage limits: a managed part that failed on Kai\'s 429 or a limit attempt 
 
 test('usage limits: the bench stops at the first limited trial and leaves it out of pass rates', async () => {
   const task = (name: string): BenchTask => ({ name, seed: '', prompt: '', verify: '', kind: 'implement' });
-  const configs: BenchConfig[] = [{ id: 'single:opencode', label: 'opencode alone', mode: 'single', harness: 'opencode' }, { id: 'kaizen', label: 'Ellery (rule router)', mode: 'manager' }];
+  const configs: BenchConfig[] = [{ id: 'single:opencode', label: 'opencode alone', mode: 'single', harness: 'opencode' }, { id: 'kaizen', label: 'Noctis (rule router)', mode: 'manager' }];
   const seen: string[] = [];
   const r = await runBench({
     tasks: [task('fizzbuzz'), task('debounce'), task('lru-cache')], configs, k: 1, retries: 1, dryRun: false, available: new Set(),

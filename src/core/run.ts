@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { runHandoff, writeHandoff } from './handoff.js';
 import { kaizenHome, recordRun, when } from './ledger.js';
 import { accountUnavailable, detectLimit, handoffLimit, providerUnavailable, unfinished } from './limits.js';
+import { ignoreInKaizen } from './log.js';
 import { RunStore } from './store.js';
 import { assertTrusted } from './trust.js';
 import { loadProfiles, shellOf } from './profiles.js';
@@ -52,17 +53,26 @@ export interface StartRun {
 }
 
 /**
- * One supervised run: isolate -> agent -> commit -> Ellery's own verify -> record.
+ * One supervised run: isolate -> agent -> commit -> Noctis's own verify -> record.
  * The run never merges itself; a person keeps or drops it.
  */
 /** How agents say a change was refused or impossible. Only read when the run changed no files. */
 const BLOCKED = /\b(couldn'?t|could not|can'?t|cannot|unable to|was (denied|blocked|refused)|were (denied|blocked|refused)|permission|not allowed|needs? (your )?approval)\b/i;
+
+/** Commit an unfinished run's edits on its own branch and record what they changed. */
+export async function saveUnfinished(run: RunRecord): Promise<void> {
+  if (!run.branch) return;
+  await commitAll(run.cwd, `wip: ${run.task.slice(0, 50)} (stopped on ${run.profile.harness})`);
+  if (run.startSha && !run.planId) run.diff = await diffStat(run.repo, run.startSha, run.branch);
+}
 
 export async function executeRun(opts: StartRun): Promise<RunRecord> {
   // A chat-only agent cannot change files, so its runs are read-only whatever was asked.
   if (isReadOnlyAgent(opts.profile.harness)) opts = { ...opts, profile: { ...opts.profile, readOnly: true } };
   // The repo's own hooks and MCP servers would run inside the agent: only after the person trusted them.
   await assertTrusted(opts.repo);
+  // Before the clean check below, so an earlier run's records never count as the person's changes.
+  await ignoreInKaizen(opts.repo, 'runs/', 'worktrees/');
   const store = new RunStore(opts.repo);
   const id = RunStore.newId();
   // Appends are chained so the log keeps the order events happened in, even when the
@@ -101,6 +111,9 @@ export async function executeRun(opts: StartRun): Promise<RunRecord> {
       throw err;
     }
   }
+  if (isolate && !opts.planId && !(await isClean(opts.repo))) {
+    opts.onEvent?.({ t: Date.now(), kind: 'log', text: 'Your uncommitted changes are not part of this run: it starts from your last commit.' });
+  }
   const startSha = wt ? await revParse(cwd, 'HEAD').catch(() => undefined) : undefined;
 
   const run: RunRecord = {
@@ -136,6 +149,7 @@ export async function executeRun(opts: StartRun): Promise<RunRecord> {
   let seenProviderFailure = false;
   let seenLimit: ReturnType<typeof detectLimit>;
   try {
+    if (opts.signal?.aborted) throw new Error('You stopped this run before the agent started.');
     const context = task ? '' : await repoContext(cwd, opts.files);
     const taskPrompt = opts.profile.brief ? `${opts.profile.brief}\n\nTask: ${opts.task}` : opts.task;
     const res = await adapter.run({
@@ -175,15 +189,13 @@ export async function executeRun(opts: StartRun): Promise<RunRecord> {
     if (hit && !run.accountUnavailable) run.limitHit = { harness: opts.profile.harness, ...hit };
     if (!agentOk && seenProviderFailure && !run.limitHit) run.providerUnavailable = true;
     if (run.providerUnavailable || run.limitHit) {
-      // Keep what the agent got done so another agent can carry on from this branch.
-      if (wt && !opts.profile.readOnly && !(await isClean(cwd))) await commitAll(cwd, `wip: ${opts.task.slice(0, 50)} (stopped on ${opts.profile.harness})`);
       if (run.providerUnavailable && !opts.planId) await emit({ t: Date.now(), kind: 'state', text: `${opts.profile.harness} is unavailable` });
       else if (run.limitHit) await emit({ t: Date.now(), kind: 'error', state: 'sad', text: `${opts.profile.harness} hit its usage limit${run.limitHit.resetsAt ? ` (resets ${when(run.limitHit.resetsAt)})` : ''}` });
     } else if (!agentOk && !opts.planId) {
-      await emit({ t: Date.now(), kind: 'state', state: 'sad', text: 'agent did not finish; skipping verify' });
+      await emit({ t: Date.now(), kind: 'state', state: 'sad', text: opts.signal?.aborted ? 'You stopped this run.' : 'agent did not finish; skipping verify' });
     } else if (agentOk && !task && !opts.profile.readOnly) {
       if (wt) {
-        await commitAll(cwd, `kaizen: ${opts.task.slice(0, 60)}`);
+        await commitAll(cwd, `noctis: ${opts.task.slice(0, 60)}`);
         run.diff = await diffStat(opts.repo, base ?? baseBranch!, wt.branch); // from where this run actually started
       }
       if (opts.config.verify) {
@@ -213,6 +225,11 @@ export async function executeRun(opts: StartRun): Promise<RunRecord> {
     await emit({ t: Date.now(), kind: 'error', state: 'sad', text: String((err as Error).message ?? err) });
   }
 
+  // Commit what a stopped agent got done: keep merges commits and then removes the checkout, so loose edits would be lost.
+  if (run.status === 'error' && wt && !opts.profile.readOnly) {
+    await saveUnfinished(run).catch((err: Error) => emit({ t: Date.now(), kind: 'error', state: 'sad', text: `Could not commit the unfinished edits (${err.message}). They are in ${cwd}` }));
+  }
+
   // A review's worktree was only for reading: nothing to keep, so it goes now.
   if (readsBranches && wt) {
     await removeWorktree(opts.repo, id, wt.branch, true).catch(() => undefined);
@@ -226,7 +243,7 @@ export async function executeRun(opts: StartRun): Promise<RunRecord> {
   if (!opts.planId && wt && !opts.profile.readOnly && opts.config.handoff !== false) await writeHandoff(opts.repo, id, runHandoff(run));
   // Parts of a plan are kept or dropped together, so only lone runs get this hint.
   if (run.status === 'passed' && !opts.profile.readOnly && wt && !opts.planId) {
-    await emit({ t: Date.now(), kind: 'state', state: 'calling', text: `ready to review: kaizen keep ${id}  or  kaizen drop ${id}` });
+    await emit({ t: Date.now(), kind: 'state', state: 'calling', text: `ready to review: noctis keep ${id}  or  noctis drop ${id}` });
   }
   return run;
 }

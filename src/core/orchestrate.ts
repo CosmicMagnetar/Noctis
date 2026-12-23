@@ -14,7 +14,7 @@ import { answerAgent, MCP_AGENTS, recover, translateAnswer, doneChecks, isExtra,
 import { pickJudge, reviewCode, reviewTask } from './check.js';
 import { gateSpec, type Connectors } from './connectors.js';
 import { draftsDir, dropDraft, listDrafts } from './drafts.js';
-import { decide as decideRun, serializeDecision } from './review.js';
+import { decide as decideRun, serializeDecision, stoppedProcess } from './review.js';
 import { changedFiles, latestHandoff, planHandoff, writeHandoff } from './handoff.js';
 import { budgetState, gauges, tokensOf, when } from './ledger.js';
 import { route, type FuelMap } from './router.js';
@@ -42,7 +42,7 @@ import type { LinkedNode } from '../node/protocol.js';
 /**
  * Runs a manager plan. Every part whose dependencies passed starts at once (up to
  * `manager.parallel`) unless it shares files with a running part; each runs in its own worktree
- * with Ellery's own verify, and a part that builds on others starts from their branches.
+ * with Noctis's own verify, and a part that builds on others starts from their branches.
  * A failed part goes back to the manager, which retries it with a better prompt or another agent,
  * adds missing work first, or gives up. A plan-wide budget stops new work when it runs out.
  * When the passed parts would conflict, one more part combines them. Nothing is merged until the
@@ -62,7 +62,7 @@ export interface Attempt {
   paused?: boolean;
   costUsd?: number;
   tokens?: number;
-  /** Ellery's own verify passed (absent when it did not run). */
+  /** Noctis's own verify passed (absent when it did not run). */
   verified?: boolean;
   ms?: number;
 }
@@ -94,7 +94,7 @@ export interface PlannedSubtask extends Subtask {
   diff?: RunRecord['diff'];
   note?: string;
   attempts?: Attempt[];
-  /** The part Ellery adds to merge conflicting parts; `base` lists the branches it combines. */
+  /** The part Noctis adds to merge conflicting parts; `base` lists the branches it combines. */
   combine?: boolean;
   base?: string[];
   /** The review part whose high-severity findings this part fixes. */
@@ -137,7 +137,7 @@ export interface PlanRecord {
   /** Some part stopped because every agent was out of usage; `waitUntil` is the earliest reset, when known. */
   waiting?: boolean;
   waitUntil?: number;
-  /** The shape Ellery took for it (core/adapt.ts), so keep or drop can teach it. */
+  /** The shape Noctis took for it (core/adapt.ts), so keep or drop can teach it. */
   adapt?: { mode: WorkMode; size: Size };
   /** When the person resumed it, oldest first. */
   resumedAt?: string[];
@@ -225,7 +225,7 @@ export const resumable = (p: PlanRecord) => p.status === 'done' && p.subtasks.so
 
 /**
  * A plan can be carried on when it finished with parts that did not pass, or when it still says
- * "running" on disk but no Ellery is running it (it was closed mid-plan). Only a caller that knows
+ * "running" on disk but no Noctis is running it (it was closed mid-plan). Only a caller that knows
  * which plans are live (`isLive`) can tell the second case; without it a running plan is left alone.
  */
 export function canResume(p: PlanRecord, isLive?: (planId: string) => boolean): boolean {
@@ -238,16 +238,6 @@ export function canResume(p: PlanRecord, isLive?: (planId: string) => boolean): 
  * resumes from its own work rather than starting over. Combining parts are dropped; a new one is
  * added if the parts still conflict.
  */
-function stoppedProcess(pid: number | undefined): boolean {
-  if (!pid || !Number.isSafeInteger(pid) || pid < 1) return false;
-  try {
-    process.kill(pid, 0);
-    return false;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === 'ESRCH';
-  }
-}
-
 async function resumed(repo: string, p: PlanRecord): Promise<PlanRecord> {
   const subtasks: PlannedSubtask[] = [];
   const store = new RunStore(repo);
@@ -305,7 +295,7 @@ export function filesOverlap(a: string[] = [], b: string[] = []): boolean {
 export function subtaskPrompt(st: Subtask, plan: Pick<PlanRecord, 'request' | 'text' | 'subtasks'>, memory: string, handoff = ''): string {
   const others = plan.subtasks.filter((o) => o.id !== st.id && !(o as PlannedSubtask).combine);
   const deps = plan.subtasks.filter((o) => st.dependsOn?.includes(o.id));
-  const lines = [st.prompt, '', "Context from Ellery's manager:", `- The person asked: ${plan.request.slice(0, 600)}`];
+  const lines = [st.prompt, '', "Context from Noctis's manager:", `- The person asked: ${plan.request.slice(0, 600)}`];
   if (others.length) {
     lines.push(`- This is one part of a plan (${plan.text.slice(0, 200)}). Other agents handle: ${others.map((o) => `${o.title}${o.files?.length ? ` [${o.files.join(', ')}]` : ''}`).join('; ')}. Do not change their files.`);
   }
@@ -409,11 +399,11 @@ export function planReport(plan: PlanRecord): string {
     lines.push(`Spent ${money(plan.usage.costUsd) || '$0'}${plan.limitUsd ? ` of ${money(plan.limitUsd)}` : ''}${tok || plan.limitTokens ? ` · ${tok.toLocaleString('en-US')}${plan.limitTokens ? ` of ${plan.limitTokens.toLocaleString('en-US')}` : ''} tokens` : ''}.`);
   }
   if (plan.stopped) lines.push(`Stopped early: ${plan.stopped}`);
-  if (plan.waiting) lines.push(`Out of usage: ${plan.waitUntil ? `try again after ${when(plan.waitUntil)}, when the first agent resets` : 'try again when an agent\'s usage resets (kaizen usage)'}.`);
+  if (plan.waiting) lines.push(`Out of usage: ${plan.waitUntil ? `try again after ${when(plan.waitUntil)}, when the first agent resets` : 'try again when an agent\'s usage resets (noctis usage)'}.`);
   if (combine?.status === 'passed') lines.push('The parts conflicted, so one more part combined them; keeping merges that.');
-  if (plan.drafts) lines.push(`${plan.drafts} draft${plan.drafts > 1 ? 's' : ''} wait for your approval; nothing was sent. Review them in Drafts, or: kaizen drafts`);
+  if (plan.drafts) lines.push(`${plan.drafts} draft${plan.drafts > 1 ? 's' : ''} wait for your approval; nothing was sent. Review them in Drafts, or: noctis drafts`);
   if (ok > reviewed) lines.push(`/keep to merge the verified parts, /drop to discard them.`);
-  else if (ok) lines.push('Outputs are in each part\'s scratch folder (kaizen show <run>).');
+  else if (ok) lines.push('Outputs are in each part\'s scratch folder (noctis show <run>).');
   return lines.join('\n');
 }
 
@@ -499,11 +489,11 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
   if (offload) emit({ type: 'recover', id: '', action: 'pressure', note: offload });
   const guard = startGuard({
     onStop: () => {
-      plan.stopped ??= 'stopped with ellery stop';
+      plan.stopped ??= 'stopped with noctis stop';
       emit({ type: 'recover', id: '', action: 'stopped', note: 'Stop asked for: every running part is stopping now.' });
       for (const c of controllers.values()) c.abort();
     },
-    onPressure: (p, freeGb) => p !== 'ok' && emit({ type: 'recover', id: '', action: 'pressure', note: `Memory is ${p} (${freeGb} GB free): ${p === 'tight' ? 'no new part starts until there is room' : 'pausing the newest part'}.${o.nodes?.length ? ' Linked machines take the next parts.' : ' To run more at once, link another computer over Wi-Fi or a cable (ellery link) or a hosted server (deploy/README.md).'}` }),
+    onPressure: (p, freeGb) => p !== 'ok' && emit({ type: 'recover', id: '', action: 'pressure', note: `Memory is ${p} (${freeGb} GB free): ${p === 'tight' ? 'no new part starts until there is room' : 'pausing the newest part'}.${o.nodes?.length ? ' Linked machines take the next parts.' : ' To run more at once, link another computer over Wi-Fi or a cable (noctis link) or a hosted server (deploy/README.md).'}` }),
     onCritical: () => {
       // Pause the newest part on this machine, never the last one: it goes back in the queue.
       // Parts already pausing are on their way out: count and pick among the rest.
@@ -522,7 +512,7 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
     `The person asked: ${o.request.slice(0, 800)}`,
     `Plan: ${plan.text}`,
     ...plan.subtasks.map((s) => `- ${s.id}: ${s.title}${s.harness ? ` (${s.harness})` : ''}`),
-    o.config.verify ? `Ellery runs \`${o.config.verify}\` in each part's checkout; a part whose run fails does not pass, whoever owns the failing file, so never tell an agent to leave the check broken.` : '',
+    o.config.verify ? `Noctis runs \`${o.config.verify}\` in each part's checkout; a part whose run fails does not pass, whoever owns the failing file, so never tell an agent to leave the check broken.` : '',
   ].filter(Boolean).join('\n');
   const ask = await startAskServer(async (question, subtaskId) => {
     // The agent answering a question the person sent it from the office: pass it on, no manager call.
@@ -1017,6 +1007,7 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
   };
 
   const schedule = async () => {
+    await guard.ready;
     while (plan.subtasks.some((s) => !done(s))) {
       if (o.signal?.aborted || overBudget() || guard.stopped) {
         const why = o.signal?.aborted || guard.stopped ? 'stopped' : overDollars() ? 'budget used up' : 'token budget used up';

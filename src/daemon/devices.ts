@@ -7,7 +7,7 @@ import { kaizenHome } from '../core/ledger.js';
 import type { PushSubscriptionJSON } from './push.js';
 
 /**
- * Paired phones. `kaizen serve` (or the app) makes a one-time pairing code; the phone trades it
+ * Paired phones. `noctis serve` (or the app) makes a one-time pairing code; the phone trades it
  * once for its own device token, which it keeps and sends as a bearer header. The hub stores only a
  * hash of each token, so `devices.json` leaking does not let anyone in. Revoking a device ends it.
  */

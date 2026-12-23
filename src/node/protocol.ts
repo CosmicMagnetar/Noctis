@@ -4,8 +4,8 @@ import type { NodeAbilities } from './abilities.js';
 import type { Tunnel } from './tunnel.js';
 
 /**
- * Ellery nodes: any machine running `kaizen serve` (a VPS on Hostinger, a Windows PC, a second Mac)
- * can take plan parts from another Ellery. The machine that holds the conversation stays the
+ * Noctis nodes: any machine running `noctis serve` (a VPS on Hostinger, a Windows PC, a second Mac)
+ * can take plan parts from another Noctis. The machine that holds the conversation stays the
  * manager; nodes only run parts with their own agents and logins, and code moves as git bundles,
  * so no shared GitHub remote is needed. Every route sits behind the node's bearer token.
  */
@@ -28,7 +28,7 @@ export interface NodeRunRequest {
   base: string;
   harness?: HarnessId;
   readOnly?: boolean;
-  /** The requesting Ellery's verify command; its own verify of the result is the one that counts. */
+  /** The requesting Noctis's verify command; its own verify of the result is the one that counts. */
   verify?: string;
   skills?: string[];
   title?: string;

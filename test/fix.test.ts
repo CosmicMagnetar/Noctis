@@ -102,7 +102,7 @@ test('a part whose branch moved after the fix started is not overwritten', async
   assert.match((out as { why: string }).why, /moved since the fix started/);
 });
 
-test('/resume plan-…: names one plan; a plan marked running resumes only when no Ellery runs it', () => {
+test('/resume plan-…: names one plan; a plan marked running resumes only when no Noctis runs it', () => {
   assert.equal(resumeTarget('/resume plan-20261209-ab'), 'plan-20261209-ab');
   assert.equal(resumeTarget('/resume'), undefined);
   assert.ok(isResume('/resume plan-x1'));

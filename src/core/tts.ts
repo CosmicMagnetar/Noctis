@@ -146,7 +146,7 @@ export async function detectEngines(deps: TtsDeps = {}): Promise<EngineInfo[]> {
   const list: EngineInfo[] = [
     { id: 'qwen-tts', label: 'Qwen3-TTS VoiceDesign (local, expressive)', local: true, available: qwen, emotion: true, note: qwen ? qwenUrl : 'Run Qwen3-TTS VoiceDesign in vLLM-Omni and set QWEN_TTS_URL to its local address.' },
     { id: 'chatterbox', label: 'Chatterbox (local, emotion)', local: true, available: chatter, emotion: true, note: chatter ? chatterboxUrl(env) : 'start a Chatterbox TTS server, or set CHATTERBOX_URL' },
-    { id: 'kokoro', label: 'Kokoro 82M (local)', local: true, available: kokoroServer || kokoroJs, emotion: false, note: kokoroServer ? kokoroUrl(env) : kokoroJs ? 'kokoro-js' : 'npm i kokoro-js in Ellery\'s folder, or run Kokoro-FastAPI (KOKORO_URL)' },
+    { id: 'kokoro', label: 'Kokoro 82M (local)', local: true, available: kokoroServer || kokoroJs, emotion: false, note: kokoroServer ? kokoroUrl(env) : kokoroJs ? 'kokoro-js' : 'npm i kokoro-js in Noctis\'s folder, or run Kokoro-FastAPI (KOKORO_URL)' },
     { id: 'elevenlabs', label: 'ElevenLabs', local: false, available: Boolean(env[HOSTED.elevenlabs]), emotion: true, keyEnv: HOSTED.elevenlabs },
     { id: 'hume', label: 'Hume Octave', local: false, available: Boolean(env[HOSTED.hume]), emotion: true, keyEnv: HOSTED.hume },
     { id: 'openai', label: 'OpenAI TTS', local: false, available: Boolean(env[HOSTED.openai]), emotion: true, keyEnv: HOSTED.openai },

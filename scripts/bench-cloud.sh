@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Run the Ellery bench on a cloud machine (a Codespace) instead of your own computer.
+# Run the Noctis bench on a cloud machine (a Codespace) instead of your own computer.
 #
-#   bash scripts/bench-cloud.sh          the 15-run smoke test: 5 tasks, Claude alone, Codex alone, Ellery
+#   bash scripts/bench-cloud.sh          the 15-run smoke test: 5 tasks, Claude alone, Codex alone, Noctis
 #   bash scripts/bench-cloud.sh --full   all 40 tasks once each (about 120 runs; spread it over days)
 #
 # It checks both agents are signed in first and asks before spending any usage.

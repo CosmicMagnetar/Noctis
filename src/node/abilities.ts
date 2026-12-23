@@ -23,7 +23,7 @@ export interface NodeAbilities {
   /** Installed app names, sorted, at most APP_LIMIT. */
   apps: string[];
   computerUse: ComputerUseTool[];
-  /** Local models this machine tested (kaizen local), by name. */
+  /** Local models this machine tested (noctis local), by name. */
   localModels: string[];
   /** Connector names set up on this machine. */
   connectors: string[];

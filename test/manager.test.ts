@@ -16,7 +16,7 @@ import { decidePlan, subtaskPrompt } from '../src/core/orchestrate.js';
 import { availableManager, awaitingManager, managerTurn, type ManagerEvent } from '../src/core/turn.js';
 import { handleRpc } from '../src/daemon/mcp.js';
 
-// These tests are about the manager itself; test/adapt.test.ts covers when Ellery skips it.
+// These tests are about the manager itself; test/adapt.test.ts covers when Noctis skips it.
 process.env.KAIZEN_ADAPT ??= 'off';
 
 const FAKE_BIN = resolve(process.cwd(), 'test', 'fixtures', 'bin');

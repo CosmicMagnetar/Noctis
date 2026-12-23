@@ -15,7 +15,7 @@
   }
   function machine(name, os, up, r, extra, remove) {
     return `<li class="d-card"><div class="d-head"><span class="status ${up ? 'good' : 'bad'}"></span><b>${esc(name)}</b><small>${esc(OS[os] || os || '')}</small>${remove ? `<button type="button" class="text-btn" data-unlink="${esc(remove)}">Unlink</button>` : ''}</div>
-      ${r ? meter('CPU', r.cpuPct, `${r.cpuPct}% of ${r.cores} cores`) + meter('Memory', 100 * (1 - r.freeGb / r.memGb), `${r.freeGb} of ${r.memGb} GB free`) + (r.gpu ? `<p class="note">${esc(r.gpu)}</p>` : '') : `<p class="note">${up ? 'Its Ellery is older and does not report what it has free.' : 'Not answering. It may be asleep or on another network.'}</p>`}
+      ${r ? meter('CPU', r.cpuPct, `${r.cpuPct}% of ${r.cores} cores`) + meter('Memory', 100 * (1 - r.freeGb / r.memGb), `${r.freeGb} of ${r.memGb} GB free`) + (r.gpu ? `<p class="note">${esc(r.gpu)}</p>` : '') : `<p class="note">${up ? 'Its Noctis is older and does not report what it has free.' : 'Not answering. It may be asleep or on another network.'}</p>`}
       ${extra ? `<p class="note">${esc(extra)}</p>` : ''}</li>`;
   }
   function render() {
@@ -27,13 +27,13 @@
       <section><h3>Your pool</h3><ul class="d-grid">${machine('This computer', data.self.platform, true, data.self.resources)}${data.nodes.map((n) => machine(n.name, n.platform, n.up, n.resources, [n.harnesses.length ? 'Agents: ' + n.harnesses.join(', ') : '', n.models.length ? 'Models: ' + n.models.join(', ') : '', n.paired ? 'Paired on this network' : ''].filter(Boolean).join(' · '), n.name)).join('')}</ul>
       <p class="note">When this computer is busy, Kai sends parts to the machine with the most room. Results are checked here before you keep them.</p></section>
       <section><h3>Add a machine, no cable</h3>
-        <p class="note">On the other computer (Mac, Windows or Linux, same Wi-Fi or network), open Ellery and press Share, or run <code>kaizen share</code>. Then find it here and type its code.</p>
+        <p class="note">On the other computer (Mac, Windows or Linux, same Wi-Fi or network), open Noctis and press Share, or run <code>noctis share</code>. Then find it here and type its code.</p>
         <button type="button" class="btn" data-find ${finding ? 'disabled' : ''}>${finding ? 'Looking…' : 'Find machines'}</button>
         ${found ? (found.length ? `<ul class="d-found">${found.map((f, i) => `<li><form data-pair="${i}"><b>${esc(f.name)}</b><small>${esc(OS[f.platform] || f.platform)} · ${esc(f.host)}</small>${f.linked ? '<span class="pill passed">linked</span>' : f.pairing ? `<input name="code" required maxlength="13" autocomplete="off" spellcheck="false" placeholder="Code" aria-label="Code shown on ${esc(f.name)}"><button class="btn primary">Pair</button>` : '<span class="note">press Share on it to show a code</span>'}</form></li>`).join('')}</ul>` : '<p class="note">None found. Check both are on the same network and that the other one is sharing.</p>') : ''}
         <p class="form-error" id="devices-error" role="alert"></p></section>
       <section><h3>Share this computer</h3>
         ${s.on ? `<p class="d-code" aria-label="Pairing code">${s.code ? esc(s.code) : 'No code showing'}</p><p class="note">${s.code ? `One use, ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left. ` : ''}Encrypted on your network, port ${s.port}.</p><div class="d-row"><button type="button" class="btn" data-share="on">New code</button><button type="button" class="btn" data-share="off">Stop sharing</button></div>`
-          : '<p class="note">Let your other Ellery run parts here. A machine you pair can run agents on this computer with the logins they already have.</p><button type="button" class="btn primary" data-share="on">Share this computer</button>'}
+          : '<p class="note">Let your other Noctis run parts here. A machine you pair can run agents on this computer with the logins they already have.</p><button type="button" class="btn primary" data-share="on">Share this computer</button>'}
         ${s.hubs.length ? `<ul class="d-hubs">${s.hubs.map((h) => `<li><b>${esc(h.name)}</b><small>since ${esc(new Date(h.at).toLocaleDateString())}</small><button type="button" class="text-btn" data-revoke="${esc(h.id)}">Remove</button></li>`).join('')}</ul>` : ''}</section>`;
   }
   async function load() {

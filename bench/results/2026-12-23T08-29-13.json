@@ -1,0 +1,225 @@
+{
+  "startedAt": "2026-12-23T08:29:13.783Z",
+  "endedAt": "2026-12-23T08:42:21.245Z",
+  "dryRun": false,
+  "k": 1,
+  "retries": 1,
+  "tasks": [
+    "cart-pricing",
+    "csv-quotes",
+    "fizzbuzz",
+    "slugify",
+    "todo-priority"
+  ],
+  "configs": [
+    {
+      "id": "single:claude",
+      "label": "claude alone",
+      "mode": "single",
+      "harness": "claude"
+    },
+    {
+      "id": "single:codex",
+      "label": "codex alone",
+      "mode": "single",
+      "harness": "codex"
+    },
+    {
+      "id": "kaizen",
+      "label": "Noctis (rule router)",
+      "mode": "manager"
+    }
+  ],
+  "trials": [
+    {
+      "task": "cart-pricing",
+      "config": "single:claude",
+      "trial": 1,
+      "passed": false,
+      "heldOut": false,
+      "costUsd": 0.3635638,
+      "tokens": 39136,
+      "ms": 26903,
+      "runs": 1,
+      "harness": "claude",
+      "note": "passed its own verify, failed the hidden grading"
+    },
+    {
+      "task": "cart-pricing",
+      "config": "single:codex",
+      "trial": 1,
+      "passed": false,
+      "heldOut": false,
+      "costUsd": 0,
+      "tokens": 126182,
+      "ms": 50997,
+      "runs": 1,
+      "harness": "codex",
+      "note": "passed its own verify, failed the hidden grading"
+    },
+    {
+      "task": "cart-pricing",
+      "config": "kaizen",
+      "trial": 1,
+      "passed": false,
+      "heldOut": false,
+      "costUsd": 0.3777152,
+      "tokens": 40490,
+      "ms": 45775,
+      "runs": 1,
+      "harness": "claude",
+      "note": "passed its own verify, failed the hidden grading"
+    },
+    {
+      "task": "csv-quotes",
+      "config": "single:claude",
+      "trial": 1,
+      "passed": true,
+      "heldOut": true,
+      "costUsd": 0.35642900000000005,
+      "tokens": 38609,
+      "ms": 33238,
+      "runs": 1,
+      "harness": "claude"
+    },
+    {
+      "task": "csv-quotes",
+      "config": "single:codex",
+      "trial": 1,
+      "passed": true,
+      "heldOut": true,
+      "costUsd": 0,
+      "tokens": 146423,
+      "ms": 364506,
+      "runs": 1,
+      "harness": "codex"
+    },
+    {
+      "task": "csv-quotes",
+      "config": "kaizen",
+      "trial": 1,
+      "passed": true,
+      "heldOut": true,
+      "costUsd": 0,
+      "tokens": 179455,
+      "ms": 53709,
+      "runs": 1,
+      "harness": "codex"
+    },
+    {
+      "task": "fizzbuzz",
+      "config": "single:claude",
+      "trial": 1,
+      "passed": true,
+      "heldOut": true,
+      "costUsd": 0.3166736,
+      "tokens": 35916,
+      "ms": 14223,
+      "runs": 1,
+      "harness": "claude"
+    },
+    {
+      "task": "fizzbuzz",
+      "config": "single:codex",
+      "trial": 1,
+      "passed": false,
+      "costUsd": 0,
+      "tokens": 66873,
+      "ms": 15387,
+      "runs": 1,
+      "harness": "codex",
+      "note": "failed"
+    },
+    {
+      "task": "fizzbuzz",
+      "config": "kaizen",
+      "trial": 1,
+      "passed": true,
+      "heldOut": true,
+      "costUsd": 0.34491380000000005,
+      "tokens": 37706,
+      "ms": 22425,
+      "runs": 1,
+      "harness": "claude"
+    },
+    {
+      "task": "slugify",
+      "config": "single:claude",
+      "trial": 1,
+      "passed": true,
+      "heldOut": true,
+      "costUsd": 0.3178786,
+      "tokens": 36140,
+      "ms": 14218,
+      "runs": 1,
+      "harness": "claude"
+    },
+    {
+      "task": "slugify",
+      "config": "single:codex",
+      "trial": 1,
+      "passed": true,
+      "heldOut": true,
+      "costUsd": 0,
+      "tokens": 103214,
+      "ms": 28905,
+      "runs": 1,
+      "harness": "codex"
+    },
+    {
+      "task": "slugify",
+      "config": "kaizen",
+      "trial": 1,
+      "passed": true,
+      "heldOut": true,
+      "costUsd": 0.34416680000000005,
+      "tokens": 37711,
+      "ms": 23191,
+      "runs": 1,
+      "harness": "claude"
+    },
+    {
+      "task": "todo-priority",
+      "config": "single:claude",
+      "trial": 1,
+      "passed": true,
+      "heldOut": true,
+      "costUsd": 0.3849356,
+      "tokens": 40514,
+      "ms": 27615,
+      "runs": 1,
+      "harness": "claude"
+    },
+    {
+      "task": "todo-priority",
+      "config": "single:codex",
+      "trial": 1,
+      "passed": true,
+      "heldOut": true,
+      "costUsd": 0,
+      "tokens": 125227,
+      "ms": 35173,
+      "runs": 1,
+      "harness": "codex"
+    },
+    {
+      "task": "todo-priority",
+      "config": "kaizen",
+      "trial": 1,
+      "passed": true,
+      "heldOut": true,
+      "costUsd": 0.3443538,
+      "tokens": 38266,
+      "ms": 30199,
+      "runs": 1,
+      "harness": "claude"
+    }
+  ],
+  "learner": {
+    "rows": {
+      "implement": 0,
+      "debug": 0
+    },
+    "minRows": 30
+  }
+}

@@ -91,7 +91,7 @@ export async function directConversation(session: AgentSession, input: AsyncIter
 }
 
 export async function runDirect(repo: string, harness: HarnessId, options: { model?: string; effort?: Effort; resume?: string }): Promise<number> {
-  if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('Run ellery with in an interactive terminal.');
+  if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('Run noctis with in an interactive terminal.');
   const session = await openDirectSession(repo, harness, options);
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
   terminal.once('SIGINT', () => terminal.close());

@@ -67,17 +67,17 @@ The **Verified by** column names the automated coverage for each feature. **Not 
 
 ## llama.cpp: status
 
-The backend talks to `llama-server` over its OpenAI-compatible API and can manage its lifecycle (`ellery local serve`). All of it is tested against a stand-in that implements the same flags and endpoints (`/health` answering 503 while loading, `/v1/models`, `/v1/chat/completions` with tool calls, JSON mode and log-probabilities).
+The backend talks to `llama-server` over its OpenAI-compatible API and can manage its lifecycle (`noctis local serve`). All of it is tested against a stand-in that implements the same flags and endpoints (`/health` answering 503 while loading, `/v1/models`, `/v1/chat/completions` with tool calls, JSON mode and log-probabilities).
 
 **Live inference pending.** `llama-server` was absent from PATH. The Qwen2.5-0.5B-Instruct Q4_K_M GGUF is present at `~/models/qwen2.5-0.5b-instruct-q4_k_m.gguf` (469 MB). Ellery has previously read its header as 630M, Q4_K_M, qwen2, and 32K context.
 
 ```bash
-ellery local models
-ellery local serve qwen2.5-0.5b --port 8080
+noctis local models
+noctis local serve qwen2.5-0.5b --port 8080
 # From a second terminal, with provider keys unset
-ellery local test
-ellery local route "Fix the typo in the README"
-ellery local plan "Fix the typo in the README"
+noctis local test
+noctis local route "Fix the typo in the README"
+noctis local plan "Fix the typo in the README"
 ```
 
 The Windows launcher spawns `llama-server.exe` directly. Folder rules, including `%LOCALAPPDATA%\llama.cpp`, have unit coverage. Live runs on Windows and Linux remain pending.
@@ -90,7 +90,7 @@ Set `--votes` to a positive odd number, `--budget` in USD, and `--latency-ms` in
 
 ## Adaptive harness benchmark
 
-`ellery bench --cascade [--k 10]` scores five strategies on 144 labelled decisions (48 tasks × task kind, local or cloud, difficulty) in `bench/decisions/decisions.json`. Simulated models: small is right 92% / 78% / 55% of the time on light / medium / hard items at no cost and 250 ms a call; big is right 99% / 97% / 93% at $3 / $15 per million tokens and 1.2 s a call. Wrong answers are correlated (usually the same wrong label), as in real models.
+`noctis bench --cascade [--k 10]` scores five strategies on 144 labelled decisions (48 tasks × task kind, local or cloud, difficulty) in `bench/decisions/decisions.json`. Simulated models: small is right 92% / 78% / 55% of the time on light / medium / hard items at no cost and 250 ms a call; big is right 99% / 97% / 93% at $3 / $15 per million tokens and 1.2 s a call. Wrong answers are correlated (usually the same wrong label), as in real models.
 
 Results reproduced with 10 seeds (reference report `bench/results/cascade-simulated-2026-12-02T11-45-37-916Z.json`):
 

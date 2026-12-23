@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { inFolder, type Backend } from '../src/core/chat.js';
 import { verifyEnv } from '../src/core/verify.js';
 
-test('verify puts the Node that runs Ellery first on PATH (an old nvm Node must not run the checks)', () => {
+test('verify puts the Node that runs Noctis first on PATH (an old nvm Node must not run the checks)', () => {
   const env = verifyEnv({ PATH: ['/old/nvm/v16/bin', '/usr/bin'].join(delimiter) }, '/opt/node22/bin/node');
   assert.equal(env.PATH!.split(delimiter)[0], '/opt/node22/bin');
 });

@@ -25,12 +25,12 @@ test('guard: memory pressure by absolute and relative free memory', () => {
   assert.equal(pressureOf(6 * GB, 128 * GB), 'ok', 'a big machine is not held back');
 });
 
-test('guard: tight memory allows one part; critical twice pauses; ellery stop stops', async () => {
+test('guard: tight memory allows one part; critical twice pauses; noctis stop stops', async () => {
   let free = 0.7 * GB;
   let critical = 0;
   let stopped = 0;
   const g = startGuard({ intervalMs: 10, total: 8 * GB, free: async () => free, onCritical: () => critical++, onStop: () => stopped++ });
-  await new Promise((r) => setTimeout(r, 30));
+  await g.ready;
   assert.equal(g.pressure, 'tight');
   assert.equal(g.allowed(2, 0), true);
   assert.equal(g.allowed(2, 1), false);
@@ -47,5 +47,29 @@ test('guard: tight memory allows one part; critical twice pauses; ellery stop st
 test('offload hint only when parts wait and no machine is linked', () => {
   assert.equal(offloadHint(2, 3, 0), undefined);
   assert.equal(offloadHint(5, 3, 1), undefined);
-  assert.match(offloadHint(5, 3, 0) ?? '', /2 wait.*ellery link/);
+  assert.match(offloadHint(5, 3, 0) ?? '', /2 wait.*noctis link/);
+});
+
+test('guard: a slow probe cannot overlap or change pressure after close', async () => {
+  let finish!: (bytes: number) => void;
+  const probe = new Promise<number>((resolve) => { finish = resolve; });
+  let calls = 0;
+  const g = startGuard({ intervalMs: 5, free: () => { calls++; return probe; } });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  g.close();
+  finish(0);
+  await g.ready;
+  assert.equal(calls, 1);
+  assert.equal(g.pressure, 'ok');
+});
+
+test('guard: a failed memory probe does not lift the limit', async () => {
+  let fail = false;
+  const g = startGuard({ intervalMs: 5, total: 8 * GB, free: async () => { if (fail) throw new Error('no reading'); return 0.9 * GB; } });
+  await g.ready;
+  assert.equal(g.pressure, 'tight');
+  fail = true;
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(g.pressure, 'tight');
+  g.close();
 });

@@ -1,7 +1,7 @@
 {
   "name": "kaizen",
   "version": "0.1.0",
-  "description": "Hand tasks to Kaizen's manager and see every agent's fuel from inside your harness.",
-  "author": "Kaizen",
-  "panel": { "title": "Kaizen", "entry": "panel/index.html" }
+  "description": "Hand tasks to Noctis's manager and see every agent's fuel from inside your harness.",
+  "author": "Noctis",
+  "panel": { "title": "Noctis", "entry": "panel/index.html" }
 }

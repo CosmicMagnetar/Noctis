@@ -5,7 +5,7 @@ import type { McpSpec } from '../adapters/types.js';
 
 /**
  * The local endpoint behind `ask_manager`. Bound to 127.0.0.1 on a random port with a random
- * token for one orchestration, so only the agents Ellery started can reach it.
+ * token for one orchestration, so only the agents Noctis started can reach it.
  */
 export interface AskServer {
   url: string;

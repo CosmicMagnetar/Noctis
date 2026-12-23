@@ -6,7 +6,7 @@ import { redactSecrets } from './doctor.js';
 
 /**
  * Every manager decision and how it turned out, one JSON line each, in .kaizen/manager-log.jsonl.
- * It stays on this machine and out of git. It is the training set for Lloyd, Ellery's own manager
+ * It stays on this machine and out of git. It is the training set for Lloyd, Noctis's own manager
  * model: the strong model's decisions are the targets, and whether the plan's parts passed says
  * which decisions were good. Set "manager": { "log": false } in .kaizen/config.json to turn it off.
  */
@@ -55,14 +55,16 @@ export function logFile(repo: string): string {
   return join(kaizenDir(repo), 'manager-log.jsonl');
 }
 
-/** Make sure a scratch path under .kaizen/ never ends up in git. */
-export async function ignoreInKaizen(repo: string, entry: string): Promise<void> {
+/** Make sure scratch paths under .kaizen/ never end up in git. The ignore file hides itself too. */
+export async function ignoreInKaizen(repo: string, ...entries: string[]): Promise<void> {
   const dir = kaizenDir(repo);
   await mkdir(dir, { recursive: true });
   const file = join(dir, '.gitignore');
   const have = existsSync(file) ? await readFile(file, 'utf8') : '';
-  if (have.split('\n').includes(entry)) return;
-  await writeFile(file, `${have}${have && !have.endsWith('\n') ? '\n' : ''}${entry}\n`);
+  const lines = have.split('\n');
+  const missing = ['.gitignore', ...entries].filter((e) => !lines.includes(e));
+  if (!missing.length) return;
+  await writeFile(file, `${have}${have && !have.endsWith('\n') ? '\n' : ''}${missing.join('\n')}\n`);
 }
 
 /** Credentials and emails never reach the log, whatever the person or an agent pasted. */

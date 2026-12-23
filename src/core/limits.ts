@@ -5,7 +5,7 @@ export function accountUnavailable(text: string): boolean {
 }
 
 export function providerUnavailable(text: string): boolean {
-  return accountUnavailable(text) || /\b(?:(?:api error:|answered)\s*50[234]|overloaded_error|service unavailable|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|spawn [^\n]* ENOENT|fetch failed)\b/i.test(text);
+  return accountUnavailable(text) || /\b(?:(?:api error:|answered)\s*50[234]|overloaded_error|service unavailable|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|spawn [^\n]* ENOENT|fetch failed|no connection to \w+)\b/i.test(text);
 }
 
 /**
@@ -67,6 +67,8 @@ export function handoffLimit(summary: string | undefined, now = Date.now()): Omi
 }
 
 const LEFT_HEADING = /^\s*(?:[-*]\s+)?(#+\s*|\*\*)?(left to do|still to do|not (?:yet )?(?:done|finished)(?: yet)?|remaining(?: work| tasks)?|to ?do next|what'?s left|unfinished|left)\b\s*(?:\*\*)?\s*([:—–]|\s-\s)?\s*(.*)$/i;
+/** An offer, not work the task still needs: "add them if you allow test changes", "Optional: more tests". */
+const OPTIONAL = /\b(?:optional(?:ly)?|nice to have|out of scope|not (?:asked for|requested|in scope)|if you (?:want|wish|like|prefer|allow|need)|you (?:may|might|could) (?:also )?(?:want|add|consider))\b/i;
 const NOTHING = /^(?:[-*•]\s*|\d+[.)]\s*)?(?:none|nothing|n\/a|all done|no (?:open |remaining |known )?(?:items|work|tasks|issues|follow-?ups)|nothing (?:left|remaining))?\b\W*$|^(?:[-*•]\s*)?(?:none|nothing)\b/i;
 
 /** "I stopped this part without finishing it": said by the agent about itself, not about the code. */
@@ -89,7 +91,7 @@ export function unfinished(summary: string | undefined): boolean {
     // "Left the file as is" is a sentence, not a heading: a heading has markup, a separator, or nothing after it.
     if (!markup && !sep && (rest || word!.toLowerCase() === 'left')) continue;
     if (rest) {
-      if (!NOTHING.test(rest)) return true;
+      if (!NOTHING.test(rest) && !OPTIONAL.test(rest)) return true;
       continue;
     }
     // The items under the heading, up to a blank line after them or the next heading.
@@ -98,7 +100,7 @@ export function unfinished(summary: string | undefined): boolean {
       const l = lines[j]!.trim();
       if (!l) { if (seen) break; continue; }
       if (/^(?:#+\s|\*\*[^*]+\*\*)/.test(l)) break;
-      if (!NOTHING.test(l)) return true;
+      if (!NOTHING.test(l) && !OPTIONAL.test(l)) return true;
       seen = true;
     }
   }

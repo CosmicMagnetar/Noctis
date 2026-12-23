@@ -8,7 +8,7 @@ import { logFile, type LogEntry, type PartFeatures } from './log.js';
 import type { HarnessId, TaskKind } from './types.js';
 
 /**
- * The learning router: Ellery learns which agent to start a part with from its own verified results.
+ * The learning router: Noctis learns which agent to start a part with from its own verified results.
  *
  * The cheapest approach the research supports: a k-nearest-neighbour estimate over part features
  * (a tuned kNN matches commercial routers), per agent, turned into an order by Thompson sampling,
@@ -378,10 +378,10 @@ export async function loadLearner(config?: Pick<KaizenConfig, 'learn'>, extra: s
   return Learner.fromParts(await loadParts(extra), opts);
 }
 
-/** What `kaizen learn` prints. */
+/** What `noctis learn` prints. */
 export function learnReport(l: Learner): string {
   const stats = l.stats();
-  if (!stats.length) return `Nothing learned yet. Ellery learns from finished manager parts (.kaizen/manager-log.jsonl) and starts reordering agents for a task kind after ${l.opts.minRows} labelled parts of it.`;
+  if (!stats.length) return `Nothing learned yet. Noctis learns from finished manager parts (.kaizen/manager-log.jsonl) and starts reordering agents for a task kind after ${l.opts.minRows} labelled parts of it.`;
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const lines: string[] = [];
   for (const k of stats) {
@@ -406,7 +406,7 @@ function similarity(a: Set<string>, b: Set<string>): number {
 }
 
 /**
- * The verified record Kai sees when it plans: per agent, how often its parts passed Ellery's own
+ * The verified record Kai sees when it plans: per agent, how often its parts passed Noctis's own
  * check, what they cost and whether the person kept them; then the past parts most like this
  * request and how each went. Stats in context beat routing by reputation (Agent-as-a-Router: +15%
  * relative). It travels with the message, not the system prompt, so the prompt cache holds.
@@ -433,7 +433,7 @@ export function routingHistory(parts: LabelledPart[], request: string, o: { simi
   const agents = [...by].filter(([, a]) => a.tries >= min).sort((x, y) => y[1].passed / y[1].tries - x[1].passed / x[1].tries);
   const lines: string[] = [];
   if (agents.length) {
-    lines.push('Verified record per agent (Ellery\'s own tests and reviews, not the agent\'s claim):');
+    lines.push('Verified record per agent (Noctis\'s own tests and reviews, not the agent\'s claim):');
     for (const [h, a] of agents) {
       const [lo, hi] = wilson(a.passed, a.tries);
       lines.push(`- ${h}: ${a.passed}/${a.tries} passed (${Math.round(lo * 100)}-${Math.round(hi * 100)}%)${a.costN ? `, about $${(a.cost / a.costN).toFixed(2)} a try` : ''}${a.kept || a.dropped ? `, the person kept ${a.kept} and dropped ${a.dropped}` : ''}`);

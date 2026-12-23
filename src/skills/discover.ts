@@ -7,7 +7,7 @@ import { parseFrontmatter } from './store.js';
 
 /**
  * The skills, slash commands, prompts, subagents and MCP servers the person already set up for
- * Claude Code and Codex, found where those tools look for them, so Ellery can offer the same ones:
+ * Claude Code and Codex, found where those tools look for them, so Noctis can offer the same ones:
  * in the "/" menu, in a part's prompt, and as MCP servers for agents that lack them.
  *
  * Claude Code: ~/.claude/skills, <repo>/.claude/skills, ~/.claude/commands, <repo>/.claude/commands
@@ -38,6 +38,8 @@ export interface FoundSkill {
   file: string;
   /** Usage hint from the frontmatter ("argument-hint"). */
   hint?: string;
+  /** "disable-model-invocation: true": only the person starts it, so Kai is not told about it. */
+  manualOnly?: boolean;
 }
 
 export interface FoundMcp {
@@ -131,7 +133,7 @@ async function readSkills(root: string, depth: number, base: Omit<FoundSkill, 'n
     const fm = parseFrontmatter(raw) ?? {};
     const name = oneLine(fm.name, 64) || basename(dir);
     if (!/^[\w.:-]+$/.test(name)) continue;
-    out.push({ ...base, kind: 'skill', name: `${prefix}${name}`, description: oneLine(fm.description) || firstLine(raw), file, ...(fm['argument-hint'] ? { hint: oneLine(fm['argument-hint'], 80) } : {}) });
+    out.push({ ...base, kind: 'skill', name: `${prefix}${name}`, description: oneLine(fm.description) || firstLine(raw), file, ...(fm['disable-model-invocation'] === 'true' ? { manualOnly: true } : {}), ...(fm['argument-hint'] ? { hint: oneLine(fm['argument-hint'], 80) } : {}) });
   }
   return out;
 }
@@ -143,7 +145,7 @@ async function readMd(dir: string, deep: boolean, kind: FoundSkill['kind'], base
     const fm = parseFrontmatter(raw) ?? {};
     const name = kind === 'agent' ? oneLine(fm.name, 64) || rel : rel;
     if (!/^[\w.:-]+$/.test(name)) continue;
-    out.push({ ...base, kind, name: `${prefix}${name}`, description: oneLine(fm.description) || firstLine(raw), file, ...(fm['argument-hint'] ? { hint: oneLine(fm['argument-hint'], 80) } : {}) });
+    out.push({ ...base, kind, name: `${prefix}${name}`, description: oneLine(fm.description) || firstLine(raw), file, ...(fm['disable-model-invocation'] === 'true' ? { manualOnly: true } : {}), ...(fm['argument-hint'] ? { hint: oneLine(fm['argument-hint'], 80) } : {}) });
   }
   return out;
 }
@@ -462,8 +464,8 @@ export async function skillsForPart(prompt: string, harness: string, names: stri
 
 /**
  * The person's MCP servers from Claude Code and Codex that `harness` does not already have, as
- * stdio specs it can start. Values are taken from Ellery's own environment by name; a server that
- * needs a variable Ellery does not have, looks like it embeds a key, or speaks HTTP is left out.
+ * stdio specs it can start. Values are taken from Noctis's own environment by name; a server that
+ * needs a variable Noctis does not have, looks like it embeds a key, or speaks HTTP is left out.
  */
 export function shareableMcp(found: FoundMcp[], harness: string, env: NodeJS.ProcessEnv = process.env, skip: string[] = []): McpSpec[] {
   return found
@@ -477,11 +479,11 @@ export function shareableMcp(found: FoundMcp[], harness: string, env: NodeJS.Pro
  * agents that do not load them, MCP servers are passed per part through "needs": ["mcp:<name>"].
  */
 export function sharedSetupLine(skills: FoundSkill[], mcp: FoundMcp[], max = 40): string {
-  const names = skills.filter((s) => s.kind !== 'agent').map((s) => s.name);
+  const names = [...new Set(skills.filter((s) => s.kind !== 'agent' && !s.manualOnly).map((s) => s.name))];
   const servers = mcp.filter((s) => !s.unsafe && s.type === 'stdio').map((s) => s.name);
   if (!names.length && !servers.length) return '';
   const cap = (xs: string[]) => `${xs.slice(0, max).join(', ')}${xs.length > max ? ` (+${xs.length - max})` : ''}`;
-  return `- any agent, from the person's Claude Code and Codex setup:${names.length ? ` skills (list them in a part's "skills"; Ellery inlines them for agents that lack them): ${cap(names)}.` : ''}${servers.length ? ` mcp (add "mcp:<name>" to a part's "needs" to pass it for that part): ${cap(servers)}.` : ''}`;
+  return `- any agent, from the person's Claude Code and Codex setup:${names.length ? ` skills (list them in a part's "skills"; Noctis inlines them for agents that lack them): ${cap(names)}.` : ''}${servers.length ? ` mcp (add "mcp:<name>" to a part's "needs" to pass it for that part): ${cap(servers)}.` : ''}`;
 }
 
 /** One line per skill for /skills: name, kind, where it came from. */

@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { kaizenHome } from '../core/ledger.js';
 
 /**
- * Claude Code gives its 5-hour and weekly percentages only to the status line command. Ellery's
+ * Claude Code gives its 5-hour and weekly percentages only to the status line command. Noctis's
  * status line saves that payload to ~/.kaizen/claude-statusline.json for the fuel ledger, then
  * shows the person's previous status line (if any) unchanged, so installing it loses nothing.
  * Changing ~/.claude/settings.json is the person's call: the CLI asks first, and this module backs
@@ -34,7 +34,7 @@ export async function installStatusline(plan: StatuslinePlan): Promise<void> {
   if (JSON.stringify(cur.statusLine) === JSON.stringify(plan.next)) return;
   if (existsSync(plan.settings)) await copyFile(plan.settings, plan.backup);
   await mkdir(kaizenHome(), { recursive: true });
-  // Remember what was there before Ellery, once: a second install must not save Ellery's own line as "previous".
+  // Remember what was there before Noctis, once: a second install must not save Noctis's own line as "previous".
   if (!existsSync(prevFile())) await writeFile(prevFile(), JSON.stringify({ statusLine: cur.statusLine ?? null }, null, 2) + '\n');
   cur.statusLine = plan.next;
   await mkdir(dirname(plan.settings), { recursive: true });
@@ -44,7 +44,7 @@ export async function installStatusline(plan: StatuslinePlan): Promise<void> {
 /** Put the person's previous status line back (or none). Returns what was restored. */
 export async function removeStatusline(claudeHome: string): Promise<unknown> {
   const settings = join(claudeHome, 'settings.json');
-  if (!existsSync(prevFile())) throw new Error('Ellery did not install a status line here.');
+  if (!existsSync(prevFile())) throw new Error('Noctis did not install a status line here.');
   const prev = JSON.parse(await readFile(prevFile(), 'utf8')).statusLine ?? undefined;
   const cur = existsSync(settings) ? JSON.parse(await readFile(settings, 'utf8')) : {};
   if (existsSync(settings)) await copyFile(settings, `${settings}.kaizen-backup-${Date.now()}`);

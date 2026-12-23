@@ -96,7 +96,7 @@ export async function phoneRoutes(req: IncomingMessage, res: ServerResponse, url
   }
   if (p === '/api/push/test' && req.method === 'POST') {
     if (!me) return json(res, 403, { error: 'Pair this phone first.' }), true;
-    const sent = await notifyDevices({ title: 'Ellery', body: 'Notifications work.', url: '/', tag: 'test' }, { only: me, force: true });
+    const sent = await notifyDevices({ title: 'Noctis', body: 'Notifications work.', url: '/', tag: 'test' }, { only: me, force: true });
     return json(res, 200, { sent }), true;
   }
   return false;

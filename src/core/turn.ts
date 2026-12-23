@@ -36,7 +36,7 @@ export type ManagerEvent =
   | ChatEvent
   | { type: 'ask'; text: string; questions: Question[] }
   | { type: 'proposal'; text: string; subtasks: Subtask[]; auto: false }
-  /** The shape Ellery took for this request (solo = Kai codes, team = Kai manages) and why. */
+  /** The shape Noctis took for this request (solo = Kai codes, team = Kai manages) and why. */
   | { type: 'adapt'; mode: WorkMode; size: Adapted['size']; why: string }
   | { type: 'orchestra'; event: OrchestraEvent };
 
@@ -54,9 +54,9 @@ export interface ManagerTurn {
   voice?: boolean;
   /** Start a plan at once whatever `manager.approve` says (automations: no one is there to press Start). */
   autoStart?: boolean;
-  /** The person picked a shape; otherwise Ellery adapts. */
+  /** The person picked a shape; otherwise Noctis adapts. */
   mode?: WorkMode;
-  /** Whether this Ellery is running that plan now; lets "/resume plan-…" pick up one stopped mid-run. */
+  /** Whether this Noctis is running that plan now; lets "/resume plan-…" pick up one stopped mid-run. */
   isLive?: (planId: string) => boolean;
 }
 
@@ -67,6 +67,8 @@ export interface TurnResult {
   plan?: PlanRecord;
   /** A plan is waiting for Start or changes. */
   proposal?: boolean;
+  /** No model could take this turn (signed out, nothing connected). Scripts need to see a failure. */
+  unavailable?: boolean;
 }
 
 interface Pending {
@@ -222,7 +224,7 @@ export async function managerTurn(t: ManagerTurn): Promise<TurnResult> {
   const available = [...availableSet];
   const status = (text: string) => t.emit({ type: 'provider-status', text });
   const replyWithoutModel = (text: string): TurnResult => {
-    t.emit({ type: 'final', text, model: 'Ellery', ms: Date.now() - t0 });
+    t.emit({ type: 'final', text, model: 'Noctis', ms: Date.now() - t0 });
     return { decision: { action: 'reply', text }, text };
   };
   const target = resumeTarget(t.message);
@@ -248,7 +250,7 @@ export async function managerTurn(t: ManagerTurn): Promise<TurnResult> {
     const text = signedOut.length ? `${signedOut.join(', ')} ${signedOut.length === 1 ? 'needs' : 'need'} sign-in. Open Settings to reconnect, then try again.`
       : 'Connect an agent in Settings to get started.';
     status(text);
-    return replyWithoutModel(text);
+    return { ...replyWithoutModel(text), unavailable: true };
   }
   t.emit({ type: 'lane', lane: 'task', model: brain.label });
   const linked = t.repo ? await listNodes() : [];

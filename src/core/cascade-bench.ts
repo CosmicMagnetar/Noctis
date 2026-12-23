@@ -7,7 +7,7 @@ import { classify } from './router.js';
 import { difficulty, type Tier } from './tiers.js';
 
 /**
- * Small-only vs big-only vs adaptive, on the decisions Ellery actually asks a model for (task kind,
+ * Small-only vs big-only vs adaptive, on the decisions Noctis actually asks a model for (task kind,
  * local-or-cloud, difficulty), against hand labels in bench/decisions/decisions.json.
  *
  * Simulated mode (default) uses stand-in models with stated accuracies, so the numbers show what the
@@ -44,7 +44,7 @@ interface Item { d: Decision; truth: string; labels: string[]; level: Tier; id: 
 export function itemsOf(tasks: LabelledTask[]): Item[] {
   const out: Item[] = [];
   for (const t of tasks) {
-    // Hard work is skipped past the small rung by the same rules Ellery routes with.
+    // Hard work is skipped past the small rung by the same rules Noctis routes with.
     const rules = difficulty(t.task, classify(t.task)).tier;
     out.push({ id: `${t.task}#classify`, d: classifyDecision(t.task, rules), truth: t.classify, labels: ['review', 'debug', 'implement', 'mechanical', 'explain', 'plan'], level: t.difficulty });
     out.push({ id: `${t.task}#route`, d: routeDecision(t.task, rules), truth: t.route, labels: ['local', 'cloud'], level: t.difficulty });

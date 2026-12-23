@@ -192,7 +192,7 @@ test('planHandoff: what was asked, changed, verified and left, in the kaizen-han
   assert.match(md, /`npm test`: passed in 1 of 1 passed part/);
   assert.match(md, /- Dark mode · error: every agent that can do this is out of usage/);
   assert.match(md, /from "Settings page": the toggle has no test yet/);
-  assert.match(md, /ellery keep plan-abc/);
+  assert.match(md, /noctis keep plan-abc/);
   assert.match(md, /token budget: 1,000 of 1,000 used/);
 });
 

@@ -8,7 +8,7 @@ import { kaizenHome } from './ledger.js';
 
 /**
  * Local models, whatever runs them: Ollama, llama.cpp's server, LM Studio, MLX (mlx_lm.server),
- * vLLM, or any OpenAI-compatible server the person names. Ellery detects the hardware and the servers,
+ * vLLM, or any OpenAI-compatible server the person names. Noctis detects the hardware and the servers,
  * tests each model on the jobs it would give it (tool calls, JSON, routing), and assigns roles by the
  * results, not by name. Research basis: reports/Adaptive agent harness design.md (small models are
  * reliable for routing, classification, JSON and summaries; multi-file work stays with cloud agents).
@@ -48,7 +48,7 @@ export function tierOf(gb: number): Hardware['tier'] {
   return gb <= 10 ? '≤8GB' : gb <= 20 ? '16GB' : gb <= 40 ? '24–32GB' : gb <= 80 ? '48–64GB' : '96GB+';
 }
 
-/** What to run at each tier, as of Nov 2026 (vendor-reported scores; confirm with `kaizen local test`). */
+/** What to run at each tier, as of Nov 2026 (vendor-reported scores; confirm with `noctis local test`). */
 export const TIER_ADVICE: Record<Hardware['tier'], string> = {
   '≤8GB': 'a 3–4B model (e.g. qwen3.5:4b; Q8 if it fits, since Q4 hurts small models at tool calls) for routing, classifying and JSON only; a 9B at Q4 needs about 6 GB free; all coding stays with cloud agents',
   '16GB': 'gpt-oss-20b or a 30B-A3B mixture-of-experts at Q3–Q4 for routing, summaries and small single-file fixes',
@@ -96,7 +96,7 @@ export async function detectServers(config?: Pick<KaizenConfig, 'local'>, timeou
   return found.filter((s): s is LocalServer => Boolean(s));
 }
 
-// ---- The test: the jobs Ellery would actually give a local model ----
+// ---- The test: the jobs Noctis would actually give a local model ----
 
 type Check = (reply: { content: string; toolCalls: Array<{ name: string; args: any }> }) => boolean;
 interface Probe { name: string; messages: Array<{ role: string; content: string }>; tools?: object[]; json?: boolean; check: Check }

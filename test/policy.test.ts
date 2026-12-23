@@ -82,6 +82,7 @@ test('Claude: sandboxed runs any command inside its OS sandbox; allowlist and ol
   const settings = JSON.parse(sandboxed[sandboxed.indexOf('--settings') + 1]!);
   assert.deepEqual(settings, claudeSandbox(false));
   assert.equal((settings as any).sandbox.allowUnsandboxedCommands, false);
+  assert.equal((settings as any).sandbox.failIfUnavailable, true, 'no sandbox means no run, not an unsandboxed one');
   assert.ok((settings as any).sandbox.network.allowedDomains.includes('registry.npmjs.org'), 'a part can install the packages it adds');
   assert.ok(!(settings as any).sandbox.network.allowedDomains.includes('*'), 'but not reach anything else');
   assert.deepEqual((claudeSandbox(true) as any).sandbox.network.allowedDomains, ['*']);
@@ -178,7 +179,7 @@ test('a Codex run over app-server: allowlist answered per command, work verified
     const thread = JSON.parse(readFileSync(join(run.cwd, 'thread.json'), 'utf8'));
     assert.equal(thread.approvalPolicy, 'untrusted');
     assert.equal(thread.sandbox, 'workspace-write');
-    assert.match(thread.developerInstructions, /Ellery/);
+    assert.match(thread.developerInstructions, /Noctis/);
     assert.equal(run.usage?.inputTokens, 120);
     assert.equal(run.usage?.rateLimits?.primary?.usedPct, 13);
     assert.equal(run.summary, 'Wrote a.txt.');

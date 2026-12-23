@@ -1,6 +1,6 @@
 ---
 name: usage-limits
-description: Change how Ellery notices that an agent ran out of usage or stopped early, and what happens next. Use when a limit is missed, a working agent is treated as out, or unfinished work passes.
+description: Change how Noctis notices that an agent ran out of usage or stopped early, and what happens next. Use when a limit is missed, a working agent is treated as out, or unfinished work passes.
 paths: src/core/limits.ts, src/core/ledger.ts
 ---
 
@@ -17,6 +17,7 @@ paths: src/core/limits.ts, src/core/ledger.ts
 - **Code about limits is not a limit.** Agents edit files that contain "usage limit reached". Lines that look like source are skipped.
 - **A short "rate limited, retrying" passes by itself.** Only a plan running out counts.
 - **An agent can stop early and exit cleanly.** Its summary is then the only sign. The agent must say that *it* stopped.
+- **An offer is not unfinished work.** Agents put "add more tests if you like" under **Left**. That failed finished, tested work until the brief (`LEFT_RULE` in `src/adapters/types.ts`) said what belongs there and `OPTIONAL` skipped the rest.
 - **"Left to do: none" is finished.** A heading alone does not mean work remains.
 - Handing over never spends one of the part's retries, and the unfinished work goes with it.
 

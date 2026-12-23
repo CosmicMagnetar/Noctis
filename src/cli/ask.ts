@@ -9,7 +9,7 @@ import type { PlanRecord } from '../core/orchestrate.js';
 import { managerTurn, type ManagerEvent, type TurnResult } from '../core/turn.js';
 
 /**
- * `ellery ask "<message>"`: one turn with Kai, without the terminal app. For scripts, CI and other
+ * `noctis ask "<message>"`: one turn with Kai, without the terminal app. For scripts, CI and other
  * harnesses. The conversation is kept between calls (per repo), so "start", answers to Kai's
  * questions and "resume" work exactly as they do in the app; --new starts over.
  */
@@ -98,7 +98,7 @@ export async function ask(message: string, opts: AskOptions = {}): Promise<{ res
     });
     await saveAskHistory(opts.repo, [...history, { role: 'user', text: message }, { role: 'kai', text: result.text, ask: result.decision.action === 'ask', proposal: result.proposal }]);
     const failed = result.plan ? result.plan.subtasks.some((s) => !s.combine && s.status !== 'passed') : false;
-    return { result, exitCode: failed ? 1 : 0 };
+    return { result, exitCode: failed || result.unavailable ? 1 : 0 };
   } finally {
     process.removeListener('SIGINT', stop);
   }

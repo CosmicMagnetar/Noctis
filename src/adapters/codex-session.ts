@@ -71,7 +71,7 @@ export async function openCodexSession(bin: string, opts: SessionOptions): Promi
   }));
 
   function handleRequest(method: string, p: any, reply: Reply, key: string): void {
-    if (closing) return reply({ error: { code: -32000, message: 'Ellery session is closing.' } });
+    if (closing) return reply({ error: { code: -32000, message: 'Noctis session is closing.' } });
     let kind: Extract<SessionEvent, { type: 'request' }>['kind'];
     let text: string;
     switch (method) {
@@ -102,7 +102,7 @@ export async function openCodexSession(bin: string, opts: SessionOptions): Promi
         return;
       }
       default:
-        return reply({ error: { code: -32601, message: `Ellery does not support answering ${method} here.` } });
+        return reply({ error: { code: -32601, message: `Noctis does not support answering ${method} here.` } });
     }
     approvals.set(key, (answer) => {
       if (answer.type === 'text') throw new Error('This request needs allow or refuse.');
@@ -182,7 +182,7 @@ export async function openCodexSession(bin: string, opts: SessionOptions): Promi
   }
 
   try {
-    await request('initialize', { clientInfo: { name: 'ellery', title: 'Ellery', version: '1' }, capabilities: null });
+    await request('initialize', { clientInfo: { name: 'ellery', title: 'Noctis', version: '1' }, capabilities: null });
     write({ method: 'initialized' });
     const method = opts.resume?.fork ? 'thread/fork' : opts.resume ? 'thread/resume' : 'thread/start';
     const result = await request(method, {

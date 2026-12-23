@@ -6,7 +6,7 @@ import { loadMascot, type Mascot } from '../core/mascot.js';
 import { EXPRESSIONS, faceCells, lookOf, toCells, type Cell, type Expression, type Look } from './face.js';
 
 /**
- * Kai, Ellery's anime mascot: a hooked quiff, angular jaw and split ivory collar.
+ * Kai, Noctis's anime mascot: a hooked quiff, angular jaw and split ivory collar.
  * The same character is a Codex pet (assets/codex-pet/kai) and the phone view's sprite.
  * In the terminal Kai is the vector rig of ui/face.js (src/cli/face.ts), rasterized and drawn
  * with half-blocks: each cell holds two pixels, the top one as the foreground of "▀" and the
@@ -30,7 +30,7 @@ export function shade(hex: string, amt: number): string {
 
 /**
  * Kai's palette re-tinted with a custom mascot's colours: hair, eyes, skin and outfit map onto
- * the sprite's colour letters, so `kaizen kai` and the views wear the person's colours.
+ * the sprite's colour letters, so `noctis kai` and the views wear the person's colours.
  */
 export function mascotPalette(m: Mascot): Record<string, string> {
   if (m.kind === 'kai') return { ...KAI_DATA.palette };
@@ -136,7 +136,7 @@ export function kaiLines(state: KaiState | Expression, size: KaiSize = 'small'):
   return terminalKaiCells(state, size).map((l) => l.map((c) => c.ch).join(''));
 }
 
-/** 24-bit ANSI rendering, used by `kaizen kai` and the plain (non-Ink) view. */
+/** 24-bit ANSI rendering, used by `noctis kai` and the plain (non-Ink) view. */
 export function kaiAnsi(state: KaiState | Expression, size: KaiSize = 'small'): string[] {
   const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(';');
   return terminalKaiCells(state, size).map(
@@ -149,7 +149,7 @@ export function kaiColor(state: KaiState): string {
 }
 
 /**
- * Ellery emote -> Codex pet animation row, so the phone view and a Codex pet
+ * Noctis emote -> Codex pet animation row, so the phone view and a Codex pet
  * show the same moment the same way.
  */
 export const CODEX_ROW: Record<KaiState, string> = {

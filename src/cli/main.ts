@@ -5,7 +5,8 @@ import { adapterFor, availableHarnesses, detectAll } from '../adapters/index.js'
 import { loadConfig } from '../core/config.js';
 import { ask, askJson } from './ask.js';
 import { repoRoot } from '../core/git.js';
-import { decide } from '../core/review.js';
+import { enabled, needsFlag } from '../core/features.js';
+import { decide, settle } from '../core/review.js';
 import { classify } from '../core/router.js';
 import { forge, lazyAsk, listForged, routeOrForge } from '../core/forge.js';
 import { executeRun } from '../core/run.js';
@@ -23,7 +24,8 @@ import { installPet } from './pet.js';
 import { fmtUsage, LiveView } from './view.js';
 import { doctor, kaizenVersion } from '../core/doctor.js';
 import { formatReport } from './report.js';
-import { setup } from './setup.js';
+import { setup, signInHelp } from './setup.js';
+import { signInStates } from '../core/doctor.js';
 import { runHome } from './home.js';
 import { decidePlan } from '../core/orchestrate.js';
 import { homedir } from 'node:os';
@@ -110,11 +112,9 @@ const HELP = `noctis — one manager for every AI agent on your computer
   noctis mods list|add <dir|git url>|install <name> [--to claude,codex,opencode]|remove <name>|build <dir>
   noctis mods statusline [--off]   Claude's 5h and weekly % for the fuel gauge (asks before changing settings)
   noctis skills need <agent> <skill>  install a skill an agent lacks (scanned, pinned; asks unless local or vetted)
-  noctis serve [--port 4317] [--host 127.0.0.1]   phone and browser view (also serves as a node)
-  noctis connect [--here]          phone QR (same Wi-Fi, nothing to install) and finds or hosts other machines here
-  noctis connect <host> [--to ip:port] | list | revoke <id|name>   join a host | paired phones and machines | end one
-  noctis pair [--port 4317]        a new one-time QR code for your phone (needs an HTTPS address, e.g. tailscale serve)
-  noctis devices | revoke <id>     paired phones | unpair one
+  noctis serve [--port 4317] [--host 127.0.0.1]   browser view (also serves as a node)
+  noctis connect [--here]          finds or hosts other machines here
+  noctis connect <host> [--to ip:port] | list | revoke <id|name>   join a host | linked machines | end one
   noctis link <name> <url>         link another Noctis (VPS, PC) so Kai can send it parts; asks for its token
   noctis share                     share this machine with your other ones, no cable or VPN; shows a one-time code
   noctis link <name> --code <code> pair a machine that is sharing | noctis find  machines on this network
@@ -303,11 +303,17 @@ async function main(argv: string[]): Promise<number> {
 
     case 'run': {
       const task = rest.join(' ').trim();
-      if (!task) throw new Error('Give a task: kaizen run "fix the failing date test"');
+      if (!task) throw new Error('Give a task: noctis run "fix the failing date test"');
       const repo = await repoRoot(process.cwd());
       const config = await loadConfig(repo);
       const kind = (values.kind as TaskKind | undefined) ?? classify(task);
-      const available = await availableHarnesses(repo);
+      const installed = await availableHarnesses(repo);
+      // Setup already knows who is signed out: say so now instead of starting an agent that cannot work.
+      const auth = await signInStates([...installed]).catch(() => new Map());
+      const signedOut = (id: string) => auth.get(id)?.state === 'signed-out';
+      if (values.harness && signedOut(values.harness)) throw new Error(`${values.harness} is signed out. ${signInHelp(values.harness)}`);
+      const available = new Set([...installed].filter((id) => !signedOut(id)));
+      if (installed.size && !available.size) throw new Error(`No agent is signed in. ${[...installed].map(signInHelp).join(' ')}`);
       const fuel = new Map((await gauges([...available], { lowPct: config.fuel?.lowPct }).catch(() => [])).map((g) => [g.harness, g]));
       const profile = await routeOrForge(kind, task, available, config, {
         harness: values.harness as HarnessId | undefined,
@@ -320,7 +326,7 @@ async function main(argv: string[]): Promise<number> {
       if (profile.why) console.log(`${profile.harness} gets this: ${profile.why}.`);
       const view = new LiveView(task, profile, values.plain);
       const ac = new AbortController();
-      process.once('SIGINT', () => ac.abort());
+      for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(sig, () => ac.abort());
       const run = await executeRun({ repo, task, kind, profile, config, inPlace: values['in-place'], onEvent: (e) => view.push(e), signal: ac.signal });
       view.finish();
       printRun(run);
@@ -334,7 +340,7 @@ async function main(argv: string[]): Promise<number> {
       console.log('Agents started here would run:');
       for (const f of scan.found) console.log(`  ${f.path}: ${f.runs.join(', ')}`);
       if (!values.yes) {
-        if (!process.stdin.isTTY) throw new Error('Read those files, then run "kaizen trust --yes".');
+        if (!process.stdin.isTTY) throw new Error('Read those files, then run "noctis trust --yes".');
         const { createInterface } = await import('node:readline/promises');
         const rl = createInterface({ input: process.stdin, output: process.stdout });
         const a = (await rl.question('Have you read them, and do you trust them? [y/N] ')).trim().toLowerCase();
@@ -361,12 +367,12 @@ async function main(argv: string[]): Promise<number> {
         }
         return bad ? 1 : 0;
       }
-      if (sub) throw new Error('Use: kaizen drafts [send <id|all> | drop <id|all>] [--all]');
+      if (sub) throw new Error('Use: noctis drafts [send <id|all> | drop <id|all>] [--all]');
       const list = await listDrafts({ status: values.all ? undefined : 'pending' });
       if (values.json) return void console.log(JSON.stringify(list, null, 2)), 0;
       if (!list.length) return void console.log('No drafts waiting. Agents\' outbound actions (send, post, delete…) show up here for your approval.'), 0;
       for (const d of list) console.log(`${d.status === 'pending' ? '·' : d.status === 'sent' ? '✓' : d.status === 'dropped' ? '–' : '✗'} ${d.id}  ${d.summary}${d.title ? `  (${d.title})` : ''}`);
-      if (list.some((d) => d.status === 'pending')) console.log('\nNothing above has happened yet. kaizen drafts send <id|all> to do it, kaizen drafts drop <id|all> to discard.');
+      if (list.some((d) => d.status === 'pending')) console.log('\nNothing above has happened yet. noctis drafts send <id|all> to do it, noctis drafts drop <id|all> to discard.');
       return 0;
     }
 
@@ -385,7 +391,7 @@ async function main(argv: string[]): Promise<number> {
         if (p.strengths) console.log(`            ${p.strengths}`);
         if (p.skills?.length || p.mods?.length) console.log(`            skills: ${(p.skills ?? []).join(', ') || '—'} · mods: ${(p.mods ?? []).join(', ') || '—'}`);
       }
-      console.log(`\nEdit ${profilesFile()} (kaizen profiles init writes a starting copy), or the Agents page in the app.`);
+      console.log(`\nEdit ${profilesFile()} (noctis profiles init writes a starting copy), or the Agents page in the app.`);
       return 0;
     }
 
@@ -472,7 +478,7 @@ async function main(argv: string[]): Promise<number> {
           console.log(`\nTested ${saved.at.slice(0, 10)}:`);
           for (const r of saved.results) console.log(`  ${r.model.padEnd(28)} ${Math.round(r.score * 100)}%${r.tokPerSec ? ` · ${r.tokPerSec} tok/s` : ''}${r.error ? ` · ${r.error.slice(0, 60)}` : ''}`);
           console.log(`Roles: quick work ${saved.roles.fast?.model ?? 'none (cloud)'}; summaries ${saved.roles.summarize?.model ?? 'none (cloud)'}.`);
-        } else console.log('\nRun "kaizen local test" to check which of these can take quick work (about a minute per model).');
+        } else console.log('\nRun "noctis local test" to check which of these can take quick work (about a minute per model).');
         return 0;
       }
       const only = rest[1];
@@ -500,7 +506,7 @@ async function main(argv: string[]): Promise<number> {
       const config = repo ? await loadConfig(repo) : undefined;
       const list = await gauges([...(await availableHarnesses(repo))], { lowPct: config?.fuel?.lowPct });
       if (values.json) return void console.log(JSON.stringify(list, null, 2)), 0;
-      if (!list.length) return void console.log('No drivable agents found. Run "kaizen detect".'), 0;
+      if (!list.length) return void console.log('No drivable agents found. Run "noctis detect".'), 0;
       const color = process.stdout.isTTY && !process.env.NO_COLOR;
       for (const g of list) console.log(fuelRow(g, color));
       console.log('\nFrom what the agents report, plus Noctis\'s own runs. Spend counts only runs Noctis started.');
@@ -517,7 +523,7 @@ async function main(argv: string[]): Promise<number> {
 
     case 'forge': {
       const task = rest.join(' ').trim();
-      if (!task) throw new Error('Describe the job: kaizen forge "turn sales.csv into a monthly chart"');
+      if (!task) throw new Error('Describe the job: noctis forge "turn sales.csv into a monthly chart"');
       const repo = await repoRoot(process.cwd()).catch(() => undefined);
       const kind = (values.kind as TaskKind | undefined) ?? classify(task);
       const { agent } = await forge({ task, kind, available: await availableHarnesses(repo), ...(values.as ? { role: values.as } : { design: lazyAsk() }) });
@@ -527,19 +533,20 @@ async function main(argv: string[]): Promise<number> {
 
     case 'runs': {
       const repo = await repoRoot(process.cwd());
-      const runs = await new RunStore(repo).list(20);
-      if (!runs.length) return void console.log('No runs yet. Try: kaizen run "<task>"'), 0;
+      const runs = await Promise.all((await new RunStore(repo).list(20)).map((r) => settle(repo, r)));
+      if (!runs.length) return void console.log('No runs yet. Try: noctis run "<task>"'), 0;
       for (const r of runs) {
         const d = r.diff ? `+${r.diff.insertions}/-${r.diff.deletions}` : '';
-        console.log(`${statusMark(r)} ${r.id}  ${r.status.padEnd(7)} ${r.profile.harness.padEnd(8)} ${d.padEnd(10)} ${(r.title ?? r.task).slice(0, 50)}`);
+        console.log(`${statusMark(r)} ${r.id}  ${statusWord(r).padEnd(7)} ${r.profile.harness.padEnd(8)} ${d.padEnd(10)} ${(r.title ?? r.task).slice(0, 50)}`);
       }
       return 0;
     }
 
     case 'show': {
       const repo = await repoRoot(process.cwd());
-      const run = await new RunStore(repo).get(need(rest[0], 'run id'));
-      if (!run) throw new Error(`No run ${rest[0]}`);
+      const found = await new RunStore(repo).get(need(rest[0], 'run id'));
+      if (!found) throw new Error(`No run ${rest[0]}`);
+      const run = await settle(repo, found);
       printRun(run, true);
       return 0;
     }
@@ -581,18 +588,19 @@ async function main(argv: string[]): Promise<number> {
     }
 
     case 'pair':
+      if (!enabled('phone')) throw new Error(needsFlag('phone', 'Phone pairing'));
       await printPairing(Number(values.port ?? 4317));
       return 0;
 
     case 'devices': {
       if (rest[0] === 'revoke') {
-        if (!rest[1]) throw new Error('Usage: kaizen devices revoke <id>');
+        if (!rest[1]) throw new Error('Usage: noctis devices revoke <id>');
         const ok = await revokeDevice(rest[1]);
         console.log(ok ? `Revoked ${rest[1]}. That phone is signed out now.` : `No device ${rest[1]}.`);
         return ok ? 0 : 1;
       }
       const list = (await listDevices()).map(publicDevice);
-      if (!list.length) return void console.log('No paired phones. Run "kaizen pair".'), 0;
+      if (!list.length) return void console.log('No paired phones. Run "noctis pair".'), 0;
       for (const d of list) console.log(`${d.id}  ${d.name.padEnd(20)}  paired ${new Date(d.at).toLocaleDateString()}  ${d.seen ? `seen ${new Date(d.seen).toLocaleString()}` : 'never used'}  ${d.push ? 'push on' : 'push off'}`);
       return 0;
     }
@@ -606,24 +614,24 @@ async function main(argv: string[]): Promise<number> {
     case 'link': {
       const [name, url] = rest;
       if (name && !url && values.code) {
-        // Paired over the local network: the other machine runs "kaizen share" and shows the code.
+        // Paired over the local network: the other machine runs "noctis share" and shows the code.
         const [addr, id] = (values.host ?? '').split('#');
         let target = id ? { id, host: addr!.split(':')[0]!, port: Number(addr!.split(':')[1] ?? 4327) } : undefined;
         if (!target) {
           console.log('Looking for machines on this network…');
           const open = (await discover()).filter((b) => b.pairing);
           const hit = open.find((b) => b.name.toLowerCase() === name) ?? (open.length === 1 ? open[0] : undefined);
-          if (!hit) throw new Error(open.length ? `Several machines are waiting: ${open.map((b) => `${b.name} (${b.platform})`).join(', ')}. Use one of those names.` : 'No machine is showing a code. Run "kaizen share" on it (same Wi-Fi or network), or pass --host <address>#<id> as it prints.');
+          if (!hit) throw new Error(open.length ? `Several machines are waiting: ${open.map((b) => `${b.name} (${b.platform})`).join(', ')}. Use one of those names.` : 'No machine is showing a code. Run "noctis share" on it (same Wi-Fi or network), or pass --host <address>#<id> as it prints.');
           target = hit;
         }
         const info = await pairNode(name, target, values.code);
         console.log(`Paired ${name}: ${info.platform}, agents ${info.harnesses.join(', ') || 'none'}. Kai can now send it parts.`);
         return 0;
       }
-      if (!name || !url) throw new Error('Usage: kaizen link <name> <url>, e.g. kaizen link vps https://kaizen.example.com');
+      if (!name || !url) throw new Error('Usage: noctis link <name> <url>, e.g. noctis link vps https://kaizen.example.com');
       // Refuse an unsafe address before anyone types a token for it.
       if (!validNodeUrl(url)) throw new Error('Use an https:// address (or http:// to localhost or a Tailscale address), so the token is never sent in the clear.');
-      const token = process.env.KAIZEN_NODE_TOKEN ?? (await readSecret(`Token for ${name} (from "kaizen serve" on that machine): `));
+      const token = process.env.KAIZEN_NODE_TOKEN ?? (await readSecret(`Token for ${name} (from "noctis serve" on that machine): `));
       const info = await linkNode(name, url, token);
       console.log(`Linked ${name}: ${info.platform}, agents ${info.harnesses.join(', ') || 'none'}. Kai can now send it parts.`);
       return 0;
@@ -637,7 +645,7 @@ async function main(argv: string[]): Promise<number> {
 
     case 'nodes': {
       const nodes = await listNodes();
-      if (!nodes.length) return void console.log('No linked nodes. Link one: kaizen link <name> <url>'), 0;
+      if (!nodes.length) return void console.log('No linked nodes. Link one: noctis link <name> <url>'), 0;
       for (const n of nodes) {
         const info = await nodeInfo(n);
         console.log(`${info ? '●' : '○'} ${n.name.padEnd(14)} ${n.url.padEnd(40)} ${info ? `${info.platform} · ${info.harnesses.join(', ') || 'no agents'}` : 'not answering'}`);
@@ -662,13 +670,13 @@ async function main(argv: string[]): Promise<number> {
       const s = await shareThis({ ...(values.port ? { port: Number(values.port) } : {}), ...(values.host ? { host: values.host } : {}) });
       const { code } = s.pair();
       const ip = Object.values(networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address;
-      console.log(`Sharing this machine on the local network (encrypted, port ${s.port}).\n\n  Code: ${code}   (5 minutes, one use)\n\nOn your main machine: kaizen link <a-name> --code ${code}${ip ? `\nIf it is not found:   kaizen link <a-name> --code ${code} --host ${ip}:${s.port}#${s.id}` : ''}\nA machine you pair can run agents here, with this machine's logins. Ctrl+C stops sharing; pairings stay.`);
+      console.log(`Sharing this machine on the local network (encrypted, port ${s.port}).\n\n  Code: ${code}   (5 minutes, one use)\n\nOn your main machine: noctis link <a-name> --code ${code}${ip ? `\nIf it is not found:   noctis link <a-name> --code ${code} --host ${ip}:${s.port}#${s.id}` : ''}\nA machine you pair can run agents here, with this machine's logins. Ctrl+C stops sharing; pairings stay.`);
       return new Promise(() => {});
     }
 
     case 'find': {
       const found = await discover();
-      if (!found.length) return void console.log('No Noctis machines announced themselves. Run "kaizen share" on the other one, on the same network.'), 0;
+      if (!found.length) return void console.log('No Noctis machines announced themselves. Run "noctis share" on the other one, on the same network.'), 0;
       for (const b of found) console.log(`${b.pairing ? '●' : '○'} ${b.name.padEnd(16)} ${b.platform.padEnd(8)} ${b.host}:${b.port}${b.pairing ? '  showing a code' : ''}`);
       return 0;
     }
@@ -688,6 +696,7 @@ async function main(argv: string[]): Promise<number> {
         return 0;
       }
       const states = KAI_STATES.filter((st) => !pick || st === pick);
+      if (!states.length) throw new Error(`Kai has no "${pick}" face. Try: ${[...new Set([...KAI_STATES, ...EXPRESSIONS])].join(', ')}, or all. To talk to Kai: noctis ask "${pick}"`);
       for (const st of states) {
         console.log(`\n  ${st} — ${KAI_SAYS[st]}`);
         for (const l of kaiAnsi(st, size)) console.log('  ' + l);
@@ -739,7 +748,7 @@ async function skills(args: string[], global: boolean, force: boolean): Promise<
       return 0;
     }
     case 'need': {
-      // kaizen skills need <agent> <skill>: give that agent the skill now, the same way a plan part would.
+      // noctis skills need <agent> <skill>: give that agent the skill now, the same way a plan part would.
       const r = await fillGap(need(arg, 'agent') as HarnessId, need(args[2], 'skill'), { repo, ask: askLine });
       console.log(`${r.status === 'installed' || r.status === 'present' ? '✓' : '✗'} ${r.note}`);
       return r.status === 'installed' || r.status === 'present' ? 0 : 1;
@@ -751,20 +760,30 @@ async function skills(args: string[], global: boolean, force: boolean): Promise<
       return 1;
     }
     default:
-      throw new Error(`Unknown: kaizen skills ${sub}`);
+      throw new Error(`Unknown: noctis skills ${sub}`);
   }
 }
 
 function printRun(r: RunRecord, full = false): void {
-  console.log(`\n${statusMark(r)} ${r.status}  ${r.id}  ${r.kind} via ${adapterFor(r.profile.harness).name}`);
+  console.log(`\n${statusMark(r)} ${statusWord(r)}  ${r.id}  ${r.kind} via ${adapterFor(r.profile.harness).name}`);
   if (r.diff) console.log(`  diff    ${r.diff.files} ${r.diff.files === 1 ? 'file' : 'files'}, +${r.diff.insertions}/-${r.diff.deletions}`);
   if (r.blocked) console.log(`  blocked ${r.blocked}`);
   if (r.verify) console.log(`  verify  ${r.verify.passed ? 'passed' : 'failed'}: ${r.verify.command}`);
+  else if (unchecked(r)) console.log('  verify  not checked: this repo has no test command. Set "verify" in .kaizen/config.json');
   if (r.usage) console.log(`  usage   ${fmtUsage(r.usage)}`);
   if (full && r.verify && !r.verify.passed) console.log(`\n${r.verify.tail}`);
   if (full && r.summary) console.log(`\n${r.summary}`);
-  if (r.status === 'passed' && r.branch) console.log(`\n  kaizen keep ${r.id}    or    kaizen drop ${r.id}`);
+  if (r.status === 'passed' && r.branch) console.log(`\n  noctis keep ${r.id}    or    noctis drop ${r.id}`);
+  if ((r.status === 'error' || r.status === 'failed') && r.branch && !r.planId) {
+    console.log(r.diff?.files
+      ? `\n  The unfinished work is saved on branch ${r.branch}.\n  noctis keep ${r.id}  merges it as it is    noctis drop ${r.id}  discards it`
+      : `\n  Nothing was changed. noctis drop ${r.id} clears this run away.`);
+  }
 }
+
+/** Finished with changes, but the repo has no command to prove them. */
+const unchecked = (r: RunRecord) => r.status === 'passed' && !r.verify && !r.profile.readOnly && r.job !== 'task';
+const statusWord = (r: RunRecord) => (unchecked(r) ? 'done' : r.status);
 
 function statusMark(r: RunRecord): string {
   return { running: '…', passed: '✓', failed: '✗', error: '!', kept: '♥', dropped: '–' }[r.status];
@@ -786,7 +805,7 @@ async function agents(args: string[], yes: boolean): Promise<number> {
   if (sub === 'add') {
     const id = need(arg, 'agent id');
     const e = registry.find((x) => x.id === id);
-    if (!e) throw new Error(`No "${id}" in the ACP registry. See "kaizen agents". Agents outside it go under "agents" in ~/.kaizen/agents.json.`);
+    if (!e) throw new Error(`No "${id}" in the ACP registry. See "noctis agents". Agents outside it go under "agents" in ~/.kaizen/agents.json.`);
     const launch = await launchFor(e);
     if (!launch) throw new Error(`${e.name} is not installed here and has no npx/uvx package. Install it first${e.website || e.repository ? `: ${e.website ?? e.repository}` : ''}, then run this again.`);
     if (launch.via !== 'installed' && !yes) {
@@ -804,7 +823,7 @@ async function agents(args: string[], yes: boolean): Promise<number> {
   for (const { e, launch } of rows.sort((a, b) => Number(added.has(b.e.id)) - Number(added.has(a.e.id)) || Number(b.launch?.via === 'installed') - Number(a.launch?.via === 'installed'))) {
     console.log(`${mark(e.id, launch?.via)} ${e.id.padEnd(20)} ${e.description.slice(0, 70)}`);
   }
-  console.log('\n● added  ◐ installed here (kaizen agents add <id>)  ○ runs via npx/uvx once added  · install it first');
+  console.log('\n● added  ◐ installed here (noctis agents add <id>)  ○ runs via npx/uvx once added  · install it first');
   return 0;
 }
 

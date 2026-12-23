@@ -1,7 +1,7 @@
 import type { Check, DoctorReport, ToolInfo } from '../core/doctor.js';
 import { KAI_COLORS } from './kai.js';
 
-/** Plain-text (ANSI) rendering of a doctor report, for `kaizen doctor` and non-TTY output. */
+/** Plain-text (ANSI) rendering of a doctor report, for `noctis doctor` and non-TTY output. */
 
 const useColor = () => !process.env.NO_COLOR && (process.stdout.isTTY === true || Boolean(process.env.FORCE_COLOR));
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(';');
@@ -24,7 +24,7 @@ export function authText(t: ToolInfo): { text: string; tone: keyof typeof TONE }
 export function formatReport(r: DoctorReport): string {
   const out: string[] = [];
   const pad = (s: string, n: number) => s + ' '.repeat(Math.max(1, n - visibleWidth(s)));
-  out.push(`${bold(paint(KAI_COLORS.hair, 'Ellery'))} ${r.kaizen.version}  ${dim(`node ${r.kaizen.node} · git ${r.kaizen.git ?? '?'} · ${r.kaizen.os}`)}`);
+  out.push(`${bold(paint(KAI_COLORS.hair, 'Noctis'))} ${r.kaizen.version}  ${dim(`node ${r.kaizen.node} · git ${r.kaizen.git ?? '?'} · ${r.kaizen.os}`)}`);
   if (r.repo) out.push(dim(r.repo.root));
 
   out.push('', bold('Coding agents'));

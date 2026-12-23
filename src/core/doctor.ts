@@ -10,7 +10,7 @@ import { realpathSync } from 'node:fs';
 import { capture, which, whichAll } from './exec.js';
 
 /**
- * `kaizen doctor`: what is installed, what is signed in, and how lean the setup is.
+ * `noctis doctor`: what is installed, what is signed in, and how lean the setup is.
  * Secrets are never read into the report: auth is reported as a method ("ChatGPT",
  * "API key (env)"), and anything shaped like a key is scrubbed before display.
  */
@@ -20,7 +20,7 @@ export interface ToolInfo {
   name: string;
   kind: 'cli' | 'app';
   installed: boolean;
-  /** Ellery can drive it headless today. */
+  /** Noctis can drive it headless today. */
   drivable?: boolean;
   version?: string;
   path?: string;
@@ -369,7 +369,7 @@ export async function tokenChecks(repo?: string): Promise<{ checks: Check[]; alw
     label: 'Skills',
     status: changed.length ? 'warn' : linked > 20 ? 'warn' : linked ? 'good' : 'off',
     detail: changed.length ? `${changed.join(', ')} changed since install` : `${linked} in ~/.claude/skills${linked > 20 ? ': past about 20 the agent picks the wrong one more often' : ''}`,
-    fix: changed.length ? 'kaizen skills check' : undefined,
+    fix: changed.length ? 'noctis skills check' : undefined,
   });
 
   // 6. Default model and effort: the biggest per-token lever.
@@ -378,7 +378,7 @@ export async function tokenChecks(repo?: string): Promise<{ checks: Check[]; alw
     id: 'model',
     label: 'Default model',
     status: 'info',
-    detail: model ? `${model}${settings.effortLevel ? `, effort ${settings.effortLevel}` : ''}` : 'Claude Code default; Ellery picks per task (haiku/sonnet for small work)',
+    detail: model ? `${model}${settings.effortLevel ? `, effort ${settings.effortLevel}` : ''}` : 'Claude Code default; Noctis picks per task (haiku/sonnet for small work)',
   });
 
   // 7. Verify command: without it, runs can't be checked.
@@ -412,7 +412,7 @@ export function kaizenVersion(): string {
   return '0.0.0';
 }
 
-/** Does this executable belong to a Ellery install (any copy: npm link, global install, the Mac app)? */
+/** Does this executable belong to a Noctis install (any copy: npm link, global install, the Mac app)? */
 export function isKaizenAgent(bin: string): boolean {
   try {
     let dir = dirname(realpathSync(bin));
@@ -428,7 +428,7 @@ export function isKaizenAgent(bin: string): boolean {
 }
 
 /**
- * Is `ellery` on PATH this Ellery? Another tool with the same name would silently run instead.
+ * Is `ellery` on PATH this Noctis? Another tool with the same name would silently run instead.
  * `kaizen` and `kz` are older names for the same program: with no `ellery` on PATH, a `kaizen` that is ours counts.
  */
 export async function commandCheck(): Promise<Check> {

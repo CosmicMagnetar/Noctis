@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { kaizenDir } from './config.js';
 
 /**
- * The manager's own understanding of a project, in .kaizen/project.md. It is what lets Ellery
+ * The manager's own understanding of a project, in .kaizen/project.md. It is what lets Noctis
  * "know the project" whichever harness does the work. Seeded from the repo without any model
  * call, then grown by facts the manager chooses to remember. Kept small: it is read every turn.
  */

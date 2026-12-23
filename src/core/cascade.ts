@@ -409,7 +409,7 @@ export function openAiRung(o: { id?: string; url: string; model: string; apiKey?
   };
 }
 
-// ---- The decisions Ellery gives a small model ----
+// ---- The decisions Noctis gives a small model ----
 
 export const KINDS = ['review', 'debug', 'implement', 'mechanical', 'explain', 'plan'] as const;
 

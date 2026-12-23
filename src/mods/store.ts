@@ -130,7 +130,7 @@ export async function pluginCatalog() {
 /** A stored mod, refused if its bytes changed since it was pinned. */
 export async function storedMod(name: string): Promise<{ mod: Mod; lock: ModLock }> {
   const dir = join(modsRoot(), name);
-  if (!existsSync(dir)) throw new Error(`No mod "${name}". Add it first: kaizen mods add <dir|git url>`);
+  if (!existsSync(dir)) throw new Error(`No mod "${name}". Add it first: noctis mods add <dir|git url>`);
   const lock = (await readModLock())[name];
   if (!lock || lock.sha256 !== (await hashDir(dir))) throw new Error(`Mod "${name}" changed since it was added. Read it, then add it again.`);
   return { mod: await loadMod(dir), lock };
@@ -235,7 +235,7 @@ export async function resolveRunMods(harness: string, entries: string[] = []): P
     try {
       const { mod, lock } = await storedMod(e);
       if (modRuns(mod.manifest).length && lock.approvedSha !== lock.sha256) {
-        skipped.push(`${e}: runs commands not yet approved (kaizen mods install ${e})`);
+        skipped.push(`${e}: runs commands not yet approved (noctis mods install ${e})`);
         continue;
       }
       dirs.push((await buildFor(mod, harness as ModHarness)).dir);

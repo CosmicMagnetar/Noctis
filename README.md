@@ -1,33 +1,61 @@
 # Noctis
 
-Noctis is an AI coding workspace by [CosmicMagnetar](https://github.com/CosmicMagnetar). Use the agents you already have, review their diffs and test results, and choose what to keep. Kai helps coordinate the work from your terminal.
+Noctis runs the coding agents you already have (Claude Code, Codex and others) on your project, checks their work with your own tests, and lets you keep or drop the result.
+
+![A real Noctis run: Codex fixes a failing test, Noctis runs the tests itself, and the change is kept](media/first-run.gif)
+
+*A real run on a one-test project, shown in 34 seconds. The wait for Codex is played at twice the speed, and folder paths are shortened.*
 
 ## Install
 
-**Public CLI preview · Apple silicon Mac**
+**Apple silicon Mac.** The installer checks the download and brings its own runtime.
 
 ```sh
 curl -fsSL https://github.com/CosmicMagnetar/Noctis/releases/latest/download/install.sh | bash
 ```
 
-The installer checks the bundle’s checksum and includes its own runtime. Open Noctis again with `noctis`. If your shell does not have `~/.local/bin` on its PATH, use `~/.local/bin/noctis`.
+If your terminal cannot find `noctis`, use `~/.local/bin/noctis`. On Linux, [build from source](CONTRIBUTING.md) with Node 22.5 or newer.
 
-[Download the archive or view checksums](https://github.com/CosmicMagnetar/Noctis/releases/latest)
-
-![Noctis terminal showing Kai and the Chat and Work commands](media/terminal.png)
+You also need one agent, signed in: [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or [Codex](https://github.com/openai/codex). You sign in to it yourself, in its own app. Noctis never asks for or stores that login.
 
 ## First run
 
-1. Open Noctis in the Git project you want to work on.
-2. Use `noctis setup` to check provider connections. One working agent or model is enough to start.
-3. Use `/chat` to ask a question or `/work` to start repository work. Use `/diff` to review changes before keeping them.
+Open a Git project that has at least one commit:
 
-## Desktop and phone
+```sh
+noctis setup                         # which agents are ready, and what to fix
+noctis run "fix the failing test"    # one agent, in its own copy of your project
+noctis keep <id>                     # merge the result, or: noctis drop <id>
+```
 
-Desktop installers for macOS, Windows, and Linux are pending platform checks. In a supported workspace with a reachable address, open **Phone** on your computer and scan the QR code to use Inbox from your phone.
+`noctis` on its own opens a chat with Kai, who can split bigger work across several agents.
 
-## Contribute
+## What happens to your code
 
-The desktop app, terminal UI, local server, adapters, tests, and launch site are maintained here. [Read the contribution guide](CONTRIBUTING.md) or [browse issues](https://github.com/CosmicMagnetar/Noctis/issues).
+- Each run works on its own branch in a separate checkout. Your files change only when you run `noctis keep`.
+- Noctis runs your test command itself and shows the result. An agent saying "tests pass" does not count.
+- If you press Ctrl+C, lose the network or reach a usage limit, the unfinished work is saved on that run's branch.
 
-[Visit the Noctis website](https://noctis-launch.vercel.app/).
+## Limits
+
+- Runs use your own Claude or ChatGPT plan, and count towards its limits.
+- Agents start from your last commit. Uncommitted changes are left out, and Noctis tells you so.
+- With no test command, Noctis marks the result "not checked". Set `"verify"` in `.kaizen/config.json`.
+- The ready-made download is for Apple silicon Macs. Desktop installers are not ready yet.
+- The office, voice and phone parts are unfinished and switched off. To try them, set `NOCTIS_EXPERIMENTAL=office,voice,phone`.
+
+## Does it beat one agent on its own?
+
+Not shown so far. In [one real run](bench/results/2026-12-23T08-29-13.md) of five small tasks, once each:
+
+| | Passed | Average time |
+|---|---|---|
+| Claude Code alone | 4 of 5 | 23 s |
+| Codex alone | 3 of 5 | 99 s |
+| Noctis | 4 of 5 | 35 s |
+
+Five tasks are too few to separate them. One task was also graded on a rule its prompt did not state, which cost all three a point. Run it yourself with `noctis bench`, which uses your plan.
+
+## More
+
+[Everything Noctis does](docs/FEATURES.md) · [Contribute](CONTRIBUTING.md) · [Report a problem](https://github.com/CosmicMagnetar/Noctis/issues) · [Website](https://noctis-launch.vercel.app/)

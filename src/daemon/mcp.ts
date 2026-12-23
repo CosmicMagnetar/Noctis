@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * `ask_manager`: a tiny stdio MCP server Ellery injects into every agent run, so an agent that
- * needs a decision asks Ellery's manager instead of guessing or stopping. It forwards the
+ * `ask_manager`: a tiny stdio MCP server Noctis injects into every agent run, so an agent that
+ * needs a decision asks Noctis's manager instead of guessing or stopping. It forwards the
  * question to the orchestrator's local ask server (KAIZEN_ASK_URL, bearer KAIZEN_ASK_TOKEN)
  * and returns the answer. No dependencies, so the Mac app bundle can run it as-is.
  */
@@ -13,7 +13,7 @@ import { pathToFileURL } from 'node:url';
 export const ASK_TOOL = {
   name: 'ask_manager',
   description:
-    "Ask Ellery's manager a question when you need a decision or a fact you do not have (scope, behaviour, design choice, which approach the person prefers). It answers from the plan and the project, or asks the person and returns their answer. One clear question per call.",
+    "Ask Noctis's manager a question when you need a decision or a fact you do not have (scope, behaviour, design choice, which approach the person prefers). It answers from the plan and the project, or asks the person and returns their answer. One clear question per call.",
   inputSchema: {
     type: 'object',
     properties: { question: { type: 'string', description: 'One clear question, with the options you see if there are any.' } },
@@ -24,7 +24,7 @@ export const ASK_TOOL = {
 export const CHECK_TOOL = {
   name: 'check_in',
   description:
-    "Check in with Ellery's manager between steps. Returns any message for you (a question from the person, or a request to report now), or says there is nothing new. Quick; call it after each major step.",
+    "Check in with Noctis's manager between steps. Returns any message for you (a question from the person, or a request to report now), or says there is nothing new. Quick; call it after each major step.",
   inputSchema: { type: 'object', properties: {} },
 };
 
@@ -37,7 +37,7 @@ export const CHECK_TOOL = {
  */
 export const APPROVE_TOOL = {
   name: 'approve_edit',
-  description: "Ellery's permission check for this run. Called by Claude Code, not by you.",
+  description: "Noctis's permission check for this run. Called by Claude Code, not by you.",
   inputSchema: { type: 'object', properties: { tool_name: { type: 'string' }, input: { type: 'object' }, tool_use_id: { type: 'string' } }, required: ['tool_name', 'input'] },
 };
 

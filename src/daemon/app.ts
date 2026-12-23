@@ -1,3 +1,4 @@
+import { enabled } from '../core/features.js';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -133,16 +134,15 @@ async function gzipped(path: string): Promise<Buffer> {
 }
 
 export function createApp(repo: string, token: string, perProject: (repo: string) => Handler): Handler {
-  const voiceCalls = process.env.NOCTIS_EXPERIMENTAL_CALLS === '1';
+  const voiceCalls = enabled('voice');
   const handlers = new Map<string, Handler>([[projectId(repo), perProject(repo)]]);
   return async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://local');
     try {
       if (req.method === 'GET' && url.pathname === '/features.js') {
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-        if (voiceCalls) res.end("document.documentElement.dataset.voiceCalls = 'true';");
-        else res.end('');
-        return;
+        const on = [...(voiceCalls ? ['voiceCalls'] : []), ...(enabled('office') ? ['office'] : []), ...(enabled('phone') ? ['phone'] : [])];
+        return void res.end(on.map((f) => `document.documentElement.dataset.${f} = 'true';`).join('\n'));
       }
       const file = req.method === 'GET' ? STATIC[url.pathname] : undefined;
       if (file) {
@@ -168,7 +168,7 @@ export function createApp(repo: string, token: string, perProject: (repo: string
       if (await phonePublicRoutes(req, res, url)) return;
       if (await connectPublicRoutes(req, res, url)) return;
       const who = url.pathname.startsWith('/api/') && !isHook ? await authorise(req, token) : undefined;
-      if (url.pathname.startsWith('/api/') && !isHook && !who) return json(res, 401, { error: 'Enter the token printed by "kaizen serve", or pair this phone.' });
+      if (url.pathname.startsWith('/api/') && !isHook && !who) return json(res, 401, { error: 'Enter the token printed by "noctis serve", or pair this phone.' });
       if (!voiceCalls && ['/api/call', '/api/voice/engines', '/api/voice/speak'].includes(url.pathname)) {
         return json(res, 404, { error: 'Not found.' });
       }
@@ -229,7 +229,7 @@ export function createApp(repo: string, token: string, perProject: (repo: string
         // The built-in agent: which models it uses, and its key (write only: a key is never sent back).
         if (req.method === 'POST') {
           const b = await body(req);
-          if (b.models) await saveAgent('ellery', { name: 'Ellery', native: { models: cleanModels(b.models), apiKeyEnv: 'OPENROUTER_API_KEY', freeOnly: b.freeOnly === true } });
+          if (b.models) await saveAgent('ellery', { name: 'Noctis', native: { models: cleanModels(b.models), apiKeyEnv: 'OPENROUTER_API_KEY', freeOnly: b.freeOnly === true } });
           const kept = typeof b.key === 'string' ? (await setKey('OPENROUTER_API_KEY', b.key.trim())).kept : undefined;
           return json(res, 200, { ...(await nativeState()), kept });
         }

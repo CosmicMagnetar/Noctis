@@ -8,14 +8,14 @@ import { codexMcpArgs } from './codex.js';
 
 /**
  * Codex through `codex app-server` (JSON-RPC over stdio) instead of `codex exec`. The difference that
- * matters: every approval request comes back to Ellery, so one shell policy means the same thing for
+ * matters: every approval request comes back to Noctis, so one shell policy means the same thing for
  * Codex as for Claude Code, and rate limits, token use and interrupts arrive as structured messages.
  *
  * Policy mapping:
  * - sandboxed: workspace-write sandbox, approval "on-request"; requests to leave the sandbox are
  *   refused (network ones accepted only when the profile allows network).
  * - allowlist: workspace-write sandbox, approval "untrusted" (Codex asks before every command that is not
- *   known-safe); Ellery accepts only read-only git, the verify command and the profile's own entries.
+ *   known-safe); Noctis accepts only read-only git, the verify command and the profile's own entries.
  * - open: no sandbox, never asks.
  * Read-only runs get the read-only sandbox and never ask.
  */
@@ -36,10 +36,10 @@ export function codexAppPlan(opts: Pick<RunOptions, 'profile' | 'mcp' | 'tools' 
   return { args, sandbox: 'workspace-write', approvalPolicy: policy === 'allowlist' ? 'untrusted' : 'on-request' };
 }
 
-/** Ellery's answer to one Codex approval request. Pure, so it is unit-tested. */
+/** Noctis's answer to one Codex approval request. Pure, so it is unit-tested. */
 export function answerApproval(method: string, params: any, opts: Pick<RunOptions, 'shell' | 'verifyCommand' | 'profile'>): { result?: unknown; error?: { code: number; message: string } } {
   const policy = opts.shell?.policy ?? 'sandboxed';
-  const deny = (why: string) => ({ error: { code: -32000, message: `Declined by Ellery: ${why}` } });
+  const deny = (why: string) => ({ error: { code: -32000, message: `Declined by Noctis: ${why}` } });
   switch (method) {
     case 'item/commandExecution/requestApproval': {
       const command = String(params?.command ?? '');
@@ -54,7 +54,7 @@ export function answerApproval(method: string, params: any, opts: Pick<RunOption
     case 'item/fileChange/requestApproval':
       return { result: { decision: opts.profile.readOnly ? 'decline' : 'accept' } };
     case 'execCommandApproval':
-      return { result: { decision: policy === 'open' || (policy === 'allowlist' && commandAllowed([].concat(params?.command ?? []).join(' '), allowedCommands(opts))) ? 'approved' : { denied: { rejection: 'Not allowed by this agent\'s shell policy in Ellery.' } } } };
+      return { result: { decision: policy === 'open' || (policy === 'allowlist' && commandAllowed([].concat(params?.command ?? []).join(' '), allowedCommands(opts))) ? 'approved' : { denied: { rejection: 'Not allowed by this agent\'s shell policy in Noctis.' } } } };
     case 'applyPatchApproval':
       return { result: { decision: opts.profile.readOnly ? { denied: { rejection: 'Read-only task.' } } : 'approved' } };
     case 'mcpServer/elicitation/request':
@@ -64,11 +64,11 @@ export function answerApproval(method: string, params: any, opts: Pick<RunOption
     case 'item/tool/requestUserInput':
       return deny('ask the manager with the ask_manager tool instead.');
     default:
-      return { error: { code: -32601, message: `Ellery does not handle ${method}` } };
+      return { error: { code: -32601, message: `Noctis does not handle ${method}` } };
   }
 }
 
-/** Codex app-server message -> Ellery events. Pure, so it is unit-tested. */
+/** Codex app-server message -> Noctis events. Pure, so it is unit-tested. */
 export function appEvents(method: string, params: any, t = now()): KaizenEvent[] {
   const item = params?.item ?? {};
   if (method === 'turn/started') return [{ t, kind: 'state', state: 'thinking', text: 'turn started' }];
@@ -84,6 +84,12 @@ export function appEvents(method: string, params: any, t = now()): KaizenEvent[]
   return [];
 }
 
+/** Codex refuses a model the account does not have, often one left in its own config file. Say what to do. */
+export function modelHelp(text: string): string | undefined {
+  const model = text.match(/'([^'\n]+)' model is not supported/)?.[1];
+  return model && `Your Codex account cannot use ${model}. Add --model <name> to this run, or change "model" in ~/.codex/config.toml. To see the models you have, open codex and type /model.`;
+}
+
 /** A usage limit in a Codex error, structured or in words. */
 export function appLimit(error: any, t = now()) {
   const info = error?.codexErrorInfo;
@@ -91,12 +97,15 @@ export function appLimit(error: any, t = now()) {
   return detectLimit(String(error?.message ?? ''), t);
 }
 
-export async function runCodexApp(bin: string, opts: RunOptions): Promise<AdapterResult> {
+/** Codex waits for the network for ever. Long enough for Wi-Fi to come back, short enough that a person finds out. */
+const OFFLINE_MS = 3 * 60_000;
+
+export async function runCodexApp(bin: string, opts: RunOptions, offlineMs = OFFLINE_MS): Promise<AdapterResult> {
   const plan = codexAppPlan(opts);
   const child = spawn(bin, plan.args, { cwd: opts.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env } });
   let next = 1;
   const waiting = new Map<number, { ok: (v: any) => void; fail: (e: Error) => void }>();
-  // After the turn ends Ellery closes stdin; a late reply or request must not write to it (that throws).
+  // After the turn ends Noctis closes stdin; a late reply or request must not write to it (that throws).
   let closed = false;
   const approvalLifetime = new AbortController();
   const approvalSignal = opts.signal ? AbortSignal.any([opts.signal, approvalLifetime.signal]) : approvalLifetime.signal;
@@ -120,7 +129,9 @@ export async function runCodexApp(bin: string, opts: RunOptions): Promise<Adapte
   let turnId: string | undefined;
   let finish!: (r: AdapterResult) => void;
   const done = new Promise<AdapterResult>((r) => (finish = r));
+  let offline: NodeJS.Timeout | undefined;
   const end = (exitCode: number | null) => {
+    clearTimeout(offline);
     approvalLifetime.abort();
     finish({ exitCode, usage, summary, failed, limitHit });
   };
@@ -169,6 +180,16 @@ export async function runCodexApp(bin: string, opts: RunOptions): Promise<Adapte
       return;
     }
     const p = msg.params ?? {};
+    if (msg.method === 'error' && p.willRetry && /waiting for network/i.test(String(p.error?.message))) {
+      offline ??= setTimeout(() => {
+        failed = true;
+        opts.onEvent({ t: now(), kind: 'error', state: 'sad', text: 'No connection to Codex. Check your network, then run this again.' });
+        child.kill();
+      }, offlineMs);
+    } else if (/^item\/|^turn\//.test(msg.method)) {
+      clearTimeout(offline);
+      offline = undefined;
+    }
     appEvents(msg.method, p).forEach(opts.onEvent);
     if (msg.method === 'item/completed' && p.item?.type === 'agentMessage' && p.item.text) summary = String(p.item.text);
     if (msg.method === 'thread/tokenUsage/updated' && p.tokenUsage?.total) {
@@ -191,6 +212,8 @@ export async function runCodexApp(bin: string, opts: RunOptions): Promise<Adapte
         failed = true;
         limitHit ??= appLimit(turn.error) ?? undefined;
         opts.onEvent({ t: now(), kind: 'error', state: 'sad', text: `stopped: ${String(turn.error?.message ?? turn.status).slice(0, 160)}` });
+        const help = modelHelp(String(turn.error?.message ?? ''));
+        if (help) opts.onEvent({ t: now(), kind: 'error', state: 'sad', text: help });
       } else {
         opts.onEvent({ t: now(), kind: 'usage', usage });
         opts.onEvent({ t: now(), kind: 'result', state: 'happy', text: 'agent finished' });
@@ -228,7 +251,7 @@ export async function runCodexApp(bin: string, opts: RunOptions): Promise<Adapte
   opts.signal?.addEventListener('abort', abort, { once: true });
 
   try {
-    await request('initialize', { clientInfo: { name: 'kaizen', title: 'Ellery', version: '1' }, capabilities: null });
+    await request('initialize', { clientInfo: { name: 'kaizen', title: 'Noctis', version: '1' }, capabilities: null });
     send({ method: 'initialized' });
     const started = await request('thread/start', {
       cwd: opts.cwd,

@@ -79,7 +79,7 @@ test('forge: with a full agent available, a makeshift specialist is that agent p
   });
 });
 
-test('forge: with nothing installed, Ellery says what to install in plain words', async () => {
+test('forge: with nothing installed, Noctis says what to install in plain words', async () => {
   await withHome(async () => {
     await assert.rejects(routeOrForge('implement', 'build a todo app', new Set(), DEFAULT_CONFIG), /Install one of these/);
     await assert.rejects(routeOrForge('implement', 'x', new Set(), { ...DEFAULT_CONFIG, forge: false }), NoHarnessError);

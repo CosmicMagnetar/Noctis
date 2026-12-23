@@ -57,7 +57,7 @@
     </section>
     <section id="downloads" class="section" aria-labelledby="download-heading">
       <h2 id="download-heading">Get Noctis</h2>
-      <p>Choose the desktop app, install the terminal version, or connect a phone to your workspace.</p>
+      <p>Choose the desktop app, the terminal version, or the browser workspace.</p>
       <div class="install-grid">
         <article class="install-panel">
           <h3>Desktop app</h3>
@@ -75,13 +75,11 @@
           <a class="button" href="#get-started">Open the terminal quickstart</a>
         </article>
         <article class="install-panel">
-          <h3>Phone and web</h3>
+          <h3>Browser</h3>
           <ol>
-            <li>Open your Noctis workspace on your computer.</li>
-            <li>Choose <strong>Phone</strong> and scan the QR code.</li>
-            <li>Open Inbox on your phone to review work and answer questions.</li>
+            <li>Run <code>noctis serve</code> in your project.</li>
+            <li>Open the address it prints.</li>
           </ol>
-          <a class="button" href="#phone">See connection requirements</a>
         </article>
       </div>
     </section>
@@ -102,7 +100,7 @@
         <div><dt>Coding harnesses</dt><dd>Use Codex, Claude Code, OpenCode, Qwen Code, or Grok Build where installed and configured. ACP workers use their existing permission prompts.</dd></div>
         <div><dt>Model routing</dt><dd>Configure OpenRouter, xAI, other compatible endpoints, or Ollama. Ask before switching providers, remember decisions in each direction, or enable Auto.</dd></div>
         <div><dt>Local work</dt><dd>Choose a local Ollama model for planning and a tool-capable local worker for repository changes. Hosted agents and connectors follow their own settings.</dd></div>
-        <div><dt>Plugins</dt><dd>Add compatible skills, commands, hooks, and connectors. The character office is optional.</dd></div>
+        <div><dt>Plugins</dt><dd>Add compatible skills, commands, hooks, and connectors.</dd></div>
       </dl>
     </section>
     <section id="install-agents" class="section narrative" aria-labelledby="install-agents-heading">
@@ -116,7 +114,7 @@
     <section id="hosting" class="section narrative" aria-labelledby="hosting-heading">
       <div><h2 id="hosting-heading">Host the site or link a worker</h2><p>Publish the public site as static files. Run a worker on a VPS when you want Noctis to delegate jobs to another machine.</p></div>
       <dl class="capabilities">
-        <div><dt>Public site</dt><dd>Run <code>npm run site:export</code> and upload the contents of <code>dist/site</code> to your static host. <a href="https://github.com/CosmicMagnetar/Noctis#desktop-and-phone">Noctis hosting guide</a></dd></div>
+        <div><dt>Public site</dt><dd>Run <code>npm run site:export</code> and upload the contents of <code>dist/site</code> to your static host. <a href="https://github.com/CosmicMagnetar/Noctis/blob/main/deploy/README.md">Noctis hosting guide</a></dd></div>
         <div><dt>Hostinger or another VPS</dt><dd>Use the project's Compose recipe on a <a href="https://www.hostinger.com/support/12040815-how-to-deploy-your-first-container-with-hostinger-docker-manager/">Hostinger Docker VPS</a> or any server with <a href="https://docs.docker.com/compose/install/">Docker Compose</a>. Then link that worker from your Noctis workspace.</dd></div>
         <div><dt>Private connection</dt><dd><a href="https://tailscale.com/docs/features/tailscale-serve">Tailscale Serve</a> can connect a private workspace or worker over HTTPS.</dd></div>
       </dl>
@@ -127,10 +125,6 @@
         <article><h3>Terminal</h3><p>Start with <code>noctis</code>. Use <code>/chat</code> for conversation, <code>/work</code> for a managed task, and <code>/diff</code> to inspect code.</p></article>
         <article><h3>Desktop</h3><p>Open a Git project, choose Chat or Work, then review the results before merging. The desktop bundle runs a local Noctis server.</p></article>
         <article><h3>Web</h3><p>Run <code>noctis serve</code> to open the browser workspace. The local server prints the connection token.</p></article>
-      </div>
-      <div class="phone-guide" id="phone">
-        <h3>Pick it up on your phone</h3>
-        <p>Open Phone on your computer, then scan the QR code. Your phone needs access to the workspace through a shared connection. Once paired, use Inbox to answer questions and approve work. Use HTTPS for home-screen installation and notifications.</p>
       </div>
     </section>
     <section id="get-started" class="section narrative" aria-labelledby="setup-heading">

@@ -7,9 +7,9 @@ import type { Effort, HarnessId } from './types.js';
 export async function openDirectSession(repo: string, harness: HarnessId, options: { model?: string; effort?: Effort; resume?: string } = {}) {
   await assertTrusted(repo);
   const available = await availableHarnesses(repo);
-  if (!available.has(harness)) throw new Error(`${harness} is unavailable. Run ellery setup to check your agents.`);
+  if (!available.has(harness)) throw new Error(`${harness} is unavailable. Run noctis setup to check your agents.`);
   const adapter = adapterFor(harness);
-  if (!adapter.open) throw new Error(`${adapter.name} supports one task at a time. Use ellery run --harness ${harness}.`);
+  if (!adapter.open) throw new Error(`${adapter.name} supports one task at a time. Use noctis run --harness ${harness}.`);
   const profile = (await loadProfiles(await loadConfig(repo)))[harness];
   return adapter.open({
     cwd: repo,

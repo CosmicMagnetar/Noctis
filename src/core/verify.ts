@@ -4,7 +4,7 @@ import { withoutKeys } from './keys.js';
 import type { VerifyResult } from './types.js';
 
 /**
- * Ellery runs the repo's verify command itself, in the run's own checkout.
+ * Noctis runs the repo's verify command itself, in the run's own checkout.
  * An agent's "tests pass" is a claim; this is the check.
  */
 export async function runVerify(command: string, cwd: string, timeoutMs = 15 * 60_000): Promise<VerifyResult> {
@@ -20,7 +20,7 @@ export async function runVerify(command: string, cwd: string, timeoutMs = 15 * 6
 }
 
 /**
- * Verify runs with the Node that runs Ellery first on PATH. A shell where an old Node (nvm, Volta)
+ * Verify runs with the Node that runs Noctis first on PATH. A shell where an old Node (nvm, Volta)
  * comes first otherwise crashes every check before a single test runs, and that looks like broken code.
  */
 export function verifyEnv(env: NodeJS.ProcessEnv = process.env, node = process.execPath): NodeJS.ProcessEnv {

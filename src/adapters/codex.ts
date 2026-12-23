@@ -1,9 +1,10 @@
+import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { capture, stderrTail, streamLines } from '../core/exec.js';
 import type { Effort, KaizenEvent } from '../core/types.js';
 import { codexWindows } from '../core/ledger.js';
-import { runCodexApp } from './codex-app.js';
+import { modelHelp, runCodexApp } from './codex-app.js';
 import { openCodexSession } from './codex-session.js';
 import { detectLimit } from '../core/limits.js';
 import type { SessionOptions } from '../core/session.js';
@@ -11,7 +12,7 @@ import { modMcpServers } from '../mods/runtime.js';
 import { allMcp, briefFor, mergeUsage, now, type Adapter, type AdapterResult, type Parsed, type RunOptions } from './types.js';
 
 /**
- * Map one line of `codex exec --json` (JSONL) to Ellery events.
+ * Map one line of `codex exec --json` (JSONL) to Noctis events.
  * Written defensively: Codex's event names have changed across releases.
  */
 export function parseCodexLine(line: string): Parsed {
@@ -50,7 +51,8 @@ export function parseCodexLine(line: string): Parsed {
   if (type === 'turn.failed' || type === 'error') {
     const text = String(msg.error?.message ?? msg.message ?? 'codex error');
     const limitHit = detectLimit(text, t);
-    return { events: [{ t, kind: 'error', state: 'sad', text: text.slice(0, 200) }], ...(limitHit ? { limitHit, failed: true } : {}) };
+    const help = modelHelp(text);
+    return { events: [{ t, kind: 'error', state: 'sad', text: text.slice(0, 200) }, ...(help ? [{ t, kind: 'error' as const, state: 'sad' as const, text: help }] : [])], ...(limitHit ? { limitHit, failed: true } : {}) };
   }
   return { events: [] as KaizenEvent[] };
 }
@@ -59,7 +61,7 @@ export function parseCodexLine(line: string): Parsed {
 export function codexMcpArgs(mcp: NonNullable<RunOptions['mcp']>): string[] {
   const key = `mcp_servers.${mcp.name}`;
   const env = Object.entries(mcp.env).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(', ');
-  // Ellery's own server (ask_manager, gated connectors that only draft): headless exec has no one to
+  // Noctis's own server (ask_manager, gated connectors that only draft): headless exec has no one to
   // approve a tool call, so without this Codex cancels it and the part cannot ask Kai.
   return ['-c', `${key}.command=${JSON.stringify(mcp.command)}`, '-c', `${key}.args=${JSON.stringify(mcp.args)}`, '-c', `${key}.env={${env}}`, '-c', `${key}.tool_timeout_sec=900`, '-c', `${key}.default_tools_approval_mode="approve"`];
 }
@@ -79,6 +81,28 @@ export function buildCodexArgs(opts: Pick<RunOptions, 'shell' | 'prompt' | 'prof
   for (const d of opts.mods ?? []) for (const s of modMcpServers(d)) args.push(...codexMcpArgs(s));
   args.push(`${briefFor(opts, Boolean(opts.mcp))}\n\nTask: ${opts.prompt}`);
   return args;
+}
+
+/** The model set in Codex's config.toml, when Codex's own list for this account does not have it. */
+export function missingModel(toml: string, catalog: string): string | undefined {
+  const model = toml.split(/^\s*\[/m)[0]!.match(/^\s*model\s*=\s*["']([^"']+)["']/m)?.[1];
+  // Another provider has its own models, which Codex's list does not cover.
+  if (!model || /^\s*(model_provider|profile)\s*=/m.test(toml)) return undefined;
+  try {
+    const { models } = JSON.parse(catalog) as { models?: Array<{ slug: string }> };
+    return models?.length && !models.some((m) => m.slug === model) ? model : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** What to do when a signed-in Codex would refuse its configured model. */
+export async function codexModelProblem(bin = 'codex'): Promise<string | undefined> {
+  const toml = await readFile(join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'config.toml'), 'utf8').catch(() => '');
+  if (!toml) return undefined;
+  const list = await capture(bin, ['debug', 'models'], { timeoutMs: 5_000 });
+  const model = list.code === 0 ? missingModel(toml, list.stdout) : undefined;
+  return model && modelHelp(`'${model}' model is not supported`);
 }
 
 const CODEX_EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -114,7 +138,7 @@ export const codexAdapter: Adapter = {
   async open(opts) { return openCodexSession(this.bin, await withSupportedEffort(this.bin, opts)); },
   async run(opts: RunOptions): Promise<AdapterResult> {
     opts = await withSupportedEffort(this.bin, opts, (text) => opts.onEvent({ t: now(), kind: 'log', text }));
-    // app-server sends every approval request back to Ellery, so shell policies hold exactly; exec is the fallback.
+    // app-server sends every approval request back to Noctis, so shell policies hold exactly; exec is the fallback.
     if (process.env.KAIZEN_CODEX_EXEC !== '1' && (await hasAppServer(this.bin))) return runCodexApp(this.bin, opts);
     const help = (await capture(this.bin, ['exec', '--help'], { timeoutMs: 10_000 })).stdout;
     if (opts.shell?.policy === 'allowlist' && !opts.profile.readOnly) opts.onEvent({ t: now(), kind: 'log', text: 'this Codex has no app-server, so the allowlist cannot be enforced; running sandboxed instead' });

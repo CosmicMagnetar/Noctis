@@ -31,7 +31,7 @@ export interface Automation {
   /** "drafts" (default): outbound waits for approval and the result waits for review. "auto-read": a run that drafted nothing reports straight back. */
   approve?: 'drafts' | 'auto-read';
   enabled?: boolean;
-  /** The Ellery project to plan in; defaults to the one `kaizen serve` serves. */
+  /** The Noctis project to plan in; defaults to the one `noctis serve` serves. */
   repo?: string;
 }
 
@@ -156,7 +156,7 @@ export async function removeAutomation(id: string): Promise<boolean> {
 export async function setEnabled(id: string, enabled: boolean): Promise<Automation> {
   const { automations } = await loadAutomations();
   const a = automations.find((x) => x.id === id);
-  if (!a) throw new Error(`No automation ${id}. See "kaizen automations".`);
+  if (!a) throw new Error(`No automation ${id}. See "noctis automations".`);
   if (enabled) delete a.enabled;
   else a.enabled = false;
   await saveAutomations(automations);
@@ -357,7 +357,7 @@ export interface SchedulerOptions {
 }
 
 /**
- * Lives inside `kaizen serve`. Re-reads automations.json on every tick, so edits need no restart.
+ * Lives inside `noctis serve`. Re-reads automations.json on every tick, so edits need no restart.
  * Runs one automation at a time; a trigger that arrives while the same automation is queued is dropped.
  * Times missed while the machine slept are skipped, not caught up.
  */
@@ -482,7 +482,7 @@ export class Scheduler {
   }
 }
 
-/** Everything the app and `kaizen automations` show. Works without a running scheduler too. */
+/** Everything the app and `noctis automations` show. Works without a running scheduler too. */
 export async function automationStatus(scheduler?: Scheduler, now = Date.now()): Promise<{ automations: AutomationStatus[]; problems: string[] }> {
   const [{ automations, problems }, log, state, pending] = await Promise.all([loadAutomations(), readLog({ limit: 1000 }), readState(), listDrafts({ status: 'pending' }).catch(() => [])]);
   const out = automations.map((a): AutomationStatus => {

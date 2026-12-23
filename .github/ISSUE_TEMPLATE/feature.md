@@ -1,6 +1,6 @@
 ---
 name: Idea or agent request
-about: Something Ellery should do, or an agent it should support
+about: Something Noctis should do, or an agent it should support
 labels: enhancement
 ---
 
