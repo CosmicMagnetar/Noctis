@@ -14,8 +14,11 @@ const RULES: Array<[TaskKind, RegExp]> = [
   ['review', /\b(review|audit|critique|second opinion|look over)\b/i],
   ['plan', /\b(plan|design|architect|architecture|propose|spec|roadmap)\b/i],
   ['explain', /^(explain|why|how does|how do|where is|where does|what does|find where)\b/i],
+  // Before debug: "fix a typo" is a text edit and "add error handling" is new code, though both use a debugging word.
+  ['mechanical', /^(?![^]*\b(?:bug|fail\w*|crash\w*|broken|regression|exception|error)\b)[^]*\b(?:typos?|misspell\w*|spelling)\b/i],
+  ['implement', /^(?:please\s+)?(?:add|implement|create|build|write|introduce)\b[^.\n]*\b(?:error|exception)[- ](?:handling|messages?|pages?|states?|boundar(?:y|ies)|codes?|logging)\b/i],
   ['debug', /\b(fix|bug|error|failing|fails|crash|broken|regression|exception)\b/i],
-  ['mechanical', /\b(rename|typo|reformat|format|bump|upgrade (a )?dep|update (the )?readme|docs?|comment|changelog)\b/i],
+  ['mechanical', /\b(rename|typo|reformat|format|bump|upgrade (a )?dep|update (the )?readme|docs?|comment(?! (?:box|section|form|thread|system|feature|field|button|list|count|api|endpoint|model|table)\b)|changelog)\b/i],
 ];
 
 export function classify(task: string): TaskKind {

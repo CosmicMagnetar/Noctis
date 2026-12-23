@@ -47,3 +47,13 @@ test('route: the person can make any agent the specialist in their profiles file
   const p = route('implement', new Set(['claude', 'codex', 'my-writer']), DEFAULT_CONFIG, undefined, undefined, agents, undefined, 'writing');
   assert.equal(p.harness, 'my-writer');
 });
+
+test('classify: small text fixes are mechanical, and building error handling is not debugging', () => {
+  assert.equal(classify('fix a typo in the README'), 'mechanical');
+  assert.equal(classify('correct the spelling in the footer'), 'mechanical');
+  assert.equal(classify('fix the crash caused by a typo in config.ts'), 'debug');
+  assert.equal(classify('Add error handling to upload'), 'implement');
+  assert.equal(classify('fix the error handling in upload'), 'debug');
+  assert.equal(classify('add a comment box to the post page'), 'implement');
+  assert.equal(classify('add a comment to the parser'), 'mechanical');
+});

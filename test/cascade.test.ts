@@ -151,7 +151,7 @@ test('confident hard-task underestimates and read-versus-edit disagreements defe
   const cases = [
     [difficultyDecision(hard, difficulty(hard, classify(hard)).tier), 'medium', 'hard'],
     [difficultyDecision(hard, 'hard'), 'light', 'hard'],
-    [classifyDecision(typo, difficulty(typo, classify(typo)).tier, classify(typo)), 'explain', 'debug'],
+    [classifyDecision(typo, difficulty(typo, classify(typo)).tier, classify(typo)), 'explain', 'mechanical'],
   ] as const;
   for (const [decision, wrong, expected] of cases) {
     const small = scripted('small', [wrong], undefined, { logprob: -0.05 });

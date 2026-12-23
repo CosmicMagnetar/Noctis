@@ -9,6 +9,7 @@ import { loadProfiles, type AgentProfiles } from '../core/profiles.js';
 import { doctor, type DoctorReport } from '../core/doctor.js';
 import { currentBranch } from '../core/git.js';
 import { keepOrDrop } from '../core/verdict.js';
+import { runWithFallback } from '../core/fallback.js';
 import { lazyAsk, routeOrForge } from '../core/forge.js';
 import { executeRun } from '../core/run.js';
 import { availableManager, awaitingManager, isResume, managerTurn, setApprove, type ManagerEvent } from '../core/turn.js';
@@ -439,23 +440,37 @@ export function Home({ repo }: { repo?: string }): ReactElement {
     if (!repo) return note('Tasks run inside a git repository. cd into one and start Noctis again.', 'warn');
     const config = await loadConfig(repo);
     const k = kind ?? 'implement';
-    const profile = await routeOrForge(k, prompt, await availableHarnesses(repo), config, harness ? { harness } : undefined, { design: lazyAsk(), onForge: (a) => note(`No agent fits, so Kai built a makeshift agent: ${a.role}.`, 'info') });
-    const l: Live = { task: prompt, label: `${k} via ${profile.harness}${profile.model ? ` · ${profile.model}` : ''}${profile.effort ? ` · ${profile.effort}` : ''}${profile.why ? ` · ${profile.why}` : ''}`, lines: [], state: 'thinking', started: Date.now() };
+    const available = await availableHarnesses(repo);
+    let profile = await routeOrForge(k, prompt, available, config, harness ? { harness } : undefined, { design: lazyAsk(), onForge: (a) => note(`No agent fits, so Kai built a makeshift agent: ${a.role}.`, 'info') });
+    const label = (p: typeof profile) => `${k} via ${p.harness}${p.model ? ` · ${p.model}` : ''}${p.effort ? ` · ${p.effort}` : ''}${p.why ? ` · ${p.why}` : ''}`;
+    const l: Live = { task: prompt, label: label(profile), lines: [], state: 'thinking', started: Date.now() };
     setLive(l);
     setKai('thinking');
     abort.current = new AbortController();
     const paint = frameLimiter(() => setLive({ ...l }));
-    const run = await executeRun({
-      repo, task: prompt, kind: k, profile, config, signal: abort.current.signal,
-      onEvent: (e) => {
-        if (e.text) l.lines = [...l.lines, toStep(e)].slice(-8);
-        if (e.state) l.state = e.state;
-        const activity = activityOf(e);
-        if (activity) setKai(ACTIVITY_KAI[activity], FOR_ACTIVITY[activity]);
-        else if (e.state) setKai(e.state);
-        if (e.usage) l.usage = e.usage;
+    const signal = abort.current.signal;
+    const run = await runWithFallback({
+      profile, available, config, signal, approve: switches.approve,
+      pinned: Boolean(harness || config.profiles[k]?.harness),
+      next: (left) => routeOrForge(k, prompt, left, { ...config, forge: false }),
+      onSwitch: (from, to) => {
+        note(`${from.harness} cannot do this right now, so ${to.harness} takes over.`, 'warn');
+        profile = to;
+        l.label = label(to);
         paint();
       },
+      execute: (p) => executeRun({
+        repo, task: prompt, kind: k, profile: p, config, signal,
+        onEvent: (e) => {
+          if (e.text) l.lines = [...l.lines, toStep(e)].slice(-8);
+          if (e.state) l.state = e.state;
+          const activity = activityOf(e);
+          if (activity) setKai(ACTIVITY_KAI[activity], FOR_ACTIVITY[activity]);
+          else if (e.state) setKai(e.state);
+          if (e.usage) l.usage = e.usage;
+          paint();
+        },
+      }),
     }).finally(() => paint.cancel());
     setLive(undefined);
     setRuns(await new RunStore(repo).list(4));
