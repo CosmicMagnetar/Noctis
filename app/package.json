@@ -3,6 +3,7 @@
   "productName": "Noctis",
   "version": "0.3.1",
   "description": "Noctis: Kai manages your coding agents (Claude Code, Codex, OpenCode, Hermes and any ACP agent), verifies their work, and you keep or drop it.",
+  "homepage": "https://github.com/CosmicMagnetar/Noctis",
   "main": "main.mjs",
   "private": true,
   "scripts": {
