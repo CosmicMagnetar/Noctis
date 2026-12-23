@@ -26,6 +26,8 @@ import { doctor, kaizenVersion } from '../core/doctor.js';
 import { formatReport } from './report.js';
 import { setup, signInHelp } from './setup.js';
 import { signInStates } from '../core/doctor.js';
+import { runWithFallback } from '../core/fallback.js';
+import { codexModelProblem } from '../adapters/codex.js';
 import { runHome } from './home.js';
 import { decidePlan } from '../core/orchestrate.js';
 import { homedir } from 'node:os';
@@ -315,20 +317,36 @@ async function main(argv: string[]): Promise<number> {
       const available = new Set([...installed].filter((id) => !signedOut(id)));
       if (installed.size && !available.size) throw new Error(`No agent is signed in. ${[...installed].map(signInHelp).join(' ')}`);
       const fuel = new Map((await gauges([...available], { lowPct: config.fuel?.lowPct }).catch(() => [])).map((g) => [g.harness, g]));
+      const agents = await loadProfiles(config);
       const profile = await routeOrForge(kind, task, available, config, {
         harness: values.harness as HarnessId | undefined,
         model: values.model,
         effort: values.effort as Effort | undefined,
       }, {
-        fuel, agents: await loadProfiles(config), forgeHint: values.as ? { role: values.as } : undefined, design: lazyAsk(),
+        fuel, agents, forgeHint: values.as ? { role: values.as } : undefined, design: lazyAsk(),
         onForge: (a) => console.log(`Noctis built a makeshift agent: ${a.role} (${a.id}, on ${a.engine.type === 'harness' ? a.engine.harness : a.engine.label}).`),
       });
       if (profile.why) console.log(`${profile.harness} gets this: ${profile.why}.`);
-      const view = new LiveView(task, profile, values.plain);
       const ac = new AbortController();
       for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(sig, () => ac.abort());
-      const run = await executeRun({ repo, task, kind, profile, config, inPlace: values['in-place'], onEvent: (e) => view.push(e), signal: ac.signal });
-      view.finish();
+      const run = await runWithFallback({
+        profile, available, config, signal: ac.signal,
+        // In-place edits stay in the person's own files, so a second agent must not start on top of them.
+        pinned: Boolean(values.harness || values.model || values.as || config.profiles[kind]?.harness || (values['in-place'] && !profile.readOnly)),
+        blocked: async (p) => p.harness === 'codex' && !p.model ? codexModelProblem() : undefined,
+        next: (left) => routeOrForge(kind, task, left, { ...config, forge: false }, { effort: values.effort as Effort | undefined }, { fuel, agents }),
+        execute: async (p) => {
+          const view = new LiveView(task, p, values.plain);
+          const r = await executeRun({ repo, task, kind, profile: p, config, inPlace: values['in-place'], onEvent: (e) => view.push(e), signal: ac.signal });
+          view.finish();
+          return r;
+        },
+        onSwitch: async (from, to, why, failed) => {
+          console.log(`${from.harness} cannot do this right now, so ${to.harness} takes over.${why ? `\n  ${why}` : ''}`);
+          // Its checkout is empty: nothing to keep or drop.
+          if (failed?.branch) await decide(repo, failed.id, false).catch(() => undefined);
+        },
+      });
       printRun(run);
       return run.status === 'passed' ? 0 : 1;
     }

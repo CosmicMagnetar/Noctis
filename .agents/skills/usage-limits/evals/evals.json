@@ -93,6 +93,36 @@
       ],
       "expected": true,
       "why": "\"could not\" is unfinished work, not an offer"
+    },
+    {
+      "name": "codex-model-not-on-account",
+      "module": "src/core/limits.ts",
+      "fn": "accountUnavailable",
+      "args": [
+        "The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account."
+      ],
+      "expected": true,
+      "why": "Codex cannot work here until the model changes, so another agent takes over"
+    },
+    {
+      "name": "gemini-needs-billing",
+      "module": "src/core/limits.ts",
+      "fn": "accountUnavailable",
+      "args": [
+        "Gemini CLI: {\"error\":{\"code\":403,\"message\":\"The Gemini API free tier is not available for this project. To use the Gemini API, please set up billing\"}}"
+      ],
+      "expected": true,
+      "why": "A key exists, but the account cannot use it"
+    },
+    {
+      "name": "unsupported-model-in-the-task",
+      "module": "src/core/limits.ts",
+      "fn": "accountUnavailable",
+      "args": [
+        "The car model is not supported by the parser"
+      ],
+      "expected": false,
+      "why": "Words about the code, not about the account"
     }
   ]
 }

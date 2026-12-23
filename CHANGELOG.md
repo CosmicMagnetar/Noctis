@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**Fixed: choosing the agent**
+- `noctis run` and tasks in the terminal app move to the next agent when the chosen one cannot work: no access to its model, no billing, signed out, or out of usage. An agent you name is never swapped, and `"fuel": { "failover": false }` turns this off.
+- `noctis run` skips Codex when its configured model is one your account cannot use, instead of starting it and failing.
+- Plans also recognise Codex's "model is not supported" and Gemini's "free tier is not available" as an agent that cannot work.
+- "Fix a typo" goes to a light model instead of the strongest one, and "add error handling" counts as building, not debugging.
+
 ## 0.3.1
 
 The first release whose tag holds the source.

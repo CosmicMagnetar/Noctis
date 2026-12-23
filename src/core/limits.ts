@@ -1,7 +1,7 @@
 import type { LimitHit } from './types.js';
 
 export function accountUnavailable(text: string): boolean {
-  return /\b(?:not logged in|please (?:run \/login|log in|sign in)|authentication required|failed to authenticate|invalid api key|oauth (?:token|session) (?:has )?expired|credit balance is too low|insufficient credits|subscription (?:has )?(?:expired|inactive|is inactive|is required)|payment required|no api key yet|answered 40[123]|authentication_error|invalid_api_key|api error: 40[12])\b/i.test(text);
+  return /\b(?:not logged in|please (?:run \/login|log in|sign in)|authentication required|failed to authenticate|invalid api key|oauth (?:token|session) (?:has )?expired|credit balance is too low|insufficient credits|subscription (?:has )?(?:expired|inactive|is inactive|is required)|payment required|no api key yet|answered 40[123]|authentication_error|invalid_api_key|model is not supported when using codex|free tier is not available|api error: 40[12])\b/i.test(text);
 }
 
 export function providerUnavailable(text: string): boolean {
