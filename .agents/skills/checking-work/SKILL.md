@@ -18,4 +18,5 @@ paths: src/core/check.ts, src/core/orchestrate.ts
 - **A retry that changes nothing still needs a review.**
 - **A reviewer that could not run is not a "no"** for code whose tests passed. For a task without tests, it is.
 - **An unmet check fails the part** even when the reviewer says "passed", except for checks that start with `Extra: `.
+- **Reviews cost money too.** Call models only through `o.brain`, `o.judge` and `o.fast` in `src/core/orchestrate.ts`: they are metered, so the plan's total and budget include them. A new kind of backend must call `onUsage`.
 - **Never throw away a failed attempt that changed files.** Build on it or keep its branch.

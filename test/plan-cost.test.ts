@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { claudeBackend, codexBackend, inFolder, metered, ollamaBackend, opencodeBackend, type Backend } from '../src/core/chat.js';
+import { openAiBackend } from '../src/core/manager.js';
+import { planReport, type PlanRecord } from '../src/core/orchestrate.js';
+import type { Usage } from '../src/core/types.js';
+
+/** Every model Kai can think with says what the call used, so a plan's total can include it. */
+function cli(...lines: object[]): string {
+  const bin = join(mkdtempSync(join(tmpdir(), 'noctis-cost-')), 'agent');
+  writeFileSync(bin, `#!/usr/bin/env node\n${lines.map((l) => `console.log(${JSON.stringify(JSON.stringify(l))});`).join('\n')}\n`);
+  chmodSync(bin, 0o755);
+  return bin;
+}
+
+async function used(b: Backend, stream = false): Promise<Usage[]> {
+  const seen: Usage[] = [];
+  await b.ask('hi', { system: 's', tier: 'top', onUsage: (u) => seen.push(u), ...(stream ? { onDelta: () => undefined } : {}) });
+  return seen;
+}
+
+test('Claude, Codex and OpenCode as Kai report what a call used', async () => {
+  const claude = cli({ type: 'result', result: 'ok', total_cost_usd: 0.2, usage: { input_tokens: 10, cache_creation_input_tokens: 5, cache_read_input_tokens: 900, output_tokens: 4 } });
+  assert.deepEqual(await used(claudeBackend(claude, new Set(), 'top')), [{ inputTokens: 15, cachedTokens: 900, outputTokens: 4, costUsd: 0.2 }]);
+  const codex = cli({ type: 'item.completed', item: { type: 'agent_message', text: 'ok' } }, { type: 'turn.completed', usage: { input_tokens: 100, cached_input_tokens: 80, output_tokens: 7 } });
+  assert.deepEqual(await used(codexBackend(codex)), [{ inputTokens: 100, cachedTokens: 80, outputTokens: 7 }]);
+  const step = { type: 'step_finish', part: { type: 'step-finish', cost: 0.01, tokens: { input: 20, output: 3, reasoning: 2, cache: { read: 6 } } } };
+  const opencode = await used(opencodeBackend(cli(step, { type: 'text', part: { text: 'ok' } }, step), 'x/y'));
+  assert.equal(opencode.reduce((n, u) => n + (u.inputTokens ?? 0) + (u.outputTokens ?? 0), 0), 50, 'both steps');
+  assert.equal(opencode.reduce((n, u) => n + (u.costUsd ?? 0), 0), 0.02);
+});
+
+test('API and local models as Kai report usage, streamed or not', async (t) => {
+  const usage = { prompt_tokens: 12, completion_tokens: 3, cost: 0.004 };
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => (body += d)).on('end', () => {
+      if (req.url === '/api/chat') return void res.end(`${JSON.stringify({ message: { content: 'ok' } })}\n${JSON.stringify({ done: true, prompt_eval_count: 9, eval_count: 2 })}\n`);
+      if (!JSON.parse(body).stream) return void res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { content: 'ok' } }], usage }));
+      res.writeHead(200, { 'content-type': 'text/event-stream' }).end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'ok' } }] })}\n\ndata: ${JSON.stringify({ choices: [], usage })}\n\ndata: [DONE]\n\n`);
+    });
+  });
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  t.after(() => server.close());
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  for (const stream of [false, true]) {
+    const [u] = await used(openAiBackend(`${at}/v1`, 'm'), stream);
+    assert.deepEqual([u?.inputTokens, u?.outputTokens, u?.costUsd], [12, 3, 0.004]);
+  }
+  assert.deepEqual(await used(ollamaBackend('m', undefined, at)), [{ inputTokens: 9, outputTokens: 2, costUsd: 0 }]);
+});
+
+test('metered: charges every call, and still tells the caller', async () => {
+  const inner: Backend = { id: 'x', label: 'X', ask: async (_p, o) => { o.onUsage?.({ inputTokens: 1 }); return 'ok'; } };
+  const total: Usage[] = [];
+  const b = metered(inFolder(inner, '/tmp'), (u) => total.push(u));
+  assert.equal(b.label, 'X');
+  assert.equal((await used(b)).length, 1);
+  assert.equal(total.length, 1);
+});
+
+test('report: says when part of the work had no price, instead of showing it as free', () => {
+  const plan = { id: 'p', request: '', text: '', startedAt: '', status: 'done', subtasks: [], usage: { costUsd: 0.5, inputTokens: 100, outputTokens: 0 }, unpriced: true } as PlanRecord;
+  assert.match(planReport(plan), /Spent \$0\.50 · 100 tokens\. Some of this work reported no price, so the dollar total leaves it out\./);
+  assert.match(planReport({ ...plan, usage: { costUsd: 0, inputTokens: 100 } }), /Spent 100 tokens\. No price was reported\./);
+});

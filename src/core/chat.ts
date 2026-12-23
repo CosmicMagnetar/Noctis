@@ -6,7 +6,7 @@ import type { ApproveProviderSwitch, ProviderTarget } from './provider-switch.js
 import { detectLimit, providerUnavailable } from './limits.js';
 import { classify } from './router.js';
 import { withVoice } from './voice.js';
-import type { HarnessId, TaskKind } from './types.js';
+import type { HarnessId, TaskKind, Usage } from './types.js';
 
 /**
  * Three lanes, picked per message:
@@ -84,7 +84,7 @@ export interface Backend {
   id: string;
   label: string;
   /** Stream a reply. Returns the full text. */
-  ask(prompt: string, opts: { system: string; onDelta?: (t: string) => void; signal?: AbortSignal; tier: 'fast' | 'strong' | 'top'; cwd?: string }): Promise<string>;
+  ask(prompt: string, opts: { system: string; onDelta?: (t: string) => void; signal?: AbortSignal; tier: 'fast' | 'strong' | 'top'; cwd?: string; onUsage?: (u: Usage) => void }): Promise<string>;
 }
 
 /** Read on every call so a changed OLLAMA_HOST takes effect without restarting. */
@@ -122,7 +122,7 @@ export function ollamaBackend(model: string, on?: { name: string; url: string; t
   return {
     id: `ollama:${model}${on ? `@${on.name}` : ''}`,
     label: `${model} (${on ? `on ${on.name}` : 'local'})`,
-    async ask(prompt, { system, onDelta, signal }) {
+    async ask(prompt, { system, onDelta, signal, onUsage }) {
       const r = await fetch(on ? `${on.url}/api/node/llm/chat` : `${localHost ?? ollamaHost()}/api/chat`, {
         method: 'POST',
         ...(localHost ? { redirect: 'error' } : {}),
@@ -144,7 +144,8 @@ export function ollamaBackend(model: string, on?: { name: string; url: string; t
           const line = buf.slice(0, i);
           buf = buf.slice(i + 1);
           if (!line.trim()) continue;
-          const j = JSON.parse(line) as { message?: { content?: string } };
+          const j = JSON.parse(line) as { message?: { content?: string }; prompt_eval_count?: number; eval_count?: number };
+          if (j.eval_count !== undefined) onUsage?.({ inputTokens: j.prompt_eval_count ?? 0, outputTokens: j.eval_count, costUsd: 0 });
           const d = j.message?.content ?? '';
           if (d) {
             text += d;
@@ -158,7 +159,7 @@ export function ollamaBackend(model: string, on?: { name: string; url: string; t
 }
 
 /** Pull streamed text out of one line of `claude -p --output-format stream-json --include-partial-messages`. */
-export function claudeDelta(line: string): { delta?: string; final?: string; error?: string } {
+export function claudeDelta(line: string): { delta?: string; final?: string; error?: string; usage?: Usage } {
   let m: any;
   try {
     m = JSON.parse(line);
@@ -166,7 +167,11 @@ export function claudeDelta(line: string): { delta?: string; final?: string; err
     return {};
   }
   if (m.type === 'stream_event' && m.event?.type === 'content_block_delta' && m.event.delta?.type === 'text_delta') return { delta: m.event.delta.text };
-  if (m.type === 'result') return m.is_error ? { error: String(m.result ?? m.subtype ?? 'error') } : { final: typeof m.result === 'string' ? m.result : undefined };
+  if (m.type === 'result') {
+    const u = m.usage;
+    const usage = u && { inputTokens: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), cachedTokens: u.cache_read_input_tokens ?? 0, outputTokens: u.output_tokens ?? 0, ...(typeof m.total_cost_usd === 'number' ? { costUsd: m.total_cost_usd } : {}) };
+    return { ...(m.is_error ? { error: String(m.result ?? m.subtype ?? 'error') } : { final: typeof m.result === 'string' ? m.result : undefined }), ...(usage ? { usage } : {}) };
+  }
   return {};
 }
 
@@ -178,7 +183,7 @@ export function claudeBackend(bin: string, flags: Set<string>, tier: 'fast' | 's
   return {
     id: `claude:${t.model}`,
     label: `Claude ${t.model[0]!.toUpperCase()}${t.model.slice(1)}`,
-    async ask(prompt, { system, onDelta, signal, cwd }) {
+    async ask(prompt, { system, onDelta, signal, cwd, onUsage }) {
       const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', t.model];
       if (flags.has('--include-partial-messages')) args.push('--include-partial-messages');
       if (flags.has('--system-prompt')) args.push('--system-prompt', system);
@@ -201,6 +206,7 @@ export function claudeBackend(bin: string, flags: Set<string>, tier: 'fast' | 's
           }
           if (d.final !== undefined) final = d.final;
           if (d.error) error = d.error;
+          if (d.usage) onUsage?.(d.usage);
         },
       });
       if (error) throw new Error(error.split('\n')[0]);
@@ -216,14 +222,16 @@ export function codexBackend(bin: string): Backend {
   return {
     id: 'codex',
     label: 'Codex',
-    async ask(prompt, { system, onDelta, signal, cwd }) {
+    async ask(prompt, { system, onDelta, signal, cwd, onUsage }) {
       let text = '';
       await streamLines(bin, ['exec', '--json', '--sandbox', 'read-only', '--skip-git-repo-check', `${system}\n\n${prompt}`], {
         cwd: cwd ?? process.cwd(),
         signal,
         onLine: (line) => {
           try {
-            const m = JSON.parse(line) as { type?: string; item?: { type?: string; text?: string } };
+            const m = JSON.parse(line) as { type?: string; item?: { type?: string; text?: string }; usage?: { input_tokens?: number; cached_input_tokens?: number; output_tokens?: number } };
+            // Codex gives tokens but no price.
+            if (m.type === 'turn.completed' && m.usage) onUsage?.({ inputTokens: m.usage.input_tokens ?? 0, cachedTokens: m.usage.cached_input_tokens ?? 0, outputTokens: m.usage.output_tokens ?? 0 });
             if (m.type === 'item.completed' && /message/.test(m.item?.type ?? '') && m.item?.text) text = m.item.text;
           } catch {
             // not JSON
@@ -246,7 +254,7 @@ export function opencodeBackend(bin: string, model: string): Backend {
   return {
     id: `opencode:${model}`,
     label: `${model} (OpenCode)`,
-    async ask(prompt, { system, onDelta, signal, cwd }) {
+    async ask(prompt, { system, onDelta, signal, cwd, onUsage }) {
       let last = '';
       let error: string | undefined;
       const code = await streamLines(bin, ['run', '--model', model, '--agent', 'plan', '--archived', '--format', 'json', `${system}\n\n${prompt}`], {
@@ -254,7 +262,9 @@ export function opencodeBackend(bin: string, model: string): Backend {
         signal,
         onLine: (line) => {
           try {
-            const m = JSON.parse(line) as { type?: string; part?: { text?: string }; error?: { message?: string } };
+            const m = JSON.parse(line) as { type?: string; part?: { text?: string; cost?: number; tokens?: { input?: number; output?: number; reasoning?: number; cache?: { read?: number } } }; error?: { message?: string } };
+            const used = m.part?.tokens; // reported per step
+            if (used) onUsage?.({ inputTokens: used.input ?? 0, cachedTokens: used.cache?.read ?? 0, outputTokens: (used.output ?? 0) + (used.reasoning ?? 0), ...(typeof m.part?.cost === 'number' ? { costUsd: m.part.cost } : {}) });
             if (m.type === 'text' && m.part?.text?.trim()) {
               last = m.part.text;
               onDelta?.(m.part.text);
@@ -280,6 +290,11 @@ export function opencodeBackend(bin: string, model: string): Backend {
 export function inFolder(b: Backend, cwd: string | undefined): Backend {
   if (!cwd) return b;
   return { get id() { return b.id; }, get label() { return b.label; }, ask: (prompt, opts) => b.ask(prompt, { ...opts, cwd: opts.cwd ?? cwd }) };
+}
+
+/** The same brain, with every call's usage also given to `charge`: how a plan counts planning and reviews. */
+export function metered(b: Backend, charge: (u: Usage) => void): Backend {
+  return { get id() { return b.id; }, get label() { return b.label; }, ask: (prompt, opts) => b.ask(prompt, { ...opts, onUsage: (u) => { charge(u); opts.onUsage?.(u); } }) };
 }
 
 /** `ELLERY_BRAIN=<provider/model>` puts every lane (chat, planning, review) on OpenCode with that model. */

@@ -516,6 +516,8 @@ export function Home({ repo }: { repo?: string }): ReactElement {
           parts[o.id] = { ...parts[o.id]!, status: o.status, label: o.label ?? parts[o.id]!.label };
         } else if (o.type === 'run-event' && o.event.kind === 'usage' && budget.current) {
           budget.current = { ...budget.current, used: budget.current.used + tokensOf(o.event.usage) };
+        } else if (o.type === 'plan-usage') {
+          budget.current = { used: o.used, limit: o.limit }; // Kai's own calls arrive only here
         } else if (o.type === 'tokens') {
           budget.current = { used: o.used, limit: o.limit };
           note(o.level === 'out'

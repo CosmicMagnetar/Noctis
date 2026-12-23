@@ -688,7 +688,7 @@
       if (old && old.status !== s.status) feedPush({ from: s.id, to: 'kai', text: s.status === 'passed' ? 'Done and verified.' : s.status === 'running' ? 'Started' : `Now ${STATUS[s.status] || s.status}`, kind: s.status === 'passed' ? 'answer' : ['failed', 'error'].includes(s.status) ? 'bad' : 'info' });
     }
     plan.status = p.status;
-    plan.spent = p.usage;
+    plan.spent = spentOf(p);
     plan.tokens = budgetFrom(p);
     plan.done = dead || p.status !== 'running';
     $('team-live').hidden = plan.done;
@@ -747,7 +747,7 @@
     } else if (o.type === 'done') {
       plan.done = true;
       plan.status = o.plan.status;
-      plan.spent = o.plan.usage;
+      plan.spent = spentOf(o.plan);
       plan.tokens = budgetFrom(o.plan);
       for (const s of o.plan.subtasks) { const x = plan.parts.get(s.id); if (x) { x.status = s.status; x.runId = s.runId; x.diff = s.diff; } }
       const ok = o.plan.subtasks.filter((s) => s.status === 'passed').length;
@@ -781,13 +781,22 @@
     meter.value = budget.used;
   }
 
+  /** "Spent $0.62 · 101,000 tokens, of which $0.60 · 14,000 tokens went to planning and reviews." */
+  function spentOf(p) {
+    const tok = (u) => (u?.inputTokens || 0) + (u?.outputTokens || 0);
+    const part = (u) => [u?.costUsd ? (u.costUsd < 0.01 ? '<$0.01' : '$' + u.costUsd.toFixed(2)) : '', tok(u) ? tok(u).toLocaleString('en-US') + ' tokens' : ''].filter(Boolean).join(' · ');
+    if (!part(p.usage)) return '';
+    const price = !p.unpriced ? '' : p.usage.costUsd ? ' Some of this work reported no price, so the dollar total leaves it out.' : ' No price was reported.';
+    return `Spent ${part(p.usage)}${part(p.managerUsage) ? `, of which ${part(p.managerUsage)} went to planning and reviews` : ''}.${price}`;
+  }
+
   function renderPlan() {
     renderBudget();
     document.dispatchEvent(new CustomEvent('kz:plan')); // the result panel (result.js) follows the plan
     const b = $('plan-board');
     if (!plan) { b.innerHTML = '<p class="empty-note">Plans appear here as Kai makes them. Parts, agents and checks update live.</p>'; return; }
     const parts = [...plan.parts.values()];
-    const spent = plan.spent && (plan.spent.costUsd || plan.spent.inputTokens) ? `<p class="spent">Spent ${plan.spent.costUsd ? '$' + plan.spent.costUsd.toFixed(2) : ''}${plan.spent.inputTokens ? ' · ' + ((plan.spent.inputTokens || 0) + (plan.spent.outputTokens || 0)).toLocaleString() + ' tokens' : ''}</p>` : '';
+    const spent = plan.spent ? `<p class="spent">${esc(plan.spent)}</p>` : '';
     b.innerHTML = `<p class="plan-title">${esc(plan.text)}</p>${parts.map((p) => `<article class="part ${esc(p.status)}"><header><span class="avatar has-face" data-agent="${esc(p.harness || '')}">${faceHtml(p.harness, p) || esc((AGENTS[p.harness] || p.harness || '?').slice(0, 1))}</span><span class="label">${esc(p.title)}</span><span class="pill ${esc(p.status)}">${esc(STATUS[p.status] || p.status)}</span></header><div class="who">${esc(agentName(p.harness, p.node))}${p.diff ? ` · +${p.diff.insertions}/−${p.diff.deletions}` : ''}</div>${p.line && p.status === 'running' ? `<div class="line">${esc(p.line)}</div>` : ''}</article>`).join('')}${spent}
       ${plan.done && plan.status === 'done' && (parts.some((p) => p.status === 'passed') || parts.some((p) => p.status !== 'passed')) ? `<div class="actions row-end">${parts.some((p) => p.status === 'passed') ? '<button class="btn" data-plan="drop">Drop</button>' : ''}${parts.some((p) => p.status !== 'passed') ? `<button class="btn${parts.every((p) => p.status !== 'passed') ? ' primary' : ''}" data-plan="resume" title="Run the parts that did not pass again, from where they got to">Resume</button>` : ''}${parts.some((p) => p.status === 'passed') ? '<button class="btn primary" data-plan="keep">Keep and merge</button>' : ''}</div>` : ''}
       ${plan.status === 'kept' ? '<p class="note">Merged.</p>' : plan.status === 'dropped' ? '<p class="note">Dropped.</p>' : ''}`;

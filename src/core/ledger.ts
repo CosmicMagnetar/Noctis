@@ -38,6 +38,12 @@ export function tokensOf(u: Partial<Usage> | undefined): number {
   return (u?.inputTokens ?? 0) + (u?.outputTokens ?? 0);
 }
 
+/** Two usages as one. The price stays unset when neither has one, so "no price" is not read as free. */
+export function sumUsage(a: Usage | undefined, b: Usage): Usage {
+  const cost = a?.costUsd === undefined && b.costUsd === undefined ? {} : { costUsd: (a?.costUsd ?? 0) + (b.costUsd ?? 0) };
+  return { inputTokens: (a?.inputTokens ?? 0) + (b.inputTokens ?? 0), outputTokens: (a?.outputTokens ?? 0) + (b.outputTokens ?? 0), ...cost };
+}
+
 /** Where a token budget stands: ok below 80%, warn from 80%, out at 100%. */
 export function budgetState(used: number, limit: number | undefined): 'ok' | 'warn' | 'out' {
   if (!limit || limit <= 0) return 'ok';

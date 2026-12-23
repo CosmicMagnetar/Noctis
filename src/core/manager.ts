@@ -338,7 +338,7 @@ export function openAiBackend(baseUrl: string, model: string, apiKey?: string, e
   return {
     id: `openai:${model}`,
     label: extra.label ?? model,
-    async ask(prompt, { system, signal, onDelta }) {
+    async ask(prompt, { system, signal, onDelta, onUsage }) {
       const res = await fetch(url, {
         method: 'POST',
         signal,
@@ -353,7 +353,7 @@ export function openAiBackend(baseUrl: string, model: string, apiKey?: string, e
         const j = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string }; usage?: Parameters<typeof countBrain>[0] };
         if (j.error) throw new Error(`${model}: ${j.error.message ?? 'error'}`);
         const text = strip(j.choices?.[0]?.message?.content ?? '');
-        countBrain(j.usage, { in: system.length + prompt.length, out: text.length });
+        onUsage?.(countBrain(j.usage, { in: system.length + prompt.length, out: text.length }));
         onDelta?.(text);
         return text;
       }
@@ -383,7 +383,7 @@ export function openAiBackend(baseUrl: string, model: string, apiKey?: string, e
       if (buf) line(buf.trim());
       const text = strip(all);
       if (!text) throw new Error(`${model} returned nothing`);
-      countBrain(usage, { in: system.length + prompt.length, out: text.length });
+      onUsage?.(countBrain(usage, { in: system.length + prompt.length, out: text.length }));
       return text;
     },
   };

@@ -242,3 +242,28 @@ test('resuming an interrupted worker preserves staged and untracked edits withou
     process.env.PATH = oldPath;
   }
 });
+
+test('a plan counts what planning, re-planning and reviews used, not only the workers', async () => {
+  const { plan, text } = await scenario('retry');
+  // Workers: two tries at 70 tokens and $0.01. Kai: one plan, one recovery and one review at 30 tokens and $0.0001.
+  assert.deepEqual([plan.managerUsage?.inputTokens, plan.managerUsage?.outputTokens], [60, 30]);
+  assert.deepEqual([plan.usage?.inputTokens, plan.usage?.outputTokens], [100 + 60, 40 + 30]);
+  assert.ok(Math.abs(plan.usage!.costUsd! - 0.0203) < 1e-9, String(plan.usage!.costUsd));
+  assert.match(text, /Spent \$0\.02 · 230 tokens, of which <\$0\.01 · 90 tokens went to planning and reviews\./);
+  assert.doesNotMatch(text, /reported no price/);
+});
+
+test('planning is still counted when the person presses Start in a later turn', async () => {
+  const old = process.env.PATH;
+  process.env.PATH = [FAKE_BIN, dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter);
+  try {
+    const repo = repoWith({ approve: 'ask' });
+    const turn = async (message: string, history: Parameters<typeof managerTurn>[0]['history']) => managerTurn({ message, history, repo, backends: await pickBackends(), emit: () => undefined });
+    const first = await turn('scenario overlap', []);
+    assert.equal(first.proposal, true);
+    const { plan } = await turn('/start', [{ role: 'user', text: 'scenario overlap' }, { role: 'kai', text: first.text, proposal: true }]);
+    assert.equal(plan!.managerUsage?.inputTokens, 60, 'one plan and two reviews');
+  } finally {
+    process.env.PATH = old;
+  }
+});

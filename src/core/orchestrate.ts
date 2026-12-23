@@ -2,7 +2,7 @@ import type { WorkerApproval } from '../adapters/types.js';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import type { Backend } from './chat.js';
+import { metered, type Backend } from './chat.js';
 import { activityOf, type Activity } from './activity.js';
 import type { ApproveProviderSwitch } from './provider-switch.js';
 import { kaizenDir, loadConfig, type KaizenConfig } from './config.js';
@@ -16,7 +16,7 @@ import { gateSpec, type Connectors } from './connectors.js';
 import { draftsDir, dropDraft, listDrafts } from './drafts.js';
 import { decide as decideRun, serializeDecision, stoppedProcess } from './review.js';
 import { changedFiles, latestHandoff, planHandoff, writeHandoff } from './handoff.js';
-import { budgetState, gauges, tokensOf, when } from './ledger.js';
+import { budgetState, gauges, sumUsage, tokensOf, when } from './ledger.js';
 import { route, type FuelMap } from './router.js';
 import { routeOrForge } from './forge.js';
 import { executeRun } from './run.js';
@@ -126,7 +126,12 @@ export interface PlanRecord {
   startedAt: string;
   endedAt?: string;
   status: 'running' | 'done' | 'kept' | 'dropped';
+  /** Everything the plan used: its workers, and Kai's planning, answers and reviews. */
   usage?: Usage;
+  /** Kai's share of `usage`. */
+  managerUsage?: Usage;
+  /** Some work came with tokens but no price (Codex), so `usage.costUsd` leaves it out. */
+  unpriced?: true;
   limitUsd?: number;
   /** manager.tokenBudget when the plan ran: tokens (input + output) it may use. */
   limitTokens?: number;
@@ -171,6 +176,8 @@ export interface Orchestrate {
   config: KaizenConfig;
   available: Set<HarnessId>;
   brain: Backend;
+  /** What making this plan already used, before it started. */
+  planning?: Usage;
   /** A quick model to turn the person's answers into instructions; optional. */
   fast?: Backend;
   memory: string;
@@ -359,7 +366,7 @@ export function combinePrompt(parts: PlannedSubtask[], files: string[]): string 
   ].join('\n');
 }
 
-const money = (n?: number) => (n === undefined ? '' : n < 0.01 ? '<$0.01' : `$${n.toFixed(2)}`);
+const money = (n?: number) => (n === undefined ? '' : n === 0 ? '$0' : n < 0.01 ? '<$0.01' : `$${n.toFixed(2)}`);
 
 /**
  * The first line of Kai's report: the outcome, not the plan it proposed. When a part failed and took
@@ -396,7 +403,13 @@ export function planReport(plan: PlanRecord): string {
   }
   if (plan.usage?.costUsd !== undefined || plan.usage?.inputTokens) {
     const tok = tokensOf(plan.usage);
-    lines.push(`Spent ${money(plan.usage.costUsd) || '$0'}${plan.limitUsd ? ` of ${money(plan.limitUsd)}` : ''}${tok || plan.limitTokens ? ` · ${tok.toLocaleString('en-US')}${plan.limitTokens ? ` of ${plan.limitTokens.toLocaleString('en-US')}` : ''} tokens` : ''}.`);
+    // Work without a price is not free: no dollar figure at all when nothing had one.
+    const noPrice = Boolean(plan.unpriced && !plan.usage.costUsd);
+    const dollars = noPrice && !plan.limitUsd ? '' : `${money(plan.usage.costUsd) || '$0'}${plan.limitUsd ? ` of ${money(plan.limitUsd)}` : ''}`;
+    const tokens = tok || plan.limitTokens ? `${tok.toLocaleString('en-US')}${plan.limitTokens ? ` of ${plan.limitTokens.toLocaleString('en-US')}` : ''} tokens` : '';
+    const kai = plan.managerUsage && tokensOf(plan.managerUsage)
+      ? `, of which ${[money(plan.managerUsage.costUsd), `${tokensOf(plan.managerUsage).toLocaleString('en-US')} tokens`].filter(Boolean).join(' · ')} went to planning and reviews` : '';
+    lines.push(`Spent ${[dollars, tokens].filter(Boolean).join(' · ')}${kai}.${noPrice ? ' No price was reported.' : plan.unpriced ? ' Some of this work reported no price, so the dollar total leaves it out.' : ''}`);
   }
   if (plan.stopped) lines.push(`Stopped early: ${plan.stopped}`);
   if (plan.waiting) lines.push(`Out of usage: ${plan.waitUntil ? `try again after ${when(plan.waitUntil)}, when the first agent resets` : 'try again when an agent\'s usage resets (noctis usage)'}.`);
@@ -567,9 +580,8 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
   let dollarsOut = false;
   const charge = (u?: Usage) => {
     if (!u || !plan.usage) return;
-    plan.usage.costUsd = (plan.usage.costUsd ?? 0) + (u.costUsd ?? 0);
-    plan.usage.inputTokens = (plan.usage.inputTokens ?? 0) + (u.inputTokens ?? 0);
-    plan.usage.outputTokens = (plan.usage.outputTokens ?? 0) + (u.outputTokens ?? 0);
+    plan.usage = sumUsage(plan.usage, u);
+    if (u.costUsd === undefined && tokensOf(u)) plan.unpriced = true;
     if (plan.limitTokens) emit({ type: 'plan-usage', used: usedTokens(), limit: plan.limitTokens });
     checkTokens();
     if (overDollars() && !dollarsOut) {
@@ -579,6 +591,15 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
       for (const c of controllers.values()) c.abort();
     }
   };
+
+  // Kai's own calls count too: planning, answering agents, re-planning and reviews.
+  const chargeKai = (u: Usage) => {
+    plan.managerUsage = sumUsage(plan.managerUsage, u);
+    charge(u);
+  };
+  if (o.planning) chargeKai(o.planning);
+  const brain = metered(o.brain, chargeKai);
+  o = { ...o, brain, ...(o.judge ? { judge: o.judge === o.brain ? brain : metered(o.judge, chargeKai) } : {}), ...(o.fast ? { fast: metered(o.fast, chargeKai) } : {}) };
 
   const update = async (s: PlannedSubtask, status: SubtaskStatus, extra: Partial<PlannedSubtask> = {}) => {
     Object.assign(s, extra, { status });

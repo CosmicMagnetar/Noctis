@@ -8,6 +8,12 @@
 - Plans also recognise Codex's "model is not supported" and Gemini's "free tier is not available" as an agent that cannot work.
 - "Fix a typo" goes to a light model instead of the strongest one, and "add error handling" counts as building, not debugging.
 
+**Fixed: what a plan cost**
+- A plan's total now includes Kai's planning, re-planning, answers to agents and reviews, and says how much of it they were. Before, only the workers counted, so a plan reviewed by a large model could say "<$0.01".
+- `manager.maxPlanUsd` and `manager.tokenBudget` count that work too, so a plan can reach its budget sooner than before.
+- When an agent reports tokens but no price (Codex), the total says so instead of treating that work as free.
+- `noctis bench` counts it in Noctis's cost and tokens.
+
 ## 0.3.1
 
 The first release whose tag holds the source.

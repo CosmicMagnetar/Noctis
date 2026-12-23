@@ -67,6 +67,8 @@ function planJson(p: PlanRecord): object {
     status: p.status,
     passed: p.subtasks.every((s) => s.combine || s.status === 'passed'),
     usage: p.usage,
+    ...(p.managerUsage ? { managerUsage: p.managerUsage } : {}),
+    ...(p.unpriced ? { unpriced: true } : {}),
     subtasks: p.subtasks.map((s) => ({ id: s.id, title: s.title, status: s.status, harness: s.profile?.harness ?? s.harness, runId: s.runId, branch: s.branch, note: s.note, attempts: s.attempts?.length ?? 0, ...(s.check ? { check: s.check } : {}) })),
   };
 }
