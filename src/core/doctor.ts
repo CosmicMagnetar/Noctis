@@ -4,6 +4,7 @@ import { homedir, platform, release } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkLock, GLOBAL_STORE, listSkills } from '../skills/store.js';
+import { planEnv } from './claude-login.js';
 import { loadConfig } from './config.js';
 import { probeGeminiKey, probeHermes, probesOn } from './probe.js';
 import { realpathSync } from 'node:fs';
@@ -99,7 +100,8 @@ async function claudeAuth(bin: string): Promise<AuthInfo> {
   try {
     const j = JSON.parse(res.stdout) as { loggedIn?: boolean; authMethod?: string; apiProvider?: string };
     const provider = j.apiProvider && j.apiProvider !== 'firstParty' ? ` via ${j.apiProvider}` : '';
-    if (j.loggedIn) return { state: 'signed-in', method: claudeMethod(j.authMethod) + provider };
+    const unused = 'ANTHROPIC_API_KEY' in (await planEnv(bin)) ? ', not the API key in your shell' : '';
+    if (j.loggedIn) return { state: 'signed-in', method: claudeMethod(j.authMethod) + provider + unused };
     if (key) return { state: 'signed-in', method: `API key (${key})` };
     // Known Claude Code quirk: JSON can say false while a credentials file works. Fall back to text mode.
     const text = await capture(bin, ['auth', 'status', '--text'], { timeoutMs: 8000 });

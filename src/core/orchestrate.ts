@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { metered, type Backend } from './chat.js';
+import { cheapStart } from './climb.js';
+import { runSpecTests, writeSpecTests, type SpecTests } from './spec-tests.js';
 import { activityOf, type Activity } from './activity.js';
 import type { ApproveProviderSwitch } from './provider-switch.js';
 import { kaizenDir, loadConfig, type KaizenConfig } from './config.js';
@@ -54,6 +56,8 @@ export type SubtaskStatus = 'pending' | 'running' | 'skipped' | RunStatus;
 export interface Attempt {
   runId?: string;
   harness?: HarnessId;
+  /** The model it was told to use; absent for the agent's own default. */
+  model?: string;
   status: SubtaskStatus;
   note?: string;
   /** The agent stopped at its usage limit: this attempt does not count against retries. */
@@ -607,6 +611,7 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
     await savePlan(o.repo, plan);
   };
 
+  const specs = new Map<string, Promise<SpecTests | undefined>>();
   const recoveryNotes = new Map<string, string>();
   /** After a failed attempt: retry with a revised prompt, add missing work first, or give up. */
   const recoverFrom = async (s: PlannedSubtask, run: RunRecord | undefined, tail: string[]) => {
@@ -847,6 +852,10 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
         });
         // A task job writes only to its own scratch folder, so it is never held to read-only.
         if ((s.job === 'task' || s.job === 'device') && profile.readOnly) profile = { ...profile, readOnly: false };
+        // Code that will be checked starts cheap; a part that already failed goes to the strong model.
+        const failed = [...(s.earlier ?? []), ...(s.attempts ?? [])].some((a) => !a.limit && !a.paused);
+        const isChecked = Boolean(o.config.verify) || o.config.manager?.reviewCode !== false;
+        if (!failed && isChecked && retries > 0 && !s.combine && (s.job ?? 'code') === 'code') profile = cheapStart(profile, s.kind, o.config, agentProfiles);
       } catch (err) {
         const allOut = eligible.size > 0 && [...eligible].every((h) => fuel.get(h)?.state === 'out');
         return update(s, 'error', allOut && [...eligible].some((h) => (fuel.get(h)?.resetsAt ?? 0) > Date.now())
@@ -867,6 +876,10 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
       const tail: string[] = [];
       let run: RunRecord | undefined;
       // Skills this agent does not load itself travel in its prompt, trimmed.
+      // Written alongside the work, from the code as it was before; one set serves every retry.
+      if (o.config.manager?.specTests && o.config.verify && o.config.manager.reviewCode !== false && !s.combine && !profile.readOnly && (s.job ?? 'code') === 'code' && ['implement', 'debug'].includes(s.kind) && !specs.has(s.id)) {
+        specs.set(s.id, writeSpecTests(pickJudge(profile.harness, o.judge, o.brain) ?? o.brain, { repo: o.repo, ref: after[0] ?? 'HEAD', task: s.prompt, files: s.files, verify: o.config.verify }, ac.signal));
+      }
       const part = await skillsForPart(s.combine ? s.prompt : subtaskPrompt(s, plan, o.memory, lastHandoff), profile.harness, s.skills ?? [], (await theirSetup()).skills);
       const servers = passed.get(s.id) ?? [];
       try {
@@ -878,6 +891,7 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
           profile,
           config: o.config,
           after: after.length ? after : undefined,
+          ...(s.resumeFrom && o.config.manager?.reviewCode !== false ? { continues: true } : {}), // the review decides
           keepConflicts: s.combine,
           mcp: ask.spec(s.id),
           skills: part.skills,
@@ -929,9 +943,12 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
         let judge = pickJudge(profile.harness, o.judge, o.brain) ?? o.brain;
         const done = doneChecks(s);
         emit({ type: 'run-event', id: s.id, event: { t: Date.now(), kind: 'state', state: 'focused', text: `${judge.label} is checking the result against ${done.length} checks` } });
+        const spec = run.job === 'task' ? undefined : await specs.get(s.id);
+        const extra = spec && await runSpecTests(run.cwd, spec).then((result) => ({ code: spec.code, result }), () => undefined);
+        if (extra) emit({ type: 'run-event', id: s.id, event: { t: Date.now(), kind: 'log', text: `Tests written from the request: ${extra.result.passed ? 'all pass' : 'some fail, the reviewer decides who is right'}` } });
         const check = async (reviewer: Backend) => run.job === 'task'
           ? reviewTask(reviewer, { task: s.prompt, done, summary: run.summary, workspace: run.workspace, drafts: await listDrafts({ planId: plan.id }).then((ds) => ds.filter((d) => d.subtaskId === s.id && d.status === 'pending')).catch(() => []) }, ac.signal)
-          : reviewCode(reviewer, { task: s.prompt, done, summary: run.summary, retried, diff: await diffText(run.cwd, s.baseSha!).catch(() => '') }, ac.signal);
+          : reviewCode(reviewer, { task: s.prompt, done, summary: run.summary, retried, tested: run.verify?.passed === true, ...(extra ? { spec: extra } : {}), diff: await diffText(run.cwd, s.baseSha!).catch(() => '') }, ac.signal);
         let r = await check(judge);
         const other = judge === o.brain ? o.judge : o.brain;
         if (r.ran === false && other && other.id !== judge.id && !ac.signal.aborted && (!o.approveProviderSwitch || await o.approveProviderSwitch({ from: judge, to: other, signal: ac.signal }))) {
@@ -951,18 +968,18 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
       }
       // Paused because memory ran low: back in the queue, it starts again when there is room.
       if (pausedForMemory.delete(s.id) && !guard.stopped) {
-        s.attempts = [...(s.attempts ?? []), { runId: run?.id, harness: profile.harness, status: 'error', paused: true, ...measure(run) }];
+        s.attempts = [...(s.attempts ?? []), { runId: run?.id, harness: profile.harness, ...(profile.model ? { model: profile.model } : {}), status: 'error', paused: true, ...measure(run) }];
         if (run?.id) await decideRun(o.repo, run.id, false).catch(() => undefined); // free its worktree; it starts over
         return update(s, 'pending', { runId: undefined, branch: undefined, note: 'paused: memory ran low, starts again when there is room' });
       }
       // Stopped by the person from the office: no retry, no failover.
       if (stoppedByPerson.delete(s.id) || guard.stopped) {
-        s.attempts = [...(s.attempts ?? []), { runId: run?.id, harness: profile.harness, status: 'error', ...measure(run) }];
+        s.attempts = [...(s.attempts ?? []), { runId: run?.id, harness: profile.harness, ...(profile.model ? { model: profile.model } : {}), status: 'error', ...measure(run) }];
         steer.inbox.delete(s.id);
         return update(s, 'error', { runId: run?.id, summary: run?.summary, note: 'stopped by you' });
       }
       const status: SubtaskStatus = run?.status ?? 'error';
-      s.attempts = [...(s.attempts ?? []), { runId: run?.id, harness: profile.harness, status, ...(run?.limitHit ? { limit: true } : {}), ...measure(run) }];
+      s.attempts = [...(s.attempts ?? []), { runId: run?.id, harness: profile.harness, ...(profile.model ? { model: profile.model } : {}), status, ...(run?.limitHit ? { limit: true } : {}), ...measure(run) }];
       if (run && (run.limitHit || run.providerUnavailable || run.accountUnavailable) && !ac.signal.aborted && (await failOver(s, run, profile, tail, eligible))) return;
       if (status === 'passed') return update(s, 'passed', { runId: run!.id, branch: run!.branch, summary: run!.summary, diff: run!.diff, ...(run!.check ? { check: run!.check } : {}), ...(run!.workspace ? { workspace: run!.workspace } : {}) });
       if (await recoverFrom(s, run, tail.slice(-8))) return;

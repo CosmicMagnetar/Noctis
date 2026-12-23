@@ -8,6 +8,24 @@ Run `npm run site:export` from this checkout and upload the contents of `dist/si
 
 An online Noctis is a **node**: an always-on machine with its own agents and logins. Your own Noctis (Mac, Windows, terminal) stays the manager: you talk to Kai there, and Kai sends a node the parts that fit it (always-on work, an agent you only have there, a Linux box). Code travels as git bundles, so the node needs no GitHub access, and every result is verified again on your machine before you can keep it.
 
+## The quick way: one click on Hostinger
+
+> **Not available yet.** The image this uses, `ghcr.io/cosmicmagnetar/noctis`, is not published. Until it is, build it yourself: start at step 1 below.
+
+<!-- Show this button, and drop the note above, once the image is published, public and has been tried on a server:
+[![Deploy on Hostinger](https://assets.hostinger.com/vps/deploy.svg)](https://www.hostinger.com/docker-hosting?compose_url=https://raw.githubusercontent.com/CosmicMagnetar/Noctis/main/deploy/hostinger.yml)
+-->
+
+1. Pick a plan with 8 GB of memory and finish the checkout. Docker Manager opens with [hostinger.yml](hostinger.yml) loaded.
+2. Set `KAIZEN_DOMAIN` to your server's name (such as `srv123456.hstgr.cloud`, shown in the VPS overview) or to your own domain, then deploy.
+3. The first start installs the agents, which takes a minute or two. Open the project's logs and copy the token.
+4. Sign the agents in from the VPS terminal, as in step 3 below. There is no checkout of this repository there, so use `docker exec -it <container> claude`; `docker ps` lists the names.
+5. Link it from your own machine, as in step 4 below.
+
+The same file works on any server with Docker: `KAIZEN_DOMAIN=your.domain docker compose -f hostinger.yml up -d`.
+
+The rest of this page builds the image yourself instead.
+
 ## 1. A server and a name
 
 - A VPS with Docker. On Hostinger, pick a VPS with the **Docker** template (Ubuntu + Docker preinstalled); 2 vCPU / 8 GB is comfortable.

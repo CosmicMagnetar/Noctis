@@ -28,13 +28,34 @@ Held-out tests check only what the prompt asks for (edge cases it states, inputs
 
 ## The tasks
 
-The suite has 40 tasks:
+The suite has 46 tasks, 20 of them in the **core set**:
 
 - **debug:** a failing function with a stated bug.
 - **implement:** a function or class from a spec.
 - **mechanical:** renames, splits and API migrations across files.
 - **Multi-file features:** `todo-priority`, `config-env`, `migration-email`, `cart-pricing`.
+- **Hard, across files:** `async-store`, `http-router`, `import-contacts`, `invoice-rounding`, `job-queue`, `stale-cache`. Long specs with many edge cases. The visible tests cover a few; the hidden ones cover the rest.
 - **Longer tasks:** `cart-pricing`, `line-diff`, `semver-compare`. These are the ones most likely to fail a first try.
+
+## The core set
+
+`tasks/core.json` names the 20 tasks to use for any result worth quoting: 11 implement, 5 debug, 4 mechanical. It leaves out the smallest ones, which every agent passes and so tell nothing apart. The list was fixed before any of them was run as a set. Do not change it to suit a result; if it has to change, say so in the report and run every configuration again.
+
+```sh
+noctis bench --suite core --max-usd 20          # 3 reruns; asks first
+noctis bench --resume bench/results/<run>.json  # after a usage limit, a cap or Ctrl+C
+```
+
+- Every finished trial is saved. `--resume` runs only what is missing, on the same Noctis version.
+- `--max-usd` counts only what agents report. Codex reports no price, so it does not count towards the cap, and any cost comparison that includes it reads "unknown".
+- A failed trial leaves its changes and test output in `results/<run>-failures/`, which stays out of git.
+
+The report answers one question for each agent: **same quality at lower cost?** Both sides did the same tasks, so they are compared task by task. "Same quality" means the 95% range of the difference stays above −10 points. That margin was set before any run. With fewer than 10 tasks it never says yes or no.
+
+What it does not measure:
+
+- Noctis gets each task as one ready part with its kind already known, so the cost of planning a request, and mistakes in sizing it, are not included. Reviews, retries and re-planning are.
+- Claude alone runs on Opus for every task. Other agents alone run on the model Noctis would pick for the task, which may differ from their own default. (In results saved before 2026-12-24, "claude alone" also used Haiku for mechanical tasks.) Claude also runs alone on Sonnet, the model Noctis starts with. If Sonnet alone does as well for less, the saving is Sonnet's, not Noctis's.
 
 ## Running it
 

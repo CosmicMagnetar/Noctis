@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { capture, streamLines, which } from './exec.js';
+import { planEnv } from './claude-login.js';
 import { exclusions, modelExcluded } from './exclude.js';
 import { backendFor, brainAndCritic, configuredProviders, resolveModel } from './providers.js';
 import { loadLocal } from './local.js';
@@ -83,8 +87,11 @@ export interface Turn {
 export interface Backend {
   id: string;
   label: string;
-  /** Stream a reply. Returns the full text. */
-  ask(prompt: string, opts: { system: string; onDelta?: (t: string) => void; signal?: AbortSignal; tier: 'fast' | 'strong' | 'top'; cwd?: string; onUsage?: (u: Usage) => void }): Promise<string>;
+  /**
+   * Stream a reply. Returns the full text. `light`: a bounded check with everything it needs in the prompt,
+   * so Claude thinks less and leaves out the person's hooks and the project's notes.
+   */
+  ask(prompt: string, opts: { system: string; onDelta?: (t: string) => void; signal?: AbortSignal; tier: 'fast' | 'strong' | 'top'; cwd?: string; light?: boolean; onUsage?: (u: Usage) => void }): Promise<string>;
 }
 
 /** Read on every call so a changed OLLAMA_HOST takes effect without restarting. */
@@ -177,18 +184,32 @@ export function claudeDelta(line: string): { delta?: string; final?: string; err
 
 const CLAUDE_TIER = { fast: { model: 'haiku', effort: 'low' }, strong: { model: 'sonnet', effort: 'medium' }, top: { model: 'opus', effort: 'high' } } as const;
 
+/** Does this project's own Claude settings hold a sign-in (Bedrock, Vertex, a key helper)? Then Claude only works when started here. */
+export function signsInHere(dir: string): boolean {
+  return ['settings.json', 'settings.local.json'].some((name) => {
+    try {
+      const s = JSON.parse(readFileSync(join(dir, '.claude', name), 'utf8')) as Record<string, unknown> | null;
+      return Boolean(s && (s.apiKeyHelper || s.awsAuthRefresh || s.awsCredentialExport || Object.keys(s.env ?? {}).some((k) => /^(ANTHROPIC_|CLAUDE_CODE_|AWS_|GOOGLE_|CLOUD_ML_)/.test(k))));
+    } catch {
+      return false; // no such file, or not readable
+    }
+  });
+}
+
 /** Claude Code as a plain chat model: no tools, a short system prompt, nothing saved. Much faster than a full session. */
 export function claudeBackend(bin: string, flags: Set<string>, tier: 'fast' | 'strong' | 'top'): Backend {
   const t = CLAUDE_TIER[tier];
   return {
     id: `claude:${t.model}`,
     label: `Claude ${t.model[0]!.toUpperCase()}${t.model.slice(1)}`,
-    async ask(prompt, { system, onDelta, signal, cwd, onUsage }) {
+    async ask(prompt, { system, onDelta, signal, cwd, light, onUsage }) {
       const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', t.model];
       if (flags.has('--include-partial-messages')) args.push('--include-partial-messages');
       if (flags.has('--system-prompt')) args.push('--system-prompt', system);
       if (flags.has('--tools')) args.push('--tools', '');
-      if (flags.has('--effort')) args.push('--effort', t.effort);
+      if (flags.has('--effort')) args.push('--effort', light ? 'low' : t.effort);
+      // Only the hooks: the rest of the settings may hold how the person signs in.
+      if (light && flags.has('--settings')) args.push('--settings', '{"disableAllHooks":true}');
       if (flags.has('--no-session-persistence')) args.push('--no-session-persistence');
       if (flags.has('--disable-slash-commands')) args.push('--disable-slash-commands');
       if (flags.has('--strict-mcp-config')) args.push('--strict-mcp-config');
@@ -196,7 +217,8 @@ export function claudeBackend(bin: string, flags: Set<string>, tier: 'fast' | 's
       let final: string | undefined;
       let error: string | undefined;
       const code = await streamLines(bin, args, {
-        cwd: cwd ?? process.cwd(),
+        cwd: light && !signsInHere(cwd ?? process.cwd()) ? tmpdir() : cwd ?? process.cwd(),
+        env: await planEnv(bin),
         signal,
         onLine: (line) => {
           const d = claudeDelta(line);

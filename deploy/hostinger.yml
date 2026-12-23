@@ -1,0 +1,36 @@
+# Noctis for Hostinger's "Deploy on Hostinger" button, or any server with Docker.
+# The button hands over this file and nothing else, so it must not build anything or mount files from the repo.
+# Before deploying, set KAIZEN_DOMAIN to a name that points at this server, for example srv123456.hstgr.cloud.
+services:
+  kaizen:
+    image: ghcr.io/cosmicmagnetar/noctis:${NOCTIS_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      # Installed on the first start; list only the ones you use.
+      KAIZEN_AGENTS: ${KAIZEN_AGENTS:-claude codex opencode}
+      # Optional keys. Leave them out to sign in with your own accounts instead.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    volumes:
+      - home:/home/node
+      - work:/work
+    expose:
+      - "4317"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [kaizen]
+    # Gets the HTTPS certificate by itself. Port 4317 is never public.
+    command: caddy reverse-proxy --from ${KAIZEN_DOMAIN:?set KAIZEN_DOMAIN to your server's name, such as srv123456.hstgr.cloud} --to kaizen:4317
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy:/data
+
+volumes:
+  home: {}
+  work: {}
+  caddy: {}

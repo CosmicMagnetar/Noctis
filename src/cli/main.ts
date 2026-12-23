@@ -26,6 +26,7 @@ import { doctor, kaizenVersion } from '../core/doctor.js';
 import { formatReport } from './report.js';
 import { setup, signInHelp } from './setup.js';
 import { signInStates } from '../core/doctor.js';
+import { cheapStart, runAndClimb } from '../core/climb.js';
 import { runWithFallback } from '../core/fallback.js';
 import { codexModelProblem } from '../adapters/codex.js';
 import { runHome } from './home.js';
@@ -81,6 +82,7 @@ const HELP = `noctis — one manager for every AI agent on your computer
   noctis profiles [init]           each agent's strengths, shell policy, skills and mods (~/.kaizen/profiles.json)
   noctis learn [--json]            what the learning router learned per task kind and agent ("learn": false turns it off)
   noctis bench [--dry-run] [--k 3] [--tasks a,b] [--agents claude,codex] [--retries 2]   benchmark agents vs Noctis routing, with the noise floor
+      --suite core                     the fixed 20 tasks for results worth quoting; stop and go on with --resume <file.json>, cap with --max-usd 20
       --suite builds                   small real products from a brief, graded by hidden acceptance tests
       --coder <model> --manager <model>   open-weight models on OpenRouter (OPENROUTER_API_KEY); --free-models lists them
   noctis bench --cascade [--k 5] [--live --small <url> --big <url>]   small-only vs big-only vs adaptive on routing decisions
@@ -155,6 +157,8 @@ async function main(argv: string[]): Promise<number> {
       node: { type: 'string' },
       approve: { type: 'string' },
       'dry-run': { type: 'boolean' },
+      resume: { type: 'string' },
+      'max-usd': { type: 'string' },
       new: { type: 'boolean' },
       k: { type: 'string' },
       tasks: { type: 'string' },
@@ -336,10 +340,18 @@ async function main(argv: string[]): Promise<number> {
         blocked: async (p) => p.harness === 'codex' && !p.model ? codexModelProblem() : undefined,
         next: (left) => routeOrForge(kind, task, left, { ...config, forge: false }, { effort: values.effort as Effort | undefined }, { fuel, agents }),
         execute: async (p) => {
-          const view = new LiveView(task, p, values.plain);
-          const r = await executeRun({ repo, task, kind, profile: p, config, inPlace: values['in-place'], onEvent: (e) => view.push(e), signal: ac.signal });
-          view.finish();
-          return r;
+          // Starting cheap needs tests to judge the result and a checkout the strong model can carry on in.
+          const start = config.verify && config.worktrees && !values.model && !values['in-place'] ? cheapStart(p, kind, config, agents) : p;
+          return runAndClimb({
+            repo, task, profile: start, signal: ac.signal, maxBudgetUsd: config.maxBudgetUsd,
+            execute: async (profile, more) => {
+              const view = new LiveView(task, profile, values.plain);
+              const r = await executeRun({ repo, kind, profile, config, inPlace: values['in-place'], onEvent: (e) => view.push(e), signal: ac.signal, ...more });
+              view.finish();
+              return r;
+            },
+            onClimb: (from, to, r) => console.log(`${from.model} did not pass the tests${r.usage ? ` (${fmtUsage(r.usage)})` : ''}, so ${to.model} carries on${r.diff?.files ? ' from its work' : ''}.`),
+          });
         },
         onSwitch: async (from, to, why, failed) => {
           console.log(`${from.harness} cannot do this right now, so ${to.harness} takes over.${why ? `\n  ${why}` : ''}`);
@@ -450,7 +462,9 @@ async function main(argv: string[]): Promise<number> {
         for (const m of list) console.log(`${m.id.padEnd(56)} ${Math.round(m.context / 1000)}k context`);
         return 0;
       }
-      if (values.suite && values.suite !== 'tasks' && values.suite !== 'builds') throw new Error('--suite is "tasks" or "builds".');
+      if (values.suite && values.suite !== 'tasks' && values.suite !== 'builds' && values.suite !== 'core') throw new Error('--suite is "core", "tasks" or "builds".');
+      const maxUsd = values['max-usd'] === undefined ? undefined : Number(values['max-usd']);
+      if (maxUsd !== undefined && !(maxUsd > 0)) throw new Error('--max-usd needs an amount above 0.');
       if (Boolean(values.coder) !== Boolean(values.manager)) throw new Error('Open-model runs need both --coder and --manager (see noctis bench --free-models).');
       const num = (v: string | undefined, name: string) => {
         if (v === undefined) return undefined;
@@ -462,7 +476,8 @@ async function main(argv: string[]): Promise<number> {
         dryRun: values['dry-run'], yes: values.yes, k: num(values.k, 'k'), retries: num(values.retries, 'retries'),
         tasks: values.tasks?.split(',').map((t) => t.trim()).filter(Boolean),
         agents: values.agents?.split(',').map((t) => t.trim()).filter(Boolean),
-        suite: values.suite as 'tasks' | 'builds' | undefined,
+        suite: values.suite as 'tasks' | 'builds' | 'core' | undefined,
+        ...(values.resume ? { resume: values.resume } : {}), ...(maxUsd !== undefined ? { maxUsd } : {}),
         ...(values.coder && values.manager ? { open: { coder: values.coder, manager: values.manager } } : {}),
       });
       return file ? 0 : 1;

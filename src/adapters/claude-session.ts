@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import { createInterface } from 'node:readline';
 import { EventFeed, type AgentSession, type SessionAnswer, type SessionEvent, type SessionOptions } from '../core/session.js';
+import { planEnv } from '../core/claude-login.js';
 import { buildClaudeArgs, parseClaudeLine } from './claude.js';
 
 const IMAGE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
@@ -25,9 +26,10 @@ export async function openClaudeSession(bin: string, opts: SessionOptions, flags
   if (opts.resume?.fork) args.push('--fork-session');
   if (!opts.resume || opts.resume.fork) args.push('--session-id', id);
 
+  const plan = await planEnv(bin);
   const child = spawn(bin, args, {
     cwd: opts.cwd, stdio: ['pipe', 'pipe', 'pipe'],
-    env: opts.mcp || opts.servers?.length ? { ...process.env, MCP_TOOL_TIMEOUT: '900000' } : process.env,
+    env: { ...process.env, ...plan, ...(opts.mcp || opts.servers?.length ? { MCP_TOOL_TIMEOUT: '900000' } : {}) },
   });
   const events = new EventFeed();
   const controls = new Map<string, { resolve: () => void; reject: (error: Error) => void }>();

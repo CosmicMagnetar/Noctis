@@ -7,7 +7,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Coding agents to install. Each one signs in with your own account or key after start-up.
-# Drop the ones you do not use, e.g. --build-arg AGENTS="claude opencode".
+# Drop the ones you do not use, e.g. --build-arg AGENTS="claude opencode". The published image is built
+# with none: start.sh installs the ones in KAIZEN_AGENTS on the first start.
 ARG AGENTS="claude codex opencode"
 RUN set -e; for a in $AGENTS; do case "$a" in \
       claude) npm install -g @anthropic-ai/claude-code ;; \
@@ -27,11 +28,13 @@ COPY ui ./ui
 COPY assets ./assets
 RUN npm ci && npm run build && npm prune --omit=dev && npm link
 
+COPY --chmod=755 deploy/start.sh /usr/local/bin/noctis-start
+
 # Agents and their logins live in the node user's home (a volume), work in /work (a volume).
 RUN mkdir -p /work && chown -R node:node /work
 USER node
-ENV HOME=/home/node
+ENV HOME=/home/node NPM_CONFIG_PREFIX=/home/node/.npm-global PATH=/home/node/.npm-global/bin:$PATH
 WORKDIR /work
 EXPOSE 4317
 # Behind Caddy on the compose network: bind all interfaces inside the container only.
-CMD ["noctis", "node", "/work", "--host", "0.0.0.0", "--port", "4317"]
+CMD ["noctis-start"]

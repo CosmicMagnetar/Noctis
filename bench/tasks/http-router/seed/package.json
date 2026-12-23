@@ -1,0 +1,1 @@
+{ "name": "bench-http-router", "type": "module", "scripts": { "test": "node --test" } }

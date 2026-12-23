@@ -1,0 +1,1 @@
+{ "name": "bench-stale-cache", "type": "module", "scripts": { "test": "node --test" } }

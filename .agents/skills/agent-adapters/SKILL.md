@@ -31,4 +31,5 @@ Most agents need no adapter: see "Adding an agent" in `CONTRIBUTING.md`.
 - **Offline looks like silence.** Claude retries 10 times (about 5 minutes) and then fails; Codex waits for the network for ever, so its adapter gives up after 3 minutes.
 - **A stopped agent leaves loose edits.** `executeRun` commits them, because `keep` merges commits and then deletes the checkout.
 - **The Mac's `mktemp` ignores `TMPDIR`.** Commands in the native shell may write only to their own temporary folder, so `native.ts` puts a small `mktemp` first on the PATH. Test real tools, not only `$TMPDIR`, when you tighten that sandbox.
+- **A key in the environment beats the person's plan.** Claude Code bills `ANTHROPIC_API_KEY` even when a plan is signed in. Start it with `planEnv` (`src/core/claude-login.ts`), which drops the key only when a plan login exists (`claude.ai` or a `setup-token` login). No answer from `claude auth status` is not "no plan": it is asked again, never remembered.
 - Flags differ between versions of the same agent. Check the installed one, not memory.

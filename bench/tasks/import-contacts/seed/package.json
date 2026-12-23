@@ -1,0 +1,1 @@
+{ "name": "bench-import-contacts", "type": "module", "scripts": { "test": "node --test" } }

@@ -58,6 +58,11 @@ export interface KaizenConfig {
     approve?: 'ask' | 'auto';
     /** true (default): pick solo or team per request and learn from results. "solo" or "team" fixes it; false always plans. */
     adapt?: boolean | 'solo' | 'team';
+    /**
+     * While an agent codes, a model that never sees its work writes tests from the request alone; the
+     * reviewer weighs their result (spec-tests.ts). Off by default: it adds a model call to each code part.
+     */
+    specTests?: boolean;
     /** After a code part's tests pass, a reviewer from another vendor grades the diff against the part's "done" checks (default true). */
     reviewCode?: boolean;
   };
@@ -74,6 +79,11 @@ export interface KaizenConfig {
   voice?: { speak?: boolean; sayVoice?: string; sttEndpoint?: string; sttModel?: string; apiKeyEnv?: string; whisperModel?: string; tts?: string; kaiProfile?: { voice: string; speed: number } };
   /** Per-harness strength overrides shown to the manager, e.g. { "opencode": "free Kimi model, good at UI" }. */
   strengths?: Partial<Record<string, string>>;
+  /**
+   * Start code work on a cheaper model of the same agent and move up when tests or the review fail
+   * (climb.ts). Default true; false starts on the strong model.
+   */
+  startCheap?: boolean;
   /**
    * Usage limits. `lowPct`: a window this full counts as low (default 85). `failover`: a part whose agent
    * hits its limit continues on another agent (default true). `prefer`: order among equally full agents.

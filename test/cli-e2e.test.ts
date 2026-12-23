@@ -42,6 +42,7 @@ before(() => {
     ...clean,
     // /bin for sh (npm scripts need it); it holds no agents.
     PATH: [STAND_INS, bin, ...(isWin ? [dirname(process.env.ComSpec ?? 'C:\\Windows\\System32\\cmd.exe')] : ['/bin'])].join(delimiter),
+    KAIZEN_DESKTOP_AGENTS: 'off',
     HOME: home, USERPROFILE: home,
     KAIZEN_HOME: join(home, '.kaizen'),
     KAIZEN_BENCH_RESULTS: join(home, 'bench-results'),

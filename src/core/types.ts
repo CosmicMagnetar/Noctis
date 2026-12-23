@@ -22,6 +22,8 @@ export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export interface Profile {
   harness: HarnessId;
   model?: string;
+  /** `model` is a cheaper start: the model that takes over when a check fails (climb.ts). */
+  climbTo?: string;
   effort?: Effort;
   /** Read-only runs never get write access (reviews, explanations). */
   readOnly?: boolean;

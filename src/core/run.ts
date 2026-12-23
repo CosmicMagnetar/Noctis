@@ -31,6 +31,8 @@ export interface StartRun {
   approve?: (request: WorkerApproval & { runId: string }) => Promise<boolean>;
   /** Start from these runs' branches instead of HEAD: the first is the base, the rest are merged in. */
   after?: string[];
+  /** `after` already holds an earlier try at this same task, and the tests or a review will show whether it was finished: changing nothing may be right. */
+  continues?: boolean;
   /** ask_manager, injected by the orchestrator. */
   mcp?: McpSpec;
   /** The harness's own skills the manager picked for this run. */
@@ -210,7 +212,8 @@ export async function executeRun(opts: StartRun): Promise<RunRecord> {
       }
     }
     // A change the agent says it could not make is not a pass: "passed, 0 files" hid refused writes.
-    if (agentOk && !task && !opts.profile.readOnly && run.diff && run.diff.files === 0 && BLOCKED.test(run.summary ?? '')) {
+    // Not when it carries on from an earlier try: that work may be complete, so the tests and the review decide.
+    if (agentOk && !task && !opts.continues && !opts.profile.readOnly && run.diff && run.diff.files === 0 && BLOCKED.test(run.summary ?? '')) {
       run.blocked = (run.summary ?? '').split(/(?<=[.!?])\s/)[0]!.slice(0, 200);
       await emit({ t: Date.now(), kind: 'error', state: 'sad', text: `changed nothing: ${run.blocked}` });
     }

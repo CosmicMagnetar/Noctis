@@ -1,0 +1,16 @@
+{
+  "skill": "agent-adapters",
+  "about": "Each case calls fn from module with args. A result passes when it contains everything in expected. null means the function returned nothing.",
+  "evals": [
+    {
+      "name": "setup-token-is-a-plan",
+      "module": "src/core/claude-login.ts",
+      "fn": "onPlan",
+      "args": [
+        "{\"loggedIn\": true, \"authMethod\": \"oauth_token\", \"apiProvider\": \"firstParty\"}"
+      ],
+      "expected": true,
+      "why": "A claude setup-token login is a plan login too, so a stray API key must not be billed instead"
+    }
+  ]
+}
