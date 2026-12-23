@@ -1,4 +1,4 @@
-# Builds the Ellery desktop app on real machines: .dmg (Mac), .exe installer (Windows),
+# Builds the Noctis desktop app on real machines: .dmg (Mac), .exe installer (Windows),
 # AppImage and .deb (Linux). Mac and Linux run the full test suite first.
 # Trigger it from the Actions tab ("Run workflow"), or by pushing a tag like v0.3.0.
 name: Desktop app
@@ -57,5 +57,5 @@ jobs:
         shell: bash
       - uses: actions/upload-artifact@v4
         with:
-          name: Ellery-${{ runner.os }}
+          name: Noctis-${{ runner.os }}
           path: ${{ matrix.files }}

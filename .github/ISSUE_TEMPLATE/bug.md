@@ -10,4 +10,4 @@ labels: bug
 
 **What you expected**
 
-**`ellery doctor` output** (it never prints tokens)
+**`noctis doctor` output** (it never prints tokens)

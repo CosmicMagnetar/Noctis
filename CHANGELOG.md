@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Renamed the project to **Noctis** (was Ellery, and Kaizen before that). The `ellery`, `kaizen` and `kz` commands still work, data stays in `.kaizen/`, and the `ELLERY_*` and `KAIZEN_*` environment variables keep their names.
+- The installer says so plainly when there is no bundle for your platform, instead of stopping on a bare download error.
+
 ## 0.3.0
 
 - Renamed the project to **Ellery** (was Kaizen). The `kaizen` and `kz` commands still work; data stays in `.kaizen/`.

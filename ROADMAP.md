@@ -1,6 +1,6 @@
 # Roadmap
 
-Where Ellery is going. Open an issue to discuss any item before starting on it.
+Where Noctis is going. Open an issue to discuss any item before starting on it.
 
 ## Now (v0.3)
 
@@ -14,7 +14,7 @@ Where Ellery is going. Open an issue to discuss any item before starting on it.
 
 ## Next
 
-- [ ] Publish to npm as `ellery` with prebuilt desktop apps on each release
+- [ ] Publish to npm as `@cosmicmagnetar/noctis` with prebuilt desktop apps on each release
 - [ ] Forge v2: let Kai write and test a small tool for the makeshift agent, not only its prompt
 - [ ] Rate makeshift agents by verified results and retire the ones that do badly
 - [ ] One-click setup for non-experts: install a first agent and a local model from the app
