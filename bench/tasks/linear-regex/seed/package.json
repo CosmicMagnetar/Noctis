@@ -1,0 +1,1 @@
+{ "name": "bench-linear-regex", "type": "module", "scripts": { "test": "node --test" } }

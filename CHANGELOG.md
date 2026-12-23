@@ -23,6 +23,7 @@
 
 **Benchmark**
 - `noctis bench --suite core`: a fixed set of 20 tasks, with six new, harder ones across several files.
+- `noctis bench --suite hard`: 10 new tasks that need careful reasoning, to find where a cheaper model stops being enough.
 - The report answers "same quality at lower cost?" for each agent, and lists who Noctis gave the work to.
 - Every trial is saved as it finishes, and `--resume` carries on after a usage limit or Ctrl+C. `--max-usd` caps the spending.
 - Claude alone is pinned to Opus. It is also measured alone on Sonnet, so Noctis cannot take credit for simply using a cheaper model.

@@ -5,7 +5,7 @@ import { cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { benchConfigs, benchCommand, benchReport, buildsDir, coreTasks, costVerdict, freeModels, heldOutPasses, loadTasks, managerLimit, openSetup, runBench, summarize, tasksDir, type BenchConfig, type BenchResult, type BenchTask, type Trial } from '../src/core/bench.js';
+import { benchConfigs, benchCommand, benchReport, buildsDir, taskSet, costVerdict, freeModels, heldOutPasses, loadTasks, managerLimit, openSetup, runBench, summarize, tasksDir, type BenchConfig, type BenchResult, type BenchTask, type Trial } from '../src/core/bench.js';
 
 const env = { ...process.env };
 delete env.NODE_TEST_CONTEXT; // a nested `node --test` would otherwise report to us and always exit 0
@@ -255,8 +255,11 @@ test('Claude alone is one model for every task, not whatever the router picks', 
   assert.deepEqual(benchConfigs(['claude']).filter((c) => c.mode === 'single').map((c) => c.model), ['opus', 'sonnet']);
 });
 
-test('core: 20 fixed tasks that all exist', async () => {
-  const core = await coreTasks();
+test('core and hard: fixed sets of tasks that all exist and share none', async () => {
+  const core = await taskSet('core');
+  const hard = await taskSet('hard');
+  assert.equal(new Set([...core, ...hard]).size, 30);
+  assert.equal((await loadTasks(tasksDir(), hard)).length, 10);
   assert.equal(new Set(core).size, 20);
   assert.equal((await loadTasks(tasksDir(), core)).length, 20);
 });

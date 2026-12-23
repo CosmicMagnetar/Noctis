@@ -137,9 +137,12 @@ export async function loadTasks(dir = tasksDir(), only?: string[]): Promise<Benc
   return out;
 }
 
-/** The fixed 20 tasks for results worth quoting (bench/tasks/core.json): chosen before any run, so nobody can pick the ones that flatter Noctis. */
-export async function coreTasks(): Promise<string[]> {
-  return JSON.parse(await readFile(join(tasksDir(), 'core.json'), 'utf8')) as string[];
+/**
+ * A fixed list of tasks for results worth quoting (bench/tasks/<set>.json): chosen before any run, so nobody can
+ * pick the ones that flatter Noctis. `core` has 20 everyday ones, `hard` 10 that need careful reasoning.
+ */
+export async function taskSet(set: 'core' | 'hard'): Promise<string[]> {
+  return JSON.parse(await readFile(join(tasksDir(), `${set}.json`), 'utf8')) as string[];
 }
 
 /** Each installed agent alone (Claude pinned to Opus, or mechanical tasks would go to Haiku and the row would mix models; and also on the cheaper model Noctis starts with, or starting cheap would look like Noctis's doing), then Noctis's manager with the rule router and with the learning router. */
@@ -588,7 +591,7 @@ export interface BenchCommand {
   /** Only these agents: their solo runs, and the only agents Noctis may route to. */
   agents?: string[];
   /** "tasks" (default): focused fixes and functions. "builds": small products from a brief. */
-  suite?: 'tasks' | 'builds' | 'core';
+  suite?: 'tasks' | 'builds' | 'core' | 'hard';
   /** The .json of a stopped run: run only what is missing, with the same tasks, agents and reruns. */
   resume?: string;
   /** Stop once this much is spent, as far as agents report prices. */
@@ -659,7 +662,7 @@ export async function benchCommand(c: BenchCommand = {}): Promise<string | undef
   const k = Math.max(1, Math.min(c.k ?? 3, 20));
   const retries = Math.max(0, Math.min(c.retries ?? 2, 5));
   const suite = c.suite === 'builds' ? 'builds' : 'tasks';
-  const tasks = await loadTasks(suite === 'builds' ? buildsDir() : tasksDir(), c.tasks ?? (c.suite === 'core' ? await coreTasks() : undefined));
+  const tasks = await loadTasks(suite === 'builds' ? buildsDir() : tasksDir(), c.tasks ?? (c.suite === 'core' || c.suite === 'hard' ? await taskSet(c.suite) : undefined));
   const open = c.open ? openSetup(c.open) : undefined;
   if (open) c = { ...c, agents: ['opencode'] };
   // The learner is read from the person's own history before any stand-in setup, read only.

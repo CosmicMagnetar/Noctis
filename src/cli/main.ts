@@ -83,6 +83,7 @@ const HELP = `noctis — one manager for every AI agent on your computer
   noctis learn [--json]            what the learning router learned per task kind and agent ("learn": false turns it off)
   noctis bench [--dry-run] [--k 3] [--tasks a,b] [--agents claude,codex] [--retries 2]   benchmark agents vs Noctis routing, with the noise floor
       --suite core                     the fixed 20 tasks for results worth quoting; stop and go on with --resume <file.json>, cap with --max-usd 20
+      --suite hard                     10 fixed tasks that need careful reasoning, to see where a cheaper model stops being enough
       --suite builds                   small real products from a brief, graded by hidden acceptance tests
       --coder <model> --manager <model>   open-weight models on OpenRouter (OPENROUTER_API_KEY); --free-models lists them
   noctis bench --cascade [--k 5] [--live --small <url> --big <url>]   small-only vs big-only vs adaptive on routing decisions
@@ -462,7 +463,7 @@ async function main(argv: string[]): Promise<number> {
         for (const m of list) console.log(`${m.id.padEnd(56)} ${Math.round(m.context / 1000)}k context`);
         return 0;
       }
-      if (values.suite && values.suite !== 'tasks' && values.suite !== 'builds' && values.suite !== 'core') throw new Error('--suite is "core", "tasks" or "builds".');
+      if (values.suite && values.suite !== 'tasks' && values.suite !== 'builds' && values.suite !== 'core' && values.suite !== 'hard') throw new Error('--suite is "core", "hard", "tasks" or "builds".');
       const maxUsd = values['max-usd'] === undefined ? undefined : Number(values['max-usd']);
       if (maxUsd !== undefined && !(maxUsd > 0)) throw new Error('--max-usd needs an amount above 0.');
       if (Boolean(values.coder) !== Boolean(values.manager)) throw new Error('Open-model runs need both --coder and --manager (see noctis bench --free-models).');
@@ -476,7 +477,7 @@ async function main(argv: string[]): Promise<number> {
         dryRun: values['dry-run'], yes: values.yes, k: num(values.k, 'k'), retries: num(values.retries, 'retries'),
         tasks: values.tasks?.split(',').map((t) => t.trim()).filter(Boolean),
         agents: values.agents?.split(',').map((t) => t.trim()).filter(Boolean),
-        suite: values.suite as 'tasks' | 'builds' | 'core' | undefined,
+        suite: values.suite as 'tasks' | 'builds' | 'core' | 'hard' | undefined,
         ...(values.resume ? { resume: values.resume } : {}), ...(maxUsd !== undefined ? { maxUsd } : {}),
         ...(values.coder && values.manager ? { open: { coder: values.coder, manager: values.manager } } : {}),
       });
