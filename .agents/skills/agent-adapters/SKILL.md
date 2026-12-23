@@ -27,4 +27,8 @@ Most agents need no adapter: see "Adding an agent" in `CONTRIBUTING.md`.
 - **A sandboxed Claude cannot start a local server** unless `network.allowLocalBinding` is on. Without it the agent cannot open the app it built.
 - **Never answer a permission request with "allow" for the person.** With nobody there, refuse.
 - **Do not lower a setting silently.** If the agent does not support the chosen effort, log the change.
+- **A stop can arrive before the agent starts.** An aborted signal never fires again, so check `signal.aborted` too.
+- **Offline looks like silence.** Claude retries 10 times (about 5 minutes) and then fails; Codex waits for the network for ever, so its adapter gives up after 3 minutes.
+- **A stopped agent leaves loose edits.** `executeRun` commits them, because `keep` merges commits and then deletes the checkout.
+- **The Mac's `mktemp` ignores `TMPDIR`.** Commands in the native shell may write only to their own temporary folder, so `native.ts` puts a small `mktemp` first on the PATH. Test real tools, not only `$TMPDIR`, when you tighten that sandbox.
 - Flags differ between versions of the same agent. Check the installed one, not memory.

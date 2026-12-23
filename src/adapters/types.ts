@@ -116,13 +116,17 @@ export interface Adapter {
 }
 
 /** The contract Noctis gives every harness, whatever its own instructions say. */
+/** limits.ts reads **Left** as unfinished work, so agents are told what belongs there. */
+const LEFT_RULE = 'Under **Left**, list only parts of this task you did not finish, or write "none". Suggestions and doubts go under **Notes**.';
+
 export function kaizenBrief(verifyCommand?: string, readOnly?: boolean, extra: { ask?: boolean; skills?: string[]; task?: boolean; tools?: string[] } = {}): string {
   const lines = extra.task
     ? [
         'You are running under Noctis, which supervises this task. It is not a coding task.',
         'The current folder is your scratch space: put any files you produce here. Do not change files anywhere else.',
         'Noctis checks the result against the task before the person sees it, so do the whole task; if it cannot be done as asked, say so plainly.',
-        'End with a short handoff: what you did, what you produced (file names), what is left.',
+        'End with a short handoff: what you did, what you produced (file names), what is left. '
+          + LEFT_RULE,
       ]
     : [
         'You are running under Noctis, which supervises this task.',
@@ -130,7 +134,7 @@ export function kaizenBrief(verifyCommand?: string, readOnly?: boolean, extra: {
         verifyCommand
           ? `When you finish, Noctis runs \`${verifyCommand}\` itself in this checkout. Do not weaken or skip tests to make it pass; if the task cannot be done as specified, say so plainly.`
           : 'When you finish, say exactly how the change should be verified.',
-        'End with a short handoff: what you changed, what you decided, what is left.',
+        'End with a short handoff: what you changed, what you decided, what is left. ' + LEFT_RULE,
       ];
   if (extra.tools?.length) {
     lines.push(`Connectors for this task: ${extra.tools.join(', ')}. Reading through them works normally. Anything that acts (send, post, reply, create, delete…) is saved as a draft for the person to approve instead of happening now; that is expected, not an error. Make each draft complete and final, do not retry it, and list the draft ids in your handoff.`);

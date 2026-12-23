@@ -1,6 +1,34 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
+
+The first release whose tag holds the source.
+
+**Fixed: work could be lost**
+- After Ctrl+C or a crash, `noctis keep` said "Merged" but deleted the agent's edits. Unfinished edits are now committed on the run's branch, and the message says where they are.
+- A keep that conflicts no longer leaves your project halfway through a merge.
+
+**Fixed: wrong results**
+- Finished, tested work was marked failed when the agent added an optional suggestion at the end.
+- In a project with no test command, a run says "not checked" instead of "passed".
+- Ctrl+C in the first seconds of a run was ignored.
+- Runs whose Noctis was closed or killed no longer say "running" for ever.
+
+**Safer**
+- On a Mac, each sandboxed command gets its own temporary folder, deleted afterwards. It can no longer write into the temporary folder other programs share. This covers agents that work through Noctis's own shell, such as API and local models.
+- A plan waits for the first memory reading before it starts parts, and a failed reading no longer lifts the limit.
+- Kai no longer picks skills marked `disable-model-invocation`, and lists each skill once.
+
+**Clearer**
+- With no network, Claude's retries are shown, and Codex stops after 3 minutes instead of waiting for ever.
+- Plain messages for: a folder that is not a Git project, a project with no commits, uncommitted changes, and a Codex model your account cannot use. `noctis setup` warns about that model too.
+- Noctis's own files no longer show up in `git status`, and its commits are signed Noctis.
+
+**Added**
+- The first benchmark with real agents, in `bench/results/`. Noctis passed as many tasks as Claude alone (4 of 5), so it shows no advantage yet. The older `cascade-simulated` file is a simulation, not a result.
+
+**Changed**
+- The office, voice and phone parts are off until they are ready. `NOCTIS_EXPERIMENTAL=office,voice,phone` turns them on.
 
 - Renamed the project to **Noctis** (was Ellery, and Kaizen before that). The `ellery`, `kaizen` and `kz` commands still work, data stays in `.kaizen/`, and the `ELLERY_*` and `KAIZEN_*` environment variables keep their names.
 - The installer says so plainly when there is no bundle for your platform, instead of stopping on a bare download error.

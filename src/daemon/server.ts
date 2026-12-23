@@ -39,6 +39,7 @@ import { loadPerson, personReport, resetPerson } from '../core/adapt.js';
 import { callTurn, type CallContext } from '../core/call.js';
 import { interruptPart, livePlan, messagePart, SteerError } from '../core/steer.js';
 import { availableManager, awaitingManager, loadPending, managerTurn, setApprove, type ManagerEvent } from '../core/turn.js';
+import { enabled } from '../core/features.js';
 import { pickTranscriber } from '../core/voice.js';
 import { detectEngines, ENGINES, engineOrder, parseSpeak, parseKaiVoice, DEFAULT_KAI_VOICE, synthesize } from '../core/tts.js';
 import { nodeRoutes } from '../node/serve.js';
@@ -777,9 +778,9 @@ export async function serve(opts: ServeOptions): Promise<void> {
   console.log(`Noctis is serving ${opts.repo}`);
   console.log(`  open   http://${lan ?? opts.host}:${opts.port}`);
   console.log(`  token  ${token}`);
-  if (opts.host === '127.0.0.1') console.log('  This machine only. For your phone, use Tailscale (below).');
+  if (opts.host === '127.0.0.1') console.log(`  This machine only.${enabled('phone') ? ' For your phone, use Tailscale (below).' : ''}`);
   else console.log('  Reachable from your network. Anyone with the token can start, keep or drop runs.');
-  await printPairing(opts.port);
+  if (enabled('phone')) await printPairing(opts.port);
 }
 
 /** The phone pairing QR, only for an HTTPS address. Plain HTTP on the LAN cannot install, push or use the mic. */

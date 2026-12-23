@@ -14,7 +14,7 @@ import { answerAgent, MCP_AGENTS, recover, translateAnswer, doneChecks, isExtra,
 import { pickJudge, reviewCode, reviewTask } from './check.js';
 import { gateSpec, type Connectors } from './connectors.js';
 import { draftsDir, dropDraft, listDrafts } from './drafts.js';
-import { decide as decideRun, serializeDecision } from './review.js';
+import { decide as decideRun, serializeDecision, stoppedProcess } from './review.js';
 import { changedFiles, latestHandoff, planHandoff, writeHandoff } from './handoff.js';
 import { budgetState, gauges, tokensOf, when } from './ledger.js';
 import { route, type FuelMap } from './router.js';
@@ -238,16 +238,6 @@ export function canResume(p: PlanRecord, isLive?: (planId: string) => boolean): 
  * resumes from its own work rather than starting over. Combining parts are dropped; a new one is
  * added if the parts still conflict.
  */
-function stoppedProcess(pid: number | undefined): boolean {
-  if (!pid || !Number.isSafeInteger(pid) || pid < 1) return false;
-  try {
-    process.kill(pid, 0);
-    return false;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === 'ESRCH';
-  }
-}
-
 async function resumed(repo: string, p: PlanRecord): Promise<PlanRecord> {
   const subtasks: PlannedSubtask[] = [];
   const store = new RunStore(repo);
@@ -1017,6 +1007,7 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
   };
 
   const schedule = async () => {
+    await guard.ready;
     while (plan.subtasks.some((s) => !done(s))) {
       if (o.signal?.aborted || overBudget() || guard.stopped) {
         const why = o.signal?.aborted || guard.stopped ? 'stopped' : overDollars() ? 'budget used up' : 'token budget used up';

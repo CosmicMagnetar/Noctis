@@ -63,6 +63,8 @@ export async function clearStop(): Promise<void> {
 }
 
 export interface Guard {
+  /** Settles after the first memory reading. */
+  readonly ready: Promise<void>;
   pressure: Pressure;
   /** Set once a stop was asked for after the plan started. */
   stopped: boolean;
@@ -85,18 +87,31 @@ export function startGuard(o: GuardOptions = {}): Guard {
   const total = o.total ?? totalmem();
   const free = o.free ?? availableBytes;
   let criticalRuns = 0;
-  const g: Guard = {
+  let sampling = false;
+  let closed = false;
+  const g: Omit<Guard, 'ready'> = {
     pressure: 'ok',
     stopped: false,
     allowed: (limit, running) => running < (g.pressure === 'ok' ? limit : 1) || (running === 0),
-    close: () => clearInterval(timer),
+    close: () => { closed = true; clearInterval(timer); },
   };
   const tick = async () => {
     if (!g.stopped && existsSync(stopFile()) && statSync(stopFile()).mtimeMs >= since - 1000) {
       g.stopped = true;
       o.onStop?.();
     }
-    const bytes = await free().catch(() => total);
+    // Keep polling STOP during slow probes, but never let stale samples lift a limit.
+    if (sampling || closed) return;
+    sampling = true;
+    let bytes: number;
+    try {
+      bytes = await free();
+    } catch {
+      return; // A failed probe is not evidence that memory recovered.
+    } finally {
+      sampling = false;
+    }
+    if (closed || !Number.isFinite(bytes) || bytes < 0) return;
     const p = pressureOf(bytes, total);
     if (p !== g.pressure) o.onPressure?.(p, Math.round((bytes / GB) * 10) / 10);
     g.pressure = p;
@@ -108,6 +123,5 @@ export function startGuard(o: GuardOptions = {}): Guard {
   };
   const timer = setInterval(() => void tick(), o.intervalMs ?? 3000);
   timer.unref();
-  void tick();
-  return g;
+  return Object.assign(g, { ready: tick() });
 }

@@ -16,7 +16,8 @@ As of 1 December 2026. "Built" means it is in this branch. Limits are stated.
 - Agent profiles, fuel gauge and limit-aware routing, one sandboxed shell policy.
 - **Skills and mods.** Portable, scanned, hash-pinned skills; mods written once and installed into every harness; the gap filler installs a skill a part needs.
 
-### The office
+### The office (unfinished, off by default)
+- Turn it on with `NOCTIS_EXPERIMENTAL=office,voice,phone`.
 - An animated anime studio: Kai plus one character per agent. Poses follow real state, the plan is on the whiteboard, work moves between desks as light. Click anyone to read, ask, steer or stop them.
 - **Voice calls.** Ring any worker. It answers from its live transcript in its own voice, with mouth movement and captions. The running agent spends no tokens on the call; an instruction is passed on at its next check-in.
 - Desktop, browser and phone layouts; reduced motion respected.
@@ -25,7 +26,7 @@ As of 1 December 2026. "Built" means it is in this branch. Limits are stated.
 - **Pair with no cable, VPN or account.** One machine shows a code, the other types it; traffic is encrypted with a key only those two hold.
 - **Device pool.** Machines report CPU, memory and GPU; when this one is busy, parts go to the roomiest. Results are verified here before you keep them.
 - **Shared local models.** A hub with no local chat model uses one on a linked machine.
-- VPS by address, Docker with HTTPS, device jobs (as drafts), phone app with QR pairing and push.
+- VPS by address, Docker with HTTPS, device jobs (as drafts), phone app with QR pairing and push (unfinished, off by default).
 
 ### Safety and automation
 - Own worktree per run, independent verification, all-or-nothing keep, drafts for every outbound action, trust check for repo config, cron, webhook and file automations that only draft.

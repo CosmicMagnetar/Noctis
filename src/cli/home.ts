@@ -13,6 +13,7 @@ import { lazyAsk, routeOrForge } from '../core/forge.js';
 import { executeRun } from '../core/run.js';
 import { availableManager, awaitingManager, isResume, managerTurn, setApprove, type ManagerEvent } from '../core/turn.js';
 import { loadMemory, memoryFile, remember } from '../core/memory.js';
+import { enabled, needsFlag } from '../core/features.js';
 import { speak, stopSpeaking } from '../core/voice.js';
 import { updateConfig } from '../core/config.js';
 import { RunStore } from '../core/store.js';
@@ -74,7 +75,7 @@ const HELP: Array<[string, string]> = [
   ['/doctor', 'agents, versions, sign-ins and setup checks'],
   ['/start', 'run the plan Kai proposed (or just say "start")'],
   ['/resume', 'carry on the last plan that did not fully pass (or say "continue", "try again")'],
-  ['/voice', 'Kai talks back (short, spoken replies); dictate with Wispr Flow or system dictation'],
+  ...(enabled('voice') ? [['/voice', 'Kai talks back (short, spoken replies); dictate with Wispr Flow or system dictation'] as [string, string]] : []),
   ['/auto', 'toggle: wait for your Start (default) or start plans right away'],
   ['/notes  [forget <text>]', 'what Kai remembers about this project; drop a wrong note'],
   ['/clear', 'start a new conversation'],
@@ -107,7 +108,7 @@ const SLASH: SlashCommand[] = [
   { name: '/auto', hint: 'start plans without waiting for you' },
   { name: '/exclude', hint: 'switch agents or providers off: /exclude claude codex, /exclude closed' },
   { name: '/include', hint: 'switch them back on: /include claude, /include all' },
-  { name: '/voice', hint: 'Kai talks back' },
+  ...(enabled('voice') ? [{ name: '/voice', hint: 'Kai talks back' }] : []),
   { name: '/clear', hint: 'start a new conversation' },
   { name: '/kai', hint: "preview Kai’s expressions" },
   { name: '/quit', hint: 'leave' },
@@ -572,6 +573,7 @@ export function Home({ repo }: { repo?: string }): ReactElement {
       case '/help': push({ who: 'note', text: HELP.map(([a, b]) => `${a.padEnd(26)} ${b}`).join('\n  '), tone: 'info' }); return true;
       case '/clear': setDone([]); history.current = []; setKai('happy'); return true;
       case '/voice': {
+        if (!enabled('voice')) { note(needsFlag('voice', 'Voice'), 'warn'); return true; }
         voiceOn.current = !voiceOn.current;
         if (!voiceOn.current) stopVoice();
         if (repo) await updateConfig(repo, (raw) => { raw.voice = { ...(raw.voice ?? {}), speak: voiceOn.current }; });

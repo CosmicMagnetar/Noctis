@@ -1,3 +1,4 @@
+import { enabled } from '../core/features.js';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -133,16 +134,15 @@ async function gzipped(path: string): Promise<Buffer> {
 }
 
 export function createApp(repo: string, token: string, perProject: (repo: string) => Handler): Handler {
-  const voiceCalls = process.env.NOCTIS_EXPERIMENTAL_CALLS === '1';
+  const voiceCalls = enabled('voice');
   const handlers = new Map<string, Handler>([[projectId(repo), perProject(repo)]]);
   return async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://local');
     try {
       if (req.method === 'GET' && url.pathname === '/features.js') {
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-        if (voiceCalls) res.end("document.documentElement.dataset.voiceCalls = 'true';");
-        else res.end('');
-        return;
+        const on = [...(voiceCalls ? ['voiceCalls'] : []), ...(enabled('office') ? ['office'] : []), ...(enabled('phone') ? ['phone'] : [])];
+        return void res.end(on.map((f) => `document.documentElement.dataset.${f} = 'true';`).join('\n'));
       }
       const file = req.method === 'GET' ? STATIC[url.pathname] : undefined;
       if (file) {

@@ -1,7 +1,9 @@
+import { existsSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { loadConfig } from './config.js';
 import { mergeBase, mergeBranch, removeWorktree, revParse } from './git.js';
 import { logManager } from './log.js';
+import { saveUnfinished } from './run.js';
 import { RunStore } from './store.js';
 import type { RunRecord } from './types.js';
 
@@ -18,6 +20,26 @@ export async function serializeDecision<T>(repo: string, key: string, operation:
   }
 }
 
+export function stoppedProcess(pid: number | undefined): boolean {
+  if (!pid || !Number.isSafeInteger(pid) || pid < 1) return false;
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'ESRCH';
+  }
+}
+
+/** A lone run whose Noctis was closed or killed still says "running". Save its edits and mark it stopped. Plans resume their own parts. */
+export async function settle(repo: string, run: RunRecord): Promise<RunRecord> {
+  if (run.status !== 'running' || run.planId || !stoppedProcess(run.ownerPid)) return run;
+  if (run.branch && existsSync(run.cwd)) await saveUnfinished(run);
+  run.status = 'error';
+  run.endedAt = new Date().toISOString();
+  await new RunStore(repo).save(run);
+  return run;
+}
+
 /** A person's decision on a finished run. Noctis never merges on its own. */
 export async function decide(repo: string, id: string, keep: boolean, baseSha?: string): Promise<RunRecord> {
   return serializeDecision(repo, id, () => decideRun(repo, id, keep, baseSha));
@@ -25,8 +47,9 @@ export async function decide(repo: string, id: string, keep: boolean, baseSha?: 
 
 async function decideRun(repo: string, id: string, keep: boolean, baseSha?: string): Promise<RunRecord> {
   const store = new RunStore(repo);
-  const run = await store.get(id);
-  if (!run) throw new Error(`No run ${id}. See "noctis runs".`);
+  const found = await store.get(id);
+  if (!found) throw new Error(`No run ${id}. See "noctis runs".`);
+  const run = await settle(repo, found);
   const verdict = keep ? 'kept' : 'dropped';
   if (run.status === verdict) {
     if (run.branch) await removeWorktree(repo, run.id, run.branch, true);

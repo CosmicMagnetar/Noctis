@@ -534,8 +534,13 @@ body[data-character-theme="true"] .office-entry { display: none; }
   .top .crumb { display: none; }
 }
 
-/* Release builds leave the experimental call and hands-free controls off. */
-:root:not([data-voice-calls="true"]) :is(#m-talk, #chat-call-kai, #inbox-call-kai, .o-call, .ap-callbtn, [data-call-part], #call-voice-settings) {
+:root:not([data-office="true"]) :is(#view-team, #tab-team, #rp-office),
+:root:not([data-phone="true"]) :is(#open-phone, #pair-form) {
+  display: none !important;
+}
+
+/* Release builds leave unproven parts off (src/core/features.ts): voice here, office and phone above. */
+:root:not([data-voice-calls="true"]) :is(#mic, #spk, [data-v="speak"], #m-talk, #chat-call-kai, #inbox-call-kai, .o-call, .ap-callbtn, [data-call-part], #call-voice-settings) {
   display: none !important;
 }
 

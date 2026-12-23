@@ -84,6 +84,12 @@ export function appEvents(method: string, params: any, t = now()): KaizenEvent[]
   return [];
 }
 
+/** Codex refuses a model the account does not have, often one left in its own config file. Say what to do. */
+export function modelHelp(text: string): string | undefined {
+  const model = text.match(/'([^'\n]+)' model is not supported/)?.[1];
+  return model && `Your Codex account cannot use ${model}. Add --model <name> to this run, or change "model" in ~/.codex/config.toml. To see the models you have, open codex and type /model.`;
+}
+
 /** A usage limit in a Codex error, structured or in words. */
 export function appLimit(error: any, t = now()) {
   const info = error?.codexErrorInfo;
@@ -91,7 +97,10 @@ export function appLimit(error: any, t = now()) {
   return detectLimit(String(error?.message ?? ''), t);
 }
 
-export async function runCodexApp(bin: string, opts: RunOptions): Promise<AdapterResult> {
+/** Codex waits for the network for ever. Long enough for Wi-Fi to come back, short enough that a person finds out. */
+const OFFLINE_MS = 3 * 60_000;
+
+export async function runCodexApp(bin: string, opts: RunOptions, offlineMs = OFFLINE_MS): Promise<AdapterResult> {
   const plan = codexAppPlan(opts);
   const child = spawn(bin, plan.args, { cwd: opts.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env } });
   let next = 1;
@@ -120,7 +129,9 @@ export async function runCodexApp(bin: string, opts: RunOptions): Promise<Adapte
   let turnId: string | undefined;
   let finish!: (r: AdapterResult) => void;
   const done = new Promise<AdapterResult>((r) => (finish = r));
+  let offline: NodeJS.Timeout | undefined;
   const end = (exitCode: number | null) => {
+    clearTimeout(offline);
     approvalLifetime.abort();
     finish({ exitCode, usage, summary, failed, limitHit });
   };
@@ -169,6 +180,16 @@ export async function runCodexApp(bin: string, opts: RunOptions): Promise<Adapte
       return;
     }
     const p = msg.params ?? {};
+    if (msg.method === 'error' && p.willRetry && /waiting for network/i.test(String(p.error?.message))) {
+      offline ??= setTimeout(() => {
+        failed = true;
+        opts.onEvent({ t: now(), kind: 'error', state: 'sad', text: 'No connection to Codex. Check your network, then run this again.' });
+        child.kill();
+      }, offlineMs);
+    } else if (/^item\/|^turn\//.test(msg.method)) {
+      clearTimeout(offline);
+      offline = undefined;
+    }
     appEvents(msg.method, p).forEach(opts.onEvent);
     if (msg.method === 'item/completed' && p.item?.type === 'agentMessage' && p.item.text) summary = String(p.item.text);
     if (msg.method === 'thread/tokenUsage/updated' && p.tokenUsage?.total) {
@@ -191,6 +212,8 @@ export async function runCodexApp(bin: string, opts: RunOptions): Promise<Adapte
         failed = true;
         limitHit ??= appLimit(turn.error) ?? undefined;
         opts.onEvent({ t: now(), kind: 'error', state: 'sad', text: `stopped: ${String(turn.error?.message ?? turn.status).slice(0, 160)}` });
+        const help = modelHelp(String(turn.error?.message ?? ''));
+        if (help) opts.onEvent({ t: now(), kind: 'error', state: 'sad', text: help });
       } else {
         opts.onEvent({ t: now(), kind: 'usage', usage });
         opts.onEvent({ t: now(), kind: 'result', state: 'happy', text: 'agent finished' });

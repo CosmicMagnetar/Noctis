@@ -1,7 +1,7 @@
 {
   "name": "kaizen-app",
   "productName": "Noctis",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Noctis: Kai manages your coding agents (Claude Code, Codex, OpenCode, Hermes and any ACP agent), verifies their work, and you keep or drop it.",
   "main": "main.mjs",
   "private": true,

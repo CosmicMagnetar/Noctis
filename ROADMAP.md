@@ -9,11 +9,12 @@ Where Noctis is going. Open an issue to discuss any item before starting on it.
 - [x] Any agent: built-ins, ACP registry, CLI and OpenAI-compatible API agents, local models
 - [x] Agents ask Kai, not you (`ask_manager`)
 - [x] The forge: makeshift specialists on the best engine, with generated glue code for chat-only models
-- [x] Terminal UI, desktop app (Mac, Windows, Linux), browser and phone remote
+- [x] Terminal UI, desktop app built from source, browser
 - [x] Linked machines, automations, drafts for outbound actions, mods
 
 ## Next
 
+- [ ] Finish the office, voice calls and phone remote, which are off by default (`NOCTIS_EXPERIMENTAL`)
 - [ ] Publish to npm as `@cosmicmagnetar/noctis` with prebuilt desktop apps on each release
 - [ ] Forge v2: let Kai write and test a small tool for the makeshift agent, not only its prompt
 - [ ] Rate makeshift agents by verified results and retire the ones that do badly

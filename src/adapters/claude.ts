@@ -22,6 +22,10 @@ export function parseClaudeLine(line: string): Parsed {
   if (msg.rate_limit_info && typeof msg.rate_limit_info === 'object') return parseRateLimitInfo(msg.rate_limit_info, t);
   if (msg.type === 'system' && msg.subtype === 'init') {
     events.push({ t, kind: 'state', state: 'thinking', text: `session ${String(msg.session_id ?? '').slice(0, 8)} on ${msg.model ?? 'default model'}` });
+  } else if (msg.type === 'system' && msg.subtype === 'api_retry') {
+    // error_status is the HTTP status; null means no answer came back at all.
+    const why = msg.error_status ? `Claude's servers answered ${msg.error_status}` : 'no connection to Claude';
+    events.push({ t, kind: 'log', state: 'thinking', text: `${why}, trying again (${msg.attempt} of ${msg.max_retries})` });
   } else if (msg.type === 'assistant') {
     for (const block of msg.message?.content ?? []) {
       if (block.type === 'tool_use') {

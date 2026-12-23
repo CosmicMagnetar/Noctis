@@ -213,5 +213,5 @@ export async function ensureWorkspace(dir: string): Promise<void> {
   await mkdir(dir, { recursive: true });
   const { capture } = await import('../core/exec.js');
   await capture('git', ['init', '-q'], { cwd: dir });
-  await capture('git', ['-c', 'user.name=Ellery', '-c', 'user.email=kaizen@localhost', 'commit', '-q', '--allow-empty', '-m', 'kaizen node workspace'], { cwd: dir });
+  await capture('git', ['-c', 'user.name=Noctis', '-c', 'user.email=noctis@localhost', 'commit', '-q', '--allow-empty', '-m', 'noctis node workspace'], { cwd: dir });
 }

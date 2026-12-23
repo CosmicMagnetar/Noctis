@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import {
   discoverMcp, discoverSkills, fillArguments, foundSkillsText, inlineSkill, loadsNatively, matchSkillCommand, parseToml,
-  secretInArgs, shareableMcp, skillHarness, skillPrompt, skillsForPart,
+  secretInArgs, sharedSetupLine, shareableMcp, skillHarness, skillPrompt, skillsForPart,
 } from '../src/skills/discover.js';
 
 /**
@@ -215,4 +215,22 @@ test('app: GET /api/skills/found lists names, sources and kinds, never file path
     if (old.KH === undefined) delete process.env.KAIZEN_HOME;
     else process.env.KAIZEN_HOME = old.KH;
   }
+});
+
+test('planning lists each skill once, leaves out manual-only skills, and stays short', () => {
+  const skill = (name: string, manualOnly?: boolean) => ({ name, kind: 'skill' as const, origin: 'claude' as const, file: 'SKILL.md', source: 'Claude Code', description: '', ...(manualOnly ? { manualOnly } : {}) });
+  const few = sharedSetupLine([skill('review'), skill('review'), skill('ship', true)], []);
+  assert.equal(few.match(/review/g)?.length, 1);
+  assert.doesNotMatch(few, /ship/);
+  assert.match(sharedSetupLine(Array.from({ length: 52 }, (_, i) => skill(`skill-${i}`)), []), /\(\+12\)/);
+});
+
+test('disable-model-invocation marks a skill and a command as manual-only', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'manual-'));
+  mkdirSync(join(home, '.claude', 'skills', 'ship'), { recursive: true });
+  mkdirSync(join(home, '.claude', 'commands'), { recursive: true });
+  writeFileSync(join(home, '.claude', 'skills', 'ship', 'SKILL.md'), '---\nname: ship\ndescription: x\ndisable-model-invocation: true\n---\nbody');
+  writeFileSync(join(home, '.claude', 'commands', 'deploy.md'), '---\ndescription: x\ndisable-model-invocation: true\n---\nbody');
+  const found = await discoverSkills({ repo: home, home });
+  for (const name of ['ship', 'deploy']) assert.equal(found.find((s) => s.name === name)?.manualOnly, true, name);
 });

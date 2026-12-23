@@ -63,6 +63,36 @@
       ],
       "expected": false,
       "why": "The heading alone does not mean work remains"
+    },
+    {
+      "name": "optional-suggestion-left",
+      "module": "src/core/limits.ts",
+      "fn": "unfinished",
+      "args": [
+        "**Changed**\n- `cart.js`: merges same sku.\n\n**Left**\n- Repo's one test covers only merge plus `SAVE10`. Edge checks not saved in repo; add them if you allow test changes."
+      ],
+      "expected": false,
+      "why": "Claude's own words after finishing a benchmark task: an offer is not unfinished work"
+    },
+    {
+      "name": "optional-and-real-work-left",
+      "module": "src/core/limits.ts",
+      "fn": "unfinished",
+      "args": [
+        "**Left**\n- Optional: more tests.\n- `remove` is not written yet."
+      ],
+      "expected": true,
+      "why": "One real item is enough"
+    },
+    {
+      "name": "real-work-that-says-could-not",
+      "module": "src/core/limits.ts",
+      "fn": "unfinished",
+      "args": [
+        "**Left** — I could not wire the settings page"
+      ],
+      "expected": true,
+      "why": "\"could not\" is unfinished work, not an offer"
     }
   ]
 }

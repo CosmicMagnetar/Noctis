@@ -1,4 +1,5 @@
 import { availableHarnesses } from '../adapters/index.js';
+import { codexModelProblem } from '../adapters/codex.js';
 import { pickBackends } from '../core/chat.js';
 import { loadConfig } from '../core/config.js';
 import { signInStates } from '../core/doctor.js';
@@ -24,11 +25,12 @@ export async function setup(repo?: string) {
   const worker = agents.some(({ state }) => state !== 'signed-out');
   const needsSignIn = agents.filter(({ state }) => state === 'signed-out');
   const signIn = needsSignIn.map(({ id }) => signInHelp(id));
+  const codexModel = agents.some(({ id, state }) => id === 'codex' && state === 'signed-in') ? await codexModelProblem() : undefined;
   const next = !manager || !worker ? [
     ...signIn,
     ...(agents.length ? [] : ['Install Claude Code, Codex, or another compatible agent. Run noctis agents to see available agents.']),
     ...(!manager ? ['Connect a model for planning with Claude Code or Codex, or configure a provider with ELLERY_BRAIN.'] : []),
   ] : !repo ? ['Open a Git project and run noctis.']
     : ['Run noctis to start, or try noctis ask "Explain how to run this project’s tests".'];
-  return { repo: repo ?? null, manager: manager?.label ?? null, agents, ready: Boolean(repo && manager && worker), next };
+  return { repo: repo ?? null, manager: manager?.label ?? null, agents, ready: Boolean(repo && manager && worker), next: codexModel ? [codexModel, ...next] : next };
 }

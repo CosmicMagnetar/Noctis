@@ -1,9 +1,10 @@
+import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { capture, stderrTail, streamLines } from '../core/exec.js';
 import type { Effort, KaizenEvent } from '../core/types.js';
 import { codexWindows } from '../core/ledger.js';
-import { runCodexApp } from './codex-app.js';
+import { modelHelp, runCodexApp } from './codex-app.js';
 import { openCodexSession } from './codex-session.js';
 import { detectLimit } from '../core/limits.js';
 import type { SessionOptions } from '../core/session.js';
@@ -50,7 +51,8 @@ export function parseCodexLine(line: string): Parsed {
   if (type === 'turn.failed' || type === 'error') {
     const text = String(msg.error?.message ?? msg.message ?? 'codex error');
     const limitHit = detectLimit(text, t);
-    return { events: [{ t, kind: 'error', state: 'sad', text: text.slice(0, 200) }], ...(limitHit ? { limitHit, failed: true } : {}) };
+    const help = modelHelp(text);
+    return { events: [{ t, kind: 'error', state: 'sad', text: text.slice(0, 200) }, ...(help ? [{ t, kind: 'error' as const, state: 'sad' as const, text: help }] : [])], ...(limitHit ? { limitHit, failed: true } : {}) };
   }
   return { events: [] as KaizenEvent[] };
 }
@@ -79,6 +81,28 @@ export function buildCodexArgs(opts: Pick<RunOptions, 'shell' | 'prompt' | 'prof
   for (const d of opts.mods ?? []) for (const s of modMcpServers(d)) args.push(...codexMcpArgs(s));
   args.push(`${briefFor(opts, Boolean(opts.mcp))}\n\nTask: ${opts.prompt}`);
   return args;
+}
+
+/** The model set in Codex's config.toml, when Codex's own list for this account does not have it. */
+export function missingModel(toml: string, catalog: string): string | undefined {
+  const model = toml.split(/^\s*\[/m)[0]!.match(/^\s*model\s*=\s*["']([^"']+)["']/m)?.[1];
+  // Another provider has its own models, which Codex's list does not cover.
+  if (!model || /^\s*(model_provider|profile)\s*=/m.test(toml)) return undefined;
+  try {
+    const { models } = JSON.parse(catalog) as { models?: Array<{ slug: string }> };
+    return models?.length && !models.some((m) => m.slug === model) ? model : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** What to do when a signed-in Codex would refuse its configured model. */
+export async function codexModelProblem(bin = 'codex'): Promise<string | undefined> {
+  const toml = await readFile(join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'config.toml'), 'utf8').catch(() => '');
+  if (!toml) return undefined;
+  const list = await capture(bin, ['debug', 'models'], { timeoutMs: 5_000 });
+  const model = list.code === 0 ? missingModel(toml, list.stdout) : undefined;
+  return model && modelHelp(`'${model}' model is not supported`);
 }
 
 const CODEX_EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];

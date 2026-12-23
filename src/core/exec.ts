@@ -87,6 +87,8 @@ export function streamLines(
   return new Promise((resolve) => {
     const s = spawnSpec(cmd, args);
     const child = spawn(s.file, s.args, { ...s.options, cwd: opts.cwd, env: opts.env ? { ...process.env, ...opts.env } : process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    // A stop can arrive while the agent is still being set up: an aborted signal never fires again.
+    if (opts.signal?.aborted) child.kill('SIGTERM');
     opts.signal?.addEventListener('abort', () => child.kill('SIGTERM'), { once: true });
     const split = (handler: (l: string) => void) => {
       let buf = '';

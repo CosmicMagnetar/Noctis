@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { appEvents } from '../src/adapters/codex-app.js';
+import { missingModel } from '../src/adapters/codex.js';
+import { appEvents, modelHelp } from '../src/adapters/codex-app.js';
 
 test('recorded app-server messages link live session operations to their threads and turns', () => {
   const transcript = readFileSync('test/fixtures/codex-session.jsonl', 'utf8').trim().split('\n');
@@ -77,4 +78,22 @@ test('Codex adapter opens, resumes, steers, interrupts, compacts and forks using
   const fork = await resumed.fork();
   t.after(() => fork.close());
   assert.notEqual(fork.id, resumed.id);
+});
+
+test('a model the Codex account cannot use ends with what to do', () => {
+  // Codex 0.169's own words, for a model set in ~/.codex/config.toml.
+  const help = modelHelp("The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account.");
+  assert.match(help ?? '', /gpt-6\.3-astra/);
+  assert.match(help ?? '', /--model/);
+  assert.match(help ?? '', /config\.toml/);
+  assert.equal(modelHelp('stream disconnected before completion'), undefined);
+});
+
+test('setup spots a configured Codex model the account does not list', () => {
+  const list = JSON.stringify({ models: [{ slug: 'gpt-6-luna' }, { slug: 'gpt-5.6-luna' }] });
+  assert.equal(missingModel('model = "gpt-6.3-astra"\n[tui]\nx = 1\n', list), 'gpt-6.3-astra');
+  assert.equal(missingModel('model = "gpt-6-luna"\n', list), undefined);
+  assert.equal(missingModel('model = "mine"\nmodel_provider = "local"\n', list), undefined);
+  assert.equal(missingModel('[profiles.x]\nmodel = "other"\n', list), undefined);
+  assert.equal(missingModel('model = "gpt-6.3-astra"\n', 'not json'), undefined);
 });

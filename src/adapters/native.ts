@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { existsSync, realpathSync, statSync } from 'node:fs';
-import { lstat, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, rm, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { classify } from '../core/router.js';
@@ -100,8 +100,30 @@ export function cleanEnv(env = process.env): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(env).filter(([k]) => !SECRET.test(k) && !k.startsWith('AWS_')));
 }
 
+/**
+ * The Mac's own mktemp ignores TMPDIR and always uses the shared temporary folder, which the sandbox
+ * blocks. This one, first on the PATH, points it at the command's own folder; a call that names
+ * its file (mktemp ./x.XXXX) goes through as it is.
+ */
+const MKTEMP = `#!/bin/sh
+named=
+for a in "$@"; do
+  case "$a" in
+    -p*|--tmpdir*) exec /usr/bin/mktemp "$@" ;;
+    -*t*) named=; break ;;
+    -*) ;;
+    *) named=1 ;;
+  esac
+done
+[ -n "$named" ] && exec /usr/bin/mktemp "$@"
+exec /usr/bin/mktemp -p "$TMPDIR" "$@"
+`;
+
+/** scratch: a temporary folder only this command can write to; the caller deletes it. */
+type ShellSpec = { file: string; args: string[]; scratch?: string };
+
 /** How a command runs under the shell policy, or why it may not. */
-export async function shellPlan(command: string, opts: Pick<RunOptions, 'cwd' | 'shell' | 'verifyCommand'>, platform = process.platform): Promise<{ file: string; args: string[] } | { refused: string }> {
+export async function shellPlan(command: string, opts: Pick<RunOptions, 'cwd' | 'shell' | 'verifyCommand'>, platform = process.platform): Promise<ShellSpec | { refused: string }> {
   const policy = opts.shell?.policy ?? 'sandboxed';
   const direct = platform === 'win32' ? { file: process.env.comspec ?? 'cmd.exe', args: ['/d', '/s', '/c', command] } : { file: '/bin/sh', args: ['-c', command] };
   const allowed = commandAllowed(command, allowedCommands(opts));
@@ -110,10 +132,12 @@ export async function shellPlan(command: string, opts: Pick<RunOptions, 'cwd' | 
     const q = (s: string) => JSON.stringify(s);
     const home = homedir();
     const root = realpathSync(opts.cwd);
-    const tmp = realpathSync(tmpdir());
+    const scratch = await mkdtemp(join(realpathSync(tmpdir()), 'noctis-shell-'));
+    await mkdir(join(scratch, 'bin'));
+    await writeFile(join(scratch, 'bin', 'mktemp'), MKTEMP, { mode: 0o755 });
     const hidden = HIDDEN.map((d) => `(subpath ${q(join(home, d))})`).join(' ');
-    const profile = `(version 1)(allow default)(deny file-write*)(allow file-write* (subpath ${q(root)}) (subpath ${q(tmp)}) (subpath "/private/tmp") (literal "/dev/null") (literal "/dev/tty"))(deny file-write* (subpath ${q(join(root, '.git'))}))(deny file-read* ${hidden})(allow file-read* (subpath ${q(root)}))${opts.shell?.network ? '' : '(deny network*)'}`;
-    return { file: '/usr/bin/sandbox-exec', args: ['-p', profile, '/bin/sh', '-c', command] };
+    const profile = `(version 1)(allow default)(deny file-write*)(allow file-write* (subpath ${q(root)}) (subpath ${q(scratch)}) (literal "/dev/null") (literal "/dev/tty"))(deny file-write* (subpath ${q(join(root, '.git'))}))(deny file-read* ${hidden})(allow file-read* (subpath ${q(root)}))${opts.shell?.network ? '' : '(deny network*)'}`;
+    return { file: '/usr/bin/sandbox-exec', scratch, args: ['-p', profile, '/bin/sh', '-c', command] };
   }
   if (policy === 'sandboxed' && platform === 'linux') {
     const bwrap = await which('bwrap');
@@ -123,9 +147,11 @@ export async function shellPlan(command: string, opts: Pick<RunOptions, 'cwd' | 
   return allowed ? direct : { refused: `Not allowed here. Allowed: ${allowedCommands(opts).join(', ')}` };
 }
 
-function runCommand(spec: { file: string; args: string[] }, cwd: string, signal?: AbortSignal, timeoutMs = 120_000): Promise<string> {
+function runCommand(spec: ShellSpec, cwd: string, signal?: AbortSignal, timeoutMs = 120_000): Promise<string> {
   return new Promise((done) => {
-    const child = spawn(spec.file, spec.args, { cwd, env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
+    const env = cleanEnv();
+    if (spec.scratch) Object.assign(env, { TMPDIR: spec.scratch, TMP: spec.scratch, TEMP: spec.scratch, PATH: `${join(spec.scratch, 'bin')}:${env.PATH ?? '/usr/bin:/bin'}` });
+    const child = spawn(spec.file, spec.args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
     let out = '';
     const add = (d: Buffer) => { if (out.length < 200_000) out += d.toString(); };
     child.stdout.on('data', add);
@@ -225,7 +251,11 @@ export class Workbench {
       if (!command) throw new Error('command is empty');
       const plan = await shellPlan(command, this.opts);
       if ('refused' in plan) throw new Error(plan.refused);
-      return clip(await runCommand(plan, cwd, this.opts.signal));
+      try {
+        return clip(await runCommand(plan, cwd, this.opts.signal));
+      } finally {
+        if (plan.scratch) await rm(plan.scratch, { recursive: true, force: true });
+      }
     }
     throw new Error(`no tool named ${name}`);
   }

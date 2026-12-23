@@ -217,3 +217,26 @@ test('voice calls require an explicit development opt-in on the app host', async
     else process.env.NOCTIS_EXPERIMENTAL_CALLS = previous;
   }
 });
+
+test('office, voice and phone are off for a new person and named one by one to try them', async () => {
+  const { enabled } = await import('../src/core/features.js');
+  for (const f of ['office', 'voice', 'phone'] as const) {
+    assert.equal(enabled(f, {}), false);
+    assert.equal(enabled(f, { NOCTIS_EXPERIMENTAL: f }), true);
+    assert.equal(enabled(f, { NOCTIS_EXPERIMENTAL: 'all' }), true);
+  }
+  assert.equal(enabled('phone', { NOCTIS_EXPERIMENTAL: 'office, voice' }), false);
+  const previous = process.env.NOCTIS_EXPERIMENTAL;
+  try {
+    process.env.NOCTIS_EXPERIMENTAL = 'office,phone';
+    await withServer(async (base) => {
+      const js = await (await fetch(base + '/features.js')).text();
+      assert.match(js, /dataset\.office = 'true'/);
+      assert.match(js, /dataset\.phone = 'true'/);
+      assert.doesNotMatch(js, /voiceCalls/);
+    });
+  } finally {
+    if (previous === undefined) delete process.env.NOCTIS_EXPERIMENTAL;
+    else process.env.NOCTIS_EXPERIMENTAL = previous;
+  }
+});

@@ -1,3 +1,4 @@
+import { enabled } from '../core/features.js';
 import { hostname } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import { agree, JOIN_TTL_MS, newKeys, type JoinStatus } from '../daemon/connect.js';
@@ -69,6 +70,19 @@ export function parseTo(to: string): Pick<MdnsHost, 'name' | 'host' | 'port'> {
 
 // ---------- the host ----------
 
+type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
+
+async function showPhone(api: Api): Promise<void> {
+  const phone = await api<{ link: string; display: string; url: string; lan: boolean }>('/api/pair', { method: 'POST', body: '{}' }).catch((err: Error) => err);
+  if (phone instanceof Error) {
+    console.log(`\nPhone: ${phone.message}\n  The Noctis already running listens on this machine only. Stop it and run "noctis connect" again, or restart it with "noctis serve --host 0.0.0.0".`);
+  } else {
+    console.log(`\nPhone: scan with the camera (same Wi-Fi), or open ${phone.url} and type ${phone.display}.`);
+    console.log(qrTerminal(qrEncode(phone.link)));
+    console.log(`  Nothing to install. Works once, expires in 5 minutes. Then Share → Add to Home Screen.${phone.lan ? '\n  Notifications need an HTTPS address (tailscale serve); everything else works on this Wi-Fi.' : ''}`);
+  }
+}
+
 async function host(o: ConnectOptions): Promise<number> {
   let port = o.port;
   let token: string;
@@ -93,18 +107,11 @@ async function host(o: ConnectOptions): Promise<number> {
   });
 
   console.log(`Noctis is connectable on this network (${short()}, port ${port}).`);
-  const phone = await api<{ link: string; display: string; url: string; lan: boolean }>('/api/pair', { method: 'POST', body: '{}' }).catch((err: Error) => err);
-  if (phone instanceof Error) {
-    console.log(`\nPhone: ${phone.message}\n  The Noctis already running listens on this machine only. Stop it and run "noctis connect" again, or restart it with "noctis serve --host 0.0.0.0".`);
-  } else {
-    console.log(`\nPhone: scan with the camera (same Wi-Fi), or open ${phone.url} and type ${phone.display}.`);
-    console.log(qrTerminal(qrEncode(phone.link)));
-    console.log(`  Nothing to install. Works once, expires in 5 minutes. Then Share → Add to Home Screen.${phone.lan ? '\n  Notifications need an HTTPS address (tailscale serve); everything else works on this Wi-Fi.' : ''}`);
-  }
+  if (enabled('phone')) await showPhone(api);
 
   const mdns = advertiseMdns(short(), port, { id: (await loadShare()).id, v: '1', platform: process.platform });
   console.log(`\nComputers: run "noctis connect" on the other one${mdns.ok ? '' : ` (this machine cannot announce itself, so pass --to <this address>:${port})`}. You will be asked here before it joins.`);
-  console.log('Ctrl+C stops. Paired phones and linked machines stay ("noctis connect list").');
+  console.log('Ctrl+C stops. Linked machines stay ("noctis connect list").');
 
   const seen = new Set<string>();
   const stop = () => { mdns.stop(); void close?.(); process.exit(0); };

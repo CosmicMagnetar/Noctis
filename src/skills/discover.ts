@@ -38,6 +38,8 @@ export interface FoundSkill {
   file: string;
   /** Usage hint from the frontmatter ("argument-hint"). */
   hint?: string;
+  /** "disable-model-invocation: true": only the person starts it, so Kai is not told about it. */
+  manualOnly?: boolean;
 }
 
 export interface FoundMcp {
@@ -131,7 +133,7 @@ async function readSkills(root: string, depth: number, base: Omit<FoundSkill, 'n
     const fm = parseFrontmatter(raw) ?? {};
     const name = oneLine(fm.name, 64) || basename(dir);
     if (!/^[\w.:-]+$/.test(name)) continue;
-    out.push({ ...base, kind: 'skill', name: `${prefix}${name}`, description: oneLine(fm.description) || firstLine(raw), file, ...(fm['argument-hint'] ? { hint: oneLine(fm['argument-hint'], 80) } : {}) });
+    out.push({ ...base, kind: 'skill', name: `${prefix}${name}`, description: oneLine(fm.description) || firstLine(raw), file, ...(fm['disable-model-invocation'] === 'true' ? { manualOnly: true } : {}), ...(fm['argument-hint'] ? { hint: oneLine(fm['argument-hint'], 80) } : {}) });
   }
   return out;
 }
@@ -143,7 +145,7 @@ async function readMd(dir: string, deep: boolean, kind: FoundSkill['kind'], base
     const fm = parseFrontmatter(raw) ?? {};
     const name = kind === 'agent' ? oneLine(fm.name, 64) || rel : rel;
     if (!/^[\w.:-]+$/.test(name)) continue;
-    out.push({ ...base, kind, name: `${prefix}${name}`, description: oneLine(fm.description) || firstLine(raw), file, ...(fm['argument-hint'] ? { hint: oneLine(fm['argument-hint'], 80) } : {}) });
+    out.push({ ...base, kind, name: `${prefix}${name}`, description: oneLine(fm.description) || firstLine(raw), file, ...(fm['disable-model-invocation'] === 'true' ? { manualOnly: true } : {}), ...(fm['argument-hint'] ? { hint: oneLine(fm['argument-hint'], 80) } : {}) });
   }
   return out;
 }
@@ -477,7 +479,7 @@ export function shareableMcp(found: FoundMcp[], harness: string, env: NodeJS.Pro
  * agents that do not load them, MCP servers are passed per part through "needs": ["mcp:<name>"].
  */
 export function sharedSetupLine(skills: FoundSkill[], mcp: FoundMcp[], max = 40): string {
-  const names = skills.filter((s) => s.kind !== 'agent').map((s) => s.name);
+  const names = [...new Set(skills.filter((s) => s.kind !== 'agent' && !s.manualOnly).map((s) => s.name))];
   const servers = mcp.filter((s) => !s.unsafe && s.type === 'stdio').map((s) => s.name);
   if (!names.length && !servers.length) return '';
   const cap = (xs: string[]) => `${xs.slice(0, max).join(', ')}${xs.length > max ? ` (+${xs.length - max})` : ''}`;

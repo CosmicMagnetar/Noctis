@@ -5,7 +5,8 @@ import { adapterFor, availableHarnesses, detectAll } from '../adapters/index.js'
 import { loadConfig } from '../core/config.js';
 import { ask, askJson } from './ask.js';
 import { repoRoot } from '../core/git.js';
-import { decide } from '../core/review.js';
+import { enabled, needsFlag } from '../core/features.js';
+import { decide, settle } from '../core/review.js';
 import { classify } from '../core/router.js';
 import { forge, lazyAsk, listForged, routeOrForge } from '../core/forge.js';
 import { executeRun } from '../core/run.js';
@@ -111,11 +112,9 @@ const HELP = `noctis — one manager for every AI agent on your computer
   noctis mods list|add <dir|git url>|install <name> [--to claude,codex,opencode]|remove <name>|build <dir>
   noctis mods statusline [--off]   Claude's 5h and weekly % for the fuel gauge (asks before changing settings)
   noctis skills need <agent> <skill>  install a skill an agent lacks (scanned, pinned; asks unless local or vetted)
-  noctis serve [--port 4317] [--host 127.0.0.1]   phone and browser view (also serves as a node)
-  noctis connect [--here]          phone QR (same Wi-Fi, nothing to install) and finds or hosts other machines here
-  noctis connect <host> [--to ip:port] | list | revoke <id|name>   join a host | paired phones and machines | end one
-  noctis pair [--port 4317]        a new one-time QR code for your phone (needs an HTTPS address, e.g. tailscale serve)
-  noctis devices | revoke <id>     paired phones | unpair one
+  noctis serve [--port 4317] [--host 127.0.0.1]   browser view (also serves as a node)
+  noctis connect [--here]          finds or hosts other machines here
+  noctis connect <host> [--to ip:port] | list | revoke <id|name>   join a host | linked machines | end one
   noctis link <name> <url>         link another Noctis (VPS, PC) so Kai can send it parts; asks for its token
   noctis share                     share this machine with your other ones, no cable or VPN; shows a one-time code
   noctis link <name> --code <code> pair a machine that is sharing | noctis find  machines on this network
@@ -327,7 +326,7 @@ async function main(argv: string[]): Promise<number> {
       if (profile.why) console.log(`${profile.harness} gets this: ${profile.why}.`);
       const view = new LiveView(task, profile, values.plain);
       const ac = new AbortController();
-      process.once('SIGINT', () => ac.abort());
+      for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(sig, () => ac.abort());
       const run = await executeRun({ repo, task, kind, profile, config, inPlace: values['in-place'], onEvent: (e) => view.push(e), signal: ac.signal });
       view.finish();
       printRun(run);
@@ -534,19 +533,20 @@ async function main(argv: string[]): Promise<number> {
 
     case 'runs': {
       const repo = await repoRoot(process.cwd());
-      const runs = await new RunStore(repo).list(20);
+      const runs = await Promise.all((await new RunStore(repo).list(20)).map((r) => settle(repo, r)));
       if (!runs.length) return void console.log('No runs yet. Try: noctis run "<task>"'), 0;
       for (const r of runs) {
         const d = r.diff ? `+${r.diff.insertions}/-${r.diff.deletions}` : '';
-        console.log(`${statusMark(r)} ${r.id}  ${r.status.padEnd(7)} ${r.profile.harness.padEnd(8)} ${d.padEnd(10)} ${(r.title ?? r.task).slice(0, 50)}`);
+        console.log(`${statusMark(r)} ${r.id}  ${statusWord(r).padEnd(7)} ${r.profile.harness.padEnd(8)} ${d.padEnd(10)} ${(r.title ?? r.task).slice(0, 50)}`);
       }
       return 0;
     }
 
     case 'show': {
       const repo = await repoRoot(process.cwd());
-      const run = await new RunStore(repo).get(need(rest[0], 'run id'));
-      if (!run) throw new Error(`No run ${rest[0]}`);
+      const found = await new RunStore(repo).get(need(rest[0], 'run id'));
+      if (!found) throw new Error(`No run ${rest[0]}`);
+      const run = await settle(repo, found);
       printRun(run, true);
       return 0;
     }
@@ -588,6 +588,7 @@ async function main(argv: string[]): Promise<number> {
     }
 
     case 'pair':
+      if (!enabled('phone')) throw new Error(needsFlag('phone', 'Phone pairing'));
       await printPairing(Number(values.port ?? 4317));
       return 0;
 
@@ -764,15 +765,25 @@ async function skills(args: string[], global: boolean, force: boolean): Promise<
 }
 
 function printRun(r: RunRecord, full = false): void {
-  console.log(`\n${statusMark(r)} ${r.status}  ${r.id}  ${r.kind} via ${adapterFor(r.profile.harness).name}`);
+  console.log(`\n${statusMark(r)} ${statusWord(r)}  ${r.id}  ${r.kind} via ${adapterFor(r.profile.harness).name}`);
   if (r.diff) console.log(`  diff    ${r.diff.files} ${r.diff.files === 1 ? 'file' : 'files'}, +${r.diff.insertions}/-${r.diff.deletions}`);
   if (r.blocked) console.log(`  blocked ${r.blocked}`);
   if (r.verify) console.log(`  verify  ${r.verify.passed ? 'passed' : 'failed'}: ${r.verify.command}`);
+  else if (unchecked(r)) console.log('  verify  not checked: this repo has no test command. Set "verify" in .kaizen/config.json');
   if (r.usage) console.log(`  usage   ${fmtUsage(r.usage)}`);
   if (full && r.verify && !r.verify.passed) console.log(`\n${r.verify.tail}`);
   if (full && r.summary) console.log(`\n${r.summary}`);
   if (r.status === 'passed' && r.branch) console.log(`\n  noctis keep ${r.id}    or    noctis drop ${r.id}`);
+  if ((r.status === 'error' || r.status === 'failed') && r.branch && !r.planId) {
+    console.log(r.diff?.files
+      ? `\n  The unfinished work is saved on branch ${r.branch}.\n  noctis keep ${r.id}  merges it as it is    noctis drop ${r.id}  discards it`
+      : `\n  Nothing was changed. noctis drop ${r.id} clears this run away.`);
+  }
 }
+
+/** Finished with changes, but the repo has no command to prove them. */
+const unchecked = (r: RunRecord) => r.status === 'passed' && !r.verify && !r.profile.readOnly && r.job !== 'task';
+const statusWord = (r: RunRecord) => (unchecked(r) ? 'done' : r.status);
 
 function statusMark(r: RunRecord): string {
   return { running: '…', passed: '✓', failed: '✗', error: '!', kept: '♥', dropped: '–' }[r.status];

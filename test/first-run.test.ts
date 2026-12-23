@@ -22,10 +22,11 @@ function person(extra: Record<string, string> = {}) {
   writeFileSync(join(repo, 'package.json'), JSON.stringify({ type: 'module', scripts: { test: 'node --test' } }));
   writeFileSync(join(repo, 'slug.js'), "export const slug = (s) => s.toLowerCase().replace(' ', '-');\n");
   git('add', '-A'); git('commit', '-qm', 'init');
-  return (...args: string[]) => {
+  const cli = (...args: string[]) => {
     const r = spawnSync(process.execPath, ['--no-warnings', MAIN, ...args], { cwd: repo, env, encoding: 'utf8', timeout: 60_000, input: '' });
     return { code: r.status, text: `${r.stdout}${r.stderr}` };
   };
+  return Object.assign(cli, { git: (...a: string[]) => git(...a).toString().trim() });
 }
 
 test('signed out: ask fails, so a script does not take it for an answer', () => {
@@ -62,4 +63,32 @@ test('no source string tells people to type an old command name', () => {
   const bad = [...walk('src'), ...walk('ui'), ...walk('mods'), ...walk('skills')].filter((f) => /\.(ts|tsx|js|html|md|json)$/.test(f)).flatMap((f) => readFileSync(f, 'utf8').split('\n')
     .map((l, i) => ({ l, at: `${f}:${i + 1}` })).filter(({ l }) => /\b(ellery|kaizen) (keep|drop|to start|pair|trust|serve|setup|detect|mods|drafts|link|share|runs|devices)\b/.test(l)).map(({ at }) => at));
   assert.deepEqual(bad, []);
+});
+
+test('a run leaves nothing of Noctis in git status, and signs its commits with one name', () => {
+  const cli = person();
+  const first = cli('run', 'fix slug', '--harness', 'claude');
+  assert.equal(first.code, 0, first.text);
+  assert.equal(cli.git('status', '--porcelain', '-uall'), '');
+  const id = first.text.match(/noctis keep (\S+)/)![1]!;
+  assert.equal(cli('keep', id).code, 0);
+  const log = cli.git('log', '--format=%an <%ae> %s');
+  assert.match(log, /^Noctis <noctis@localhost> noctis: /m);
+  assert.doesNotMatch(log, /ellery|kaizen(@|:)/i);
+  // Noctis's own files must not count as the person's uncommitted changes.
+  assert.doesNotMatch(cli('run', 'fix slug', '--harness', 'claude', '--in-place').text, /uncommitted changes/);
+});
+
+test('no git project, or one with no commits: plain words and the command that fixes it', () => {
+  const home = mkdtempSync(join(tmpdir(), 'noctis-nogit-'));
+  const env = { PATH: [STAND_INS, dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter), HOME: home, KAIZEN_HOME: join(home, '.kaizen'), OLLAMA_HOST: 'http://127.0.0.1:9', NO_COLOR: '1' };
+  const run = () => spawnSync(process.execPath, ['--no-warnings', MAIN, 'run', 'fix slug', '--harness', 'claude'], { cwd: home, env, encoding: 'utf8', timeout: 60_000, input: '' });
+  const outside = run();
+  assert.equal(outside.status, 1);
+  assert.match(outside.stderr, /not a git project.*git init/i);
+  execFileSync('git', ['init', '-q'], { cwd: home, env });
+  const empty = run();
+  assert.equal(empty.status, 1);
+  assert.match(empty.stderr, /no commits yet.*git commit/i);
+  assert.doesNotMatch(outside.stderr + empty.stderr, /rev-parse/);
 });

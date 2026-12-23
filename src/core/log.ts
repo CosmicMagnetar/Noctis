@@ -55,14 +55,16 @@ export function logFile(repo: string): string {
   return join(kaizenDir(repo), 'manager-log.jsonl');
 }
 
-/** Make sure a scratch path under .kaizen/ never ends up in git. */
-export async function ignoreInKaizen(repo: string, entry: string): Promise<void> {
+/** Make sure scratch paths under .kaizen/ never end up in git. The ignore file hides itself too. */
+export async function ignoreInKaizen(repo: string, ...entries: string[]): Promise<void> {
   const dir = kaizenDir(repo);
   await mkdir(dir, { recursive: true });
   const file = join(dir, '.gitignore');
   const have = existsSync(file) ? await readFile(file, 'utf8') : '';
-  if (have.split('\n').includes(entry)) return;
-  await writeFile(file, `${have}${have && !have.endsWith('\n') ? '\n' : ''}${entry}\n`);
+  const lines = have.split('\n');
+  const missing = ['.gitignore', ...entries].filter((e) => !lines.includes(e));
+  if (!missing.length) return;
+  await writeFile(file, `${have}${have && !have.endsWith('\n') ? '\n' : ''}${missing.join('\n')}\n`);
 }
 
 /** Credentials and emails never reach the log, whatever the person or an agent pasted. */

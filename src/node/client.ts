@@ -266,7 +266,7 @@ export async function runOnNode(p: RemotePart): Promise<RunRecord> {
       run.cwd = wt.path;
       run.branch = wt.branch;
       run.diff = await diffStat(p.repo, p.base, wt.branch);
-      await commitAll(wt.path, 'kaizen: remote changes');
+      await commitAll(wt.path, 'noctis: remote changes');
       if (p.config.verify) {
         emit({ t: Date.now(), kind: 'state', state: 'focused', text: `verifying ${node.name}'s work here: ${p.config.verify}` });
         run.verify = await runVerify(p.config.verify, wt.path);
