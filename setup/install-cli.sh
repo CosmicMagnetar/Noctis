@@ -16,6 +16,11 @@ base=${NOCTIS_RELEASE_URL:-https://github.com/CosmicMagnetar/Noctis/releases/lat
 root=${NOCTIS_INSTALL_DIR:-"${XDG_DATA_HOME:-$HOME/.local/share}/noctis"}
 bin=${NOCTIS_BIN_DIR:-"$HOME/.local/bin"}
 asset="noctis-cli-$os-$arch.tar.gz"
+if ! curl -fsIL "$base/$asset" -o /dev/null; then
+  echo "Could not find a Noctis CLI bundle for $os-$arch at $base." >&2
+  echo 'Check your connection. If this platform has no bundle yet, build from source: https://github.com/CosmicMagnetar/Noctis/blob/main/CONTRIBUTING.md' >&2
+  exit 1
+fi
 mkdir -p "$root" "$bin"
 temp=$(mktemp -d "$root/.install.XXXXXX")
 trap 'rm -rf "$temp"' EXIT

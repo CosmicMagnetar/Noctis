@@ -1,6 +1,6 @@
 {
   "name": "@cosmicmagnetar/noctis",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Noctis: an open-source manager for the AI agents on your computer. Asks what you mean, hands each part to the agent best at it, builds a makeshift one when none fits, answers their questions for you, and checks the work.",
   "license": "MIT",
   "type": "module",

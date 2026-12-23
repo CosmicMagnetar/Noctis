@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 
 **Fixed: choosing the agent**
 - `noctis run` and tasks in the terminal app move to the next agent when the chosen one cannot work: no access to its model, no billing, signed out, or out of usage. An agent you name is never swapped, and `"fuel": { "failover": false }` turns this off.
