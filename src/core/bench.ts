@@ -13,7 +13,7 @@ import { loadLearner, type Learner } from './learn.js';
 import { detectLimit } from './limits.js';
 import { managerBrain, openAiBackend } from './manager.js';
 import { backendFor, resolveModel } from './providers.js';
-import { orchestrate } from './orchestrate.js';
+import { orchestrate, type Attempt } from './orchestrate.js';
 import { loadProfiles } from './profiles.js';
 import { route } from './router.js';
 import { executeRun } from './run.js';
@@ -81,8 +81,17 @@ export interface Trial {
   managerCostUsd?: number;
   /** The model the agent was told to use; absent for the agent's own default. */
   model?: string;
-  /** Beside the report: what the agent changed and what the tests said, for a trial that failed. */
+  /** Attempts that passed their own tests and were turned down by the review. */
+  rejected?: RejectedAttempt[];
+  /** Beside the report: what the agent changed and what the tests said, for a trial that failed or had an attempt rejected. */
   evidence?: string;
+}
+
+export interface RejectedAttempt {
+  by?: string;
+  reason: string;
+  /** The held-out tests' verdict: false means the attempt really had a bug. Absent when it was not graded. */
+  heldOut?: boolean;
 }
 
 export interface BenchResult {
@@ -228,7 +237,7 @@ export interface BenchOptions {
   earlier?: { startedAt: string; trials: Trial[] };
   /** Stop once all trials together have cost this much, as far as agents report prices. */
   maxUsd?: number;
-  /** Keeps what a failed trial changed and what the tests said; returns the file's name. */
+  /** Keeps what a failed trial or a rejected attempt changed and what the tests said; returns the file's name. Called again for the same trial, it replaces the text. */
   keepEvidence?: (t: Pick<Trial, 'task' | 'config' | 'trial'>, text: string) => Promise<string>;
   about?: Pick<BenchResult, 'version' | 'suite' | 'open' | 'clean'>;
   signal?: AbortSignal;
@@ -265,14 +274,35 @@ async function failure(repo: string, branch: string | undefined, said: { summary
   return [part('Result', said.note), part('What the agent said', said.summary), part('Visible tests', said.visible), part('Hidden tests', said.hidden?.slice(-20_000)), part('Changes', patch.slice(0, 200_000))].filter(Boolean).join('\n');
 }
 
+/**
+ * Grade what the review turned down, so a run shows whether rejections catch real bugs or only cost a
+ * retry. Only attempts at the whole task are graded: a part Kai added does a piece of it, so it would
+ * fail the hidden tests however good it is. Best effort: the trial still counts when grading fails.
+ */
+async function gradeRejected(repo: string, attempts: (Attempt & { whole: boolean })[], task: BenchTask): Promise<{ rejected: RejectedAttempt[]; text: string }> {
+  const rejected: RejectedAttempt[] = [];
+  const text: string[] = [];
+  for (const { rejected: no, whole } of attempts) {
+    if (!no) continue;
+    let hidden = '';
+    const held = whole && task.heldOut ? await heldOutPasses(repo, no.commit, task, (x) => { hidden = x; }).catch(() => undefined) : undefined;
+    rejected.push({ ...(no.by ? { by: no.by } : {}), reason: no.reason, ...(held !== undefined ? { heldOut: held } : {}) });
+    const verdict = held === undefined ? 'not graded' : held ? 'passes the hidden tests' : 'fails the hidden tests';
+    text.push(`#### Rejected attempt ${rejected.length}: ${verdict} ####\n\n${await failure(repo, no.commit, { summary: `Review: ${no.reason}`, hidden })}`);
+  }
+  return { rejected, text: text.join('\n') };
+}
+
 async function oneTrial(task: BenchTask, cfg: BenchConfig, trial: number, o: BenchOptions): Promise<Trial> {
   const repo = await seedRepo(task, o.retries, o.repoConfig);
   const t0 = Date.now();
   const base = { task: task.name, config: cfg.id, trial };
   let hidden = '';
+  let final = '';
   const evidence = async (t: Trial, branch: string | undefined, said: { summary?: string; visible?: string }): Promise<Trial> => {
     if (t.passed || !o.keepEvidence) return t;
-    return { ...t, evidence: await o.keepEvidence(base, await failure(repo, branch, { ...said, hidden, note: t.note })) };
+    final = await failure(repo, branch, { ...said, hidden, note: t.note });
+    return { ...t, evidence: await o.keepEvidence(base, final) };
   };
   try {
     const config = await loadConfig(repo);
@@ -301,12 +331,16 @@ async function oneTrial(task: BenchTask, cfg: BenchConfig, trial: number, o: Ben
       if (limit) return limitedTrial(base, t0, runs, limit.text, limit.resetsAt, part?.profile?.harness);
     }
     const held = part?.status === 'passed' ? await heldOutPasses(repo, part.branch, task, (x) => { hidden = x; }) : undefined;
-    return await evidence({
+    const result = await evidence({
       ...base, passed: part?.status === 'passed' && held !== false, ...(held !== undefined ? { heldOut: held } : {}), costUsd: u?.costUsd ?? 0, tokens: (u?.inputTokens ?? 0) + (u?.outputTokens ?? 0), ms: Date.now() - t0,
       runs, ...(part?.profile?.harness ? { harness: part.profile.harness } : {}), ...(part?.profile?.model ? { model: part.profile.model } : {}),
       ...(plan.unpriced ? { unpriced: true as const } : {}), ...(plan.managerUsage?.costUsd !== undefined ? { managerCostUsd: plan.managerUsage.costUsd } : {}),
       ...(part?.status !== 'passed' ? { note: part?.note?.slice(0, 120) ?? part?.status } : held === false ? { note: HELD_OUT_FAILED } : {}),
     }, part?.branch, { summary: [part?.summary, part?.check?.reason && `Review: ${part.check.reason}`].filter(Boolean).join('\n'), visible: part?.note });
+    const { rejected, text } = await gradeRejected(repo, plan.subtasks.flatMap((s) => (s.attempts ?? []).map((x) => ({ ...x, whole: s === part }))), task);
+    if (!rejected.length) return result;
+    const kept = o.keepEvidence && await o.keepEvidence(base, [final, text].filter(Boolean).join('\n'));
+    return { ...result, rejected, ...(kept ? { evidence: kept } : {}) };
   } catch (err) {
     return { ...base, passed: false, costUsd: 0, tokens: 0, ms: Date.now() - t0, runs: 0, note: `error: ${(err as Error).message.slice(0, 120)}` };
   } finally {
@@ -544,6 +578,16 @@ export function benchReport(r: BenchResult): string {
     '- Flaky tasks changed result between reruns of the same configuration; they are the rerun noise made visible.',
     '- **Hidden grading.** A run counts as passed only if it also passes outside its own worktree, with the seed\'s tests put back and any held-out tests (`bench/tasks/<name>/held-out/`) added. "False passes caught" counts runs whose own verify said pass and the hidden grading did not.',
   );
+  const turned = r.trials.flatMap((t) => (t.rejected ?? []).map((x) => ({ ...x, task: t.task, trial: t.trial })));
+  if (turned.length) {
+    const count = (v: boolean | undefined) => turned.filter((x) => x.heldOut === v).length;
+    const cell = (x: string) => x.replace(/\s+/g, ' ').replace(/\|/g, '\\|');
+    L.push('', '## Were the rejections right?', '',
+      `Reviews rejected ${turned.length} attempt${turned.length === 1 ? '' : 's'} that had passed ${turned.length === 1 ? 'its' : 'their'} own tests: ${count(false)} failed the hidden tests, ${count(true)} passed them${count(undefined) ? `, ${count(undefined)} ${count(undefined) === 1 ? 'was' : 'were'} not graded` : ''}.`,
+      'Failing them means the attempt really had a bug, though not always the one the review named. Passing them does not prove the review wrong: the defect it named may be one the hidden tests do not look for. Parts Kai added to help are not graded, because they do only a piece of the task.',
+      '', '| Task | Rerun | Reviewer | Hidden tests | What the review said |', '|---|---|---|---|---|',
+      ...turned.map((x) => `| ${x.task} | ${x.trial} | ${cell(x.by ?? 'unknown')} | ${x.heldOut === undefined ? 'not graded' : x.heldOut ? 'passed' : 'failed'} | ${cell(x.reason)} |`));
+  }
   const noctis = r.trials.filter((t) => t.harness && !t.limited && r.configs.find((c) => c.id === t.config)?.mode !== 'single');
   if (noctis.length) {
     const count = new Map<string, number>();

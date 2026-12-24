@@ -69,6 +69,8 @@ export interface Attempt {
   /** Noctis's own verify passed (absent when it did not run). */
   verified?: boolean;
   ms?: number;
+  /** The review turned it down. A retry deletes the branch; the commit stays readable in the repo for a while. */
+  rejected?: { reason: string; by?: string; commit?: string };
 }
 
 /** Cost, tokens, verify and time of one run, for the attempt record. */
@@ -938,6 +940,7 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
       // against the part's "done" checks. A task job has no tests, so this is its only check; a code
       // part is reviewed after its tests passed (tests stay the first gate).
       const retried = Boolean(run?.startSha && s.baseSha !== run.startSha);
+      let rejected: Attempt['rejected'];
       const reviewable = run?.status === 'passed' && !s.combine && (run.job === 'task' || (o.config.manager?.reviewCode !== false && !profile.readOnly && run.startSha && ((run.diff?.files ?? 0) > 0 || retried)));
       if (run && reviewable) {
         let judge = pickJudge(profile.harness, o.judge, o.brain) ?? o.brain;
@@ -962,6 +965,10 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
           run.check = { kind: 'review', passed: r.passed, reason: r.reason, by: judge.label, ...(r.checks ? { checks: r.checks } : {}) };
           if (!r.passed) run.status = 'failed';
           await new RunStore(o.repo).save(run);
+          if (!r.passed) {
+            const commit = run.branch ? await revParse(o.repo, run.branch).catch(() => undefined) : undefined;
+            rejected = { reason: r.reason, by: judge.label, ...(commit ? { commit } : {}) };
+          }
         }
         const met = r.checks ? ` (${r.checks.filter((c) => c.met).length} of ${r.checks.length} checks met)` : '';
         emit({ type: 'run-event', id: s.id, event: skipped ? { t: Date.now(), kind: 'log', text: 'Tests passed.' } : { t: Date.now(), kind: 'verify', state: r.passed ? 'proud' : 'sad', text: `${r.passed ? 'checked by review' : 'review found a problem'}${met}: ${r.reason}` } });
@@ -979,7 +986,7 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
         return update(s, 'error', { runId: run?.id, summary: run?.summary, note: 'stopped by you' });
       }
       const status: SubtaskStatus = run?.status ?? 'error';
-      s.attempts = [...(s.attempts ?? []), { runId: run?.id, harness: profile.harness, ...(profile.model ? { model: profile.model } : {}), status, ...(run?.limitHit ? { limit: true } : {}), ...measure(run) }];
+      s.attempts = [...(s.attempts ?? []), { runId: run?.id, harness: profile.harness, ...(profile.model ? { model: profile.model } : {}), status, ...(run?.limitHit ? { limit: true } : {}), ...measure(run), ...(rejected ? { rejected } : {}) }];
       if (run && (run.limitHit || run.providerUnavailable || run.accountUnavailable) && !ac.signal.aborted && (await failOver(s, run, profile, tail, eligible))) return;
       if (status === 'passed') return update(s, 'passed', { runId: run!.id, branch: run!.branch, summary: run!.summary, diff: run!.diff, ...(run!.check ? { check: run!.check } : {}), ...(run!.workspace ? { workspace: run!.workspace } : {}) });
       if (await recoverFrom(s, run, tail.slice(-8))) return;
@@ -1138,7 +1145,7 @@ export async function orchestrate(o: Orchestrate): Promise<PlanRecord> {
     const l = learned.get(s.id);
     await logManager(o.repo, {
       kind: 'part', planId: plan.id, partId: s.id, title: s.title.slice(0, 120), features: partFeatures(s), candidates, chosenBy: named.has(s.id) ? 'manager' : l ? 'learner' : 'router',
-      tries: (s.attempts ?? []).map(({ runId: _, note: __, ...t }) => t), status: s.status,
+      tries: (s.attempts ?? []).map(({ runId: _, note: __, rejected: ___, ...t }) => t), status: s.status,
       ...(l ? { learned: { chosen: l.chosen!, p: l.p!, epsilon: l.epsilon!, explored: Boolean(l.explored), rows: l.rows, scored: l.scored! } } : {}),
     }, log);
   }

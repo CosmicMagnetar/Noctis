@@ -24,3 +24,4 @@ paths: src/core/check.ts, src/core/orchestrate.ts, src/core/climb.ts
 - **A review after passing tests is light** (`light` in `src/core/chat.ts`): low effort, no hooks, no project notes, because those notes cost more than the review itself. When the review is the only check, keep it at full effort. It starts outside the repo, except when the repo's own Claude settings hold the sign-in (`signsInHere`).
 - **Start cheap only where a check can catch a bad result** and the strong model still gets a turn. A caller that runs an agent once, with no retry (the web app's single runs), must not call `cheapStart`.
 - **Never throw away a failed attempt that changed files.** Build on it or keep its branch.
+- **A retry deletes the rejected attempt's branch.** To look at that work afterwards, use `rejected.commit` on the attempt, not its branch. The benchmark grades rejections with the hidden tests this way (`gradeRejected` in `src/core/bench.ts`).
