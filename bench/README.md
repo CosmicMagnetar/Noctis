@@ -24,6 +24,8 @@ A trial passes only if it passes twice:
 
 The report counts "false passes caught": runs whose own verify said pass and the hidden grading did not. That number is the point of Noctis's verify and reviewer, so it is reported for every configuration alike.
 
+An attempt that Noctis's reviewer rejected gets the same hidden grading, although a retry replaced it. "Were the rejections right?" in the report lists each one: failing the hidden tests means the review caught a real bug. Passing them is only a hint that the review was wrong, because the defect it named may be one those tests do not look for.
+
 Held-out tests check only what the prompt asks for (edge cases it states, inputs it implies), never a behaviour the prompt leaves open.
 
 ## The tasks
@@ -72,7 +74,7 @@ noctis bench --resume bench/results/<run>.json  # after a usage limit, a cap or 
 - Every finished trial is saved. `--resume` runs only what is missing, on the same Noctis version.
 - Claude Code runs without your own hooks, `CLAUDE.md`, plugins and MCP servers. Other agents still load theirs, so switch off any memory plugin there first. Runs saved before 2026-12-24 did load them, and `--resume` refuses those.
 - `--max-usd` counts only what agents report. Codex reports no price, so it does not count towards the cap, and any cost comparison that includes it reads "unknown".
-- A failed trial leaves its changes and test output in `results/<run>-failures/`, which stays out of git.
+- A failed trial, or one with a rejected attempt, leaves its changes and test output in `results/<run>-failures/`, which stays out of git.
 
 The report answers one question for each agent: **same quality at lower cost?** Both sides did the same tasks, so they are compared task by task. "Same quality" means the 95% range of the difference stays above −10 points. That margin was set before any run. With fewer than 10 tasks it never says yes or no.
 

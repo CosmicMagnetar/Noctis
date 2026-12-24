@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { benchConfigs, benchCommand, benchReport, buildsDir, taskSet, costVerdict, freeModels, heldOutPasses, loadTasks, managerLimit, openSetup, runBench, summarize, tasksDir, type BenchConfig, type BenchResult, type BenchTask, type Trial } from '../src/core/bench.js';
 
@@ -287,4 +287,87 @@ test('a failed trial leaves its changes and the test output beside the report, a
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
+});
+
+const RIGHT = 'export const add = (a, b) => a + b;\n';
+const OVERFIT = 'export const add = (a, b) => (a === 2 && b === 3 ? 5 : 0);\n';
+
+/** One real Noctis trial: the agent's first try writes `first`, later ones the right answer, and the reviewer rejects the first try. */
+async function rejectedOnce(first: string, retries: number) {
+  const f = fixture();
+  const bin = join(f.root, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'claude'), `#!/usr/bin/env node
+const fs = require('node:fs');
+const a = process.argv.slice(2);
+if (a.includes('--version')) { console.log('9.9.9'); process.exit(0); }
+if (a.includes('--help')) { console.log('--effort'); process.exit(0); }
+if (a[0] === 'auth') { console.log('{"loggedIn":true}'); process.exit(0); }
+const again = ${JSON.stringify(join(f.root, 'again'))};
+fs.writeFileSync('add.js', fs.existsSync(again) ? ${JSON.stringify(`// second try\n${RIGHT}`)} : ${JSON.stringify(first)});
+fs.writeFileSync(again, '');
+console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'Done.', total_cost_usd: 0.1, usage: { input_tokens: 10, output_tokens: 5 } }));
+`);
+  chmodSync(join(bin, 'claude'), 0o755);
+  const old = { PATH: process.env.PATH, KAIZEN_HOME: process.env.KAIZEN_HOME, NODE_TEST_CONTEXT: process.env.NODE_TEST_CONTEXT };
+  process.env.PATH = [bin, dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter);
+  process.env.KAIZEN_HOME = join(f.root, 'home');
+  delete process.env.NODE_TEST_CONTEXT;
+  let asked = 0;
+  const met = Array.from({ length: 10 }, () => ({ met: true }));
+  let evidence = '';
+  try {
+    const r = await runBench({
+      tasks: await loadTasks(f.tasksDir), configs: [two[1]!], k: 1, retries, dryRun: false, available: new Set(['claude'] as const),
+      brain: {
+        id: 'stub', label: 'Stub reviewer',
+        ask: async () => {
+          asked++;
+          if (asked === 1) return JSON.stringify({ passed: false, reason: 'Negative numbers look wrong.', checks: met });
+          if (asked === 2 && retries) throw new Error('no new plan'); // the part then runs again as it is
+          return JSON.stringify({ passed: true, reason: 'Good.', checks: met });
+        },
+      },
+      keepEvidence: async (_, text) => { evidence = text; return 'kept.txt'; },
+    });
+    return { result: r, trial: r.trials[0]!, evidence };
+  } finally {
+    for (const [k, v] of Object.entries(old)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    rmSync(f.root, { recursive: true, force: true });
+  }
+}
+
+test('a rejected attempt is graded with the hidden tests: the review caught a real bug', async () => {
+  const { trial, evidence } = await rejectedOnce(OVERFIT, 1);
+  assert.equal(trial.passed, true, trial.note);
+  assert.equal(trial.runs, 2);
+  assert.deepEqual(trial.rejected, [{ by: 'Stub reviewer', reason: 'Negative numbers look wrong.', heldOut: false }]);
+  assert.equal(trial.evidence, 'kept.txt', 'kept although the trial passed in the end');
+  assert.match(evidence, /Negative numbers look wrong/);
+  assert.match(evidence, /a === 2 && b === 3/, 'the rejected change itself, not the one that replaced it');
+  assert.match(evidence, /adds negatives/, 'what the hidden tests said about it');
+});
+
+test('a rejected attempt is graded with the hidden tests: good work was turned down', async () => {
+  const { trial } = await rejectedOnce(RIGHT, 1);
+  assert.equal(trial.passed, true, trial.note);
+  assert.equal(trial.rejected?.[0]?.heldOut, true);
+});
+
+test('a rejected attempt with no retry left is graded too, and the trial still counts as failed', async () => {
+  const { trial } = await rejectedOnce(RIGHT, 0);
+  assert.equal(trial.passed, false);
+  assert.equal(trial.rejected?.[0]?.heldOut, true);
+});
+
+test('report: how many rejected attempts had a bug the hidden tests can see', () => {
+  const no = (heldOut?: boolean) => ({ by: 'Opus', reason: 'Wrong | order', ...(heldOut === undefined ? {} : { heldOut }) });
+  const md = benchReport(results((i, k) => (k > 1 ? {} : i === 0 ? { rejected: [no(false), no(true)] } : i === 1 ? { rejected: [no(true)] } : i === 2 ? { rejected: [no()] } : {}), () => ({})));
+  assert.match(md, /## Were the rejections right\?/);
+  assert.match(md, /Reviews rejected 4 attempts that had passed their own tests: 1 failed the hidden tests, 2 passed them, 1 could not be graded\./);
+  assert.match(md, /\| t0 \| 1 \| Opus \| failed \| Wrong \\\| order \|/);
+  assert.doesNotMatch(benchReport(results(() => ({}), () => ({}))), /Were the rejections right/);
 });
