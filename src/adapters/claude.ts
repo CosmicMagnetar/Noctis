@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { planEnv } from '../core/claude-login.js';
+import { cleanArgs, planEnv } from '../core/claude-login.js';
 import { capture, streamLines } from '../core/exec.js';
 import type { KaizenEvent } from '../core/types.js';
 import { detectLimit } from '../core/limits.js';
@@ -218,7 +218,7 @@ export const claudeAdapter: Adapter = {
     } : undefined;
     let exitCode: number | null;
     try {
-      exitCode = await streamLines(this.bin, buildClaudeArgs(opts, flags, approvalEnv), {
+      exitCode = await streamLines(this.bin, [...buildClaudeArgs(opts, flags, approvalEnv), ...cleanArgs(flags)], {
         cwd: opts.cwd,
         signal: opts.signal,
         onLine: (line) => {

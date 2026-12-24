@@ -5,8 +5,11 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { claudeAdapter } from '../src/adapters/claude.js';
+import type { RunOptions } from '../src/adapters/types.js';
 import { reviewCode } from '../src/core/check.js';
 import { claudeBackend, codexBackend, signsInHere, inFolder, metered, ollamaBackend, opencodeBackend, type Backend } from '../src/core/chat.js';
+import { cleanArgs } from '../src/core/claude-login.js';
 import { openAiBackend } from '../src/core/manager.js';
 import { planReport, type PlanRecord } from '../src/core/orchestrate.js';
 import type { Usage } from '../src/core/types.js';
@@ -69,6 +72,35 @@ test('report: says when part of the work had no price, instead of showing it as 
   const plan = { id: 'p', request: '', text: '', startedAt: '', status: 'done', subtasks: [], usage: { costUsd: 0.5, inputTokens: 100, outputTokens: 0 }, unpriced: true } as PlanRecord;
   assert.match(planReport(plan), /Spent \$0\.50 · 100 tokens\. Some of this work reported no price, so the dollar total leaves it out\./);
   assert.match(planReport({ ...plan, usage: { costUsd: 0, inputTokens: 100 } }), /Spent 100 tokens\. No price was reported\./);
+});
+
+test('during a benchmark, a Claude run and Kai\'s own calls leave the person\'s setup out', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'kz-clean-'));
+  const bin = join(dir, 'claude');
+  writeFileSync(bin, `#!/usr/bin/env node
+if (process.argv[2] === '--help') console.log('--setting-sources --strict-mcp-config');
+else {
+  require('node:fs').writeFileSync(${JSON.stringify(join(dir, 'seen'))}, JSON.stringify(process.argv.slice(2)));
+  console.log(JSON.stringify({ type: 'result', result: 'ok' }));
+}
+`);
+  chmodSync(bin, 0o755);
+  const flags = new Set(['--setting-sources', '--strict-mcp-config']);
+  const setup = (args: string[]) => args.filter((a) => a === '--setting-sources' || a === 'project,local' || a === '--strict-mcp-config');
+  const seen = () => setup(JSON.parse(readFileSync(join(dir, 'seen'), 'utf8')) as string[]);
+  const kai = () => claudeBackend(bin, flags, 'top').ask('hi', { system: 's', tier: 'top' });
+  const worker = () => claudeAdapter.run!.call({ ...claudeAdapter, bin }, { prompt: 'hi', cwd: dir, profile: { harness: 'claude' }, onEvent: () => undefined } as unknown as RunOptions);
+  const before = process.env.KAIZEN_BENCH_CLEAN;
+  t.after(() => { if (before === undefined) delete process.env.KAIZEN_BENCH_CLEAN; else process.env.KAIZEN_BENCH_CLEAN = before; });
+  delete process.env.KAIZEN_BENCH_CLEAN;
+  await worker();
+  assert.deepEqual(seen(), [], 'normal work keeps the person\'s setup');
+  process.env.KAIZEN_BENCH_CLEAN = '1';
+  for (const call of [kai, worker]) {
+    await call();
+    assert.deepEqual(seen(), ['--setting-sources', 'project,local', '--strict-mcp-config']);
+  }
+  assert.throws(() => cleanArgs(new Set()), /Update it/, 'an old Claude Code must not run a benchmark with the setup on');
 });
 
 test('a review after passing tests thinks less and carries none of the person\'s hooks or project notes', async () => {

@@ -39,7 +39,7 @@ The suite has 56 tasks, 20 of them in the **core set** and 10 in the **hard set*
 
 ## The hard set
 
-Sonnet alone passed all 20 core tasks, so that set cannot show whether Noctis adds quality. `tasks/hard.json` names 10 tasks made to find where a cheaper model stops being enough: 8 implement, 2 debug. **How hard they are has not been measured yet.** The list was fixed before any run; the core set's rule about not changing it applies here too.
+Sonnet alone passed all 20 core tasks, so that set may not show whether Noctis adds quality. (That run needs repeating: see the note at the top of its report.) `tasks/hard.json` names 10 tasks made to find where a cheaper model stops being enough: 8 implement, 2 debug. **How hard they are has not been measured yet.** The list was fixed before any run; the core set's rule about not changing it applies here too.
 
 | Task | What makes it hard |
 |---|---|
@@ -70,6 +70,7 @@ noctis bench --resume bench/results/<run>.json  # after a usage limit, a cap or 
 ```
 
 - Every finished trial is saved. `--resume` runs only what is missing, on the same Noctis version.
+- Claude Code runs without your own hooks, `CLAUDE.md`, plugins and MCP servers. Other agents still load theirs, so switch off any memory plugin there first. Runs saved before 2026-12-24 did load them, and `--resume` refuses those.
 - `--max-usd` counts only what agents report. Codex reports no price, so it does not count towards the cap, and any cost comparison that includes it reads "unknown".
 - A failed trial leaves its changes and test output in `results/<run>-failures/`, which stays out of git.
 

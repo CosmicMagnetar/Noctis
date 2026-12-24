@@ -90,6 +90,8 @@ export interface BenchResult {
   version?: string;
   suite?: 'tasks' | 'builds';
   open?: { coder: string; manager: string };
+  /** Claude Code ran without the person's own hooks, notes and plugins. Missing on runs before 2026-12-24, where a memory hook could pass answers on. */
+  clean?: true;
   startedAt: string;
   endedAt: string;
   dryRun: boolean;
@@ -228,7 +230,7 @@ export interface BenchOptions {
   maxUsd?: number;
   /** Keeps what a failed trial changed and what the tests said; returns the file's name. */
   keepEvidence?: (t: Pick<Trial, 'task' | 'config' | 'trial'>, text: string) => Promise<string>;
-  about?: Pick<BenchResult, 'version' | 'suite' | 'open'>;
+  about?: Pick<BenchResult, 'version' | 'suite' | 'open' | 'clean'>;
   signal?: AbortSignal;
   /** Replaces the real trial (tests). */
   runTrial?: (task: BenchTask, cfg: BenchConfig, trial: number, o: BenchOptions) => Promise<Trial>;
@@ -563,6 +565,18 @@ export async function saveReport(r: BenchResult, dir = resultsDir()): Promise<st
   return `${base}.md`;
 }
 
+/** Run `fn` with the person's own Claude Code setup left out of every run (see `cleanArgs`). */
+async function withoutOwnSetup<T>(fn: () => Promise<T>): Promise<T> {
+  const before = process.env.KAIZEN_BENCH_CLEAN;
+  process.env.KAIZEN_BENCH_CLEAN = '1';
+  try {
+    return await fn();
+  } finally {
+    if (before === undefined) delete process.env.KAIZEN_BENCH_CLEAN;
+    else process.env.KAIZEN_BENCH_CLEAN = before;
+  }
+}
+
 /** Run `fn` with only the stand-in agents on PATH and a scratch KAIZEN_HOME, so nothing real is spent or recorded. */
 export async function withStandIns<T>(fn: () => Promise<T>): Promise<T> {
   const old = { PATH: process.env.PATH, KAIZEN_HOME: process.env.KAIZEN_HOME, NODE_TEST_CONTEXT: process.env.NODE_TEST_CONTEXT, KAIZEN_DESKTOP_AGENTS: process.env.KAIZEN_DESKTOP_AGENTS };
@@ -656,6 +670,7 @@ export async function benchCommand(c: BenchCommand = {}): Promise<string | undef
   const old = c.resume ? (JSON.parse(await readFile(c.resume.replace(/\.md$/, '.json'), 'utf8')) as BenchResult) : undefined;
   if (old) {
     if (old.version !== version) throw new Error(`That run used Noctis ${old.version ?? '(unknown)'}, and this is ${version}. Mixing versions would spoil the comparison: start a new run.`);
+    if (!old.clean && !old.dryRun) throw new Error('That run used your own Claude Code setup, whose hooks can show one run the answers of another. Runs now leave it out, so the two cannot be mixed: start a new run.');
     const agents = old.configs.flatMap((x) => (x.harness ? [x.harness] : []));
     c = { ...c, k: old.k, retries: old.retries, tasks: old.tasks, suite: old.suite, open: old.open, dryRun: old.dryRun, agents, outDir: c.outDir ?? dirname(resolve(c.resume!)) };
   }
@@ -694,7 +709,7 @@ export async function benchCommand(c: BenchCommand = {}): Promise<string | undef
     const dir = c.outDir ?? resultsDir();
     const startedAt = old?.startedAt ?? new Date().toISOString();
     const result = await runBench({
-      about: { version, suite, ...(c.open ? { open: c.open } : {}) },
+      about: { version, suite, clean: true, ...(c.open ? { open: c.open } : {}) },
       earlier: { startedAt, trials: old?.trials ?? [] },
       ...(c.maxUsd !== undefined ? { maxUsd: c.maxUsd } : {}),
       save: (r) => saveReport(r, dir),
@@ -710,7 +725,7 @@ export async function benchCommand(c: BenchCommand = {}): Promise<string | undef
     });
     return result;
   };
-  const result = c.dryRun ? await withStandIns(go) : await go();
+  const result = c.dryRun ? await withStandIns(go) : await withoutOwnSetup(go);
   if (!result) return undefined;
   if (result.stopped?.budget) log(`Stopped early: the spending cap was reached (${result.stopped.reason}).`);
   else if (result.stopped) log(`Stopped early: a usage limit ran out (${result.stopped.reason}).${result.stopped.resetsAt ? ` Resets ${new Date(result.stopped.resetsAt).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : ''}`);

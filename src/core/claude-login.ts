@@ -29,6 +29,17 @@ export async function planEnv(bin: string, env: NodeJS.ProcessEnv = process.env,
   return plan ? without : {};
 }
 
+/**
+ * Flags that leave the person's own Claude Code setup out (hooks, CLAUDE.md, plugins, MCP servers), on while
+ * a benchmark runs: a memory hook there gave each run the answers of the runs before it. Not --safe-mode,
+ * which also drops the MCP servers Noctis passes itself.
+ */
+export function cleanArgs(flags: Set<string>, env: NodeJS.ProcessEnv = process.env): string[] {
+  if (env.KAIZEN_BENCH_CLEAN !== '1') return [];
+  if (!flags.has('--setting-sources') || !flags.has('--strict-mcp-config')) throw new Error('This Claude Code cannot leave your own setup out of a benchmark. Update it: claude update');
+  return ['--setting-sources', 'project,local', '--strict-mcp-config'];
+}
+
 /** Claude Code sets ANTHROPIC_BASE_URL to Anthropic's own address for programs it starts; that is no other server. */
 function otherServer(url: string | undefined): boolean {
   return Boolean(url) && !/^https:\/\/api\.anthropic\.com(\/|$)/.test(url!);

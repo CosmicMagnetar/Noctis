@@ -264,6 +264,13 @@ test('core and hard: fixed sets of tasks that all exist and share none', async (
   assert.equal((await loadTasks(tasksDir(), core)).length, 20);
 });
 
+test('a run made with the person\'s own Claude Code setup cannot be carried on', async () => {
+  const json = join(mkdtempSync(join(tmpdir(), 'kz-bench-old-')), 'old.json');
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+  writeFileSync(json, JSON.stringify({ version, dryRun: false, configs: [], tasks: [], trials: [] }));
+  await assert.rejects(benchCommand({ resume: json, yes: true, log: () => undefined }), /start a new run/);
+});
+
 test('a failed trial leaves its changes and the test output beside the report, and the run can be resumed', async () => {
   const outDir = mkdtempSync(join(tmpdir(), 'kz-bench-out-'));
   try {
