@@ -90,7 +90,7 @@ export interface Trial {
 export interface RejectedAttempt {
   by?: string;
   reason: string;
-  /** The held-out tests' verdict: false means the review caught a real bug. Absent when it could not be graded. */
+  /** The held-out tests' verdict: false means the attempt really had a bug. Absent when it was not graded. */
   heldOut?: boolean;
 }
 
@@ -276,15 +276,16 @@ async function failure(repo: string, branch: string | undefined, said: { summary
 
 /**
  * Grade what the review turned down, so a run shows whether rejections catch real bugs or only cost a
- * retry. Best effort: when it cannot be graded, the trial itself still counts.
+ * retry. Only attempts at the whole task are graded: a part Kai added does a piece of it, so it would
+ * fail the hidden tests however good it is. Best effort: the trial still counts when grading fails.
  */
-async function gradeRejected(repo: string, attempts: Attempt[], task: BenchTask): Promise<{ rejected: RejectedAttempt[]; text: string }> {
+async function gradeRejected(repo: string, attempts: (Attempt & { whole: boolean })[], task: BenchTask): Promise<{ rejected: RejectedAttempt[]; text: string }> {
   const rejected: RejectedAttempt[] = [];
   const text: string[] = [];
-  for (const { rejected: no } of attempts) {
+  for (const { rejected: no, whole } of attempts) {
     if (!no) continue;
     let hidden = '';
-    const held = task.heldOut ? await heldOutPasses(repo, no.commit, task, (x) => { hidden = x; }).catch(() => undefined) : undefined;
+    const held = whole && task.heldOut ? await heldOutPasses(repo, no.commit, task, (x) => { hidden = x; }).catch(() => undefined) : undefined;
     rejected.push({ ...(no.by ? { by: no.by } : {}), reason: no.reason, ...(held !== undefined ? { heldOut: held } : {}) });
     const verdict = held === undefined ? 'not graded' : held ? 'passes the hidden tests' : 'fails the hidden tests';
     text.push(`#### Rejected attempt ${rejected.length}: ${verdict} ####\n\n${await failure(repo, no.commit, { summary: `Review: ${no.reason}`, hidden })}`);
@@ -336,7 +337,7 @@ async function oneTrial(task: BenchTask, cfg: BenchConfig, trial: number, o: Ben
       ...(plan.unpriced ? { unpriced: true as const } : {}), ...(plan.managerUsage?.costUsd !== undefined ? { managerCostUsd: plan.managerUsage.costUsd } : {}),
       ...(part?.status !== 'passed' ? { note: part?.note?.slice(0, 120) ?? part?.status } : held === false ? { note: HELD_OUT_FAILED } : {}),
     }, part?.branch, { summary: [part?.summary, part?.check?.reason && `Review: ${part.check.reason}`].filter(Boolean).join('\n'), visible: part?.note });
-    const { rejected, text } = await gradeRejected(repo, plan.subtasks.flatMap((s) => s.attempts ?? []), task);
+    const { rejected, text } = await gradeRejected(repo, plan.subtasks.flatMap((s) => (s.attempts ?? []).map((x) => ({ ...x, whole: s === part }))), task);
     if (!rejected.length) return result;
     const kept = o.keepEvidence && await o.keepEvidence(base, [final, text].filter(Boolean).join('\n'));
     return { ...result, rejected, ...(kept ? { evidence: kept } : {}) };
@@ -582,8 +583,8 @@ export function benchReport(r: BenchResult): string {
     const count = (v: boolean | undefined) => turned.filter((x) => x.heldOut === v).length;
     const cell = (x: string) => x.replace(/\s+/g, ' ').replace(/\|/g, '\\|');
     L.push('', '## Were the rejections right?', '',
-      `Reviews rejected ${turned.length} attempt${turned.length === 1 ? '' : 's'} that had passed ${turned.length === 1 ? 'its' : 'their'} own tests: ${count(false)} failed the hidden tests, ${count(true)} passed them${count(undefined) ? `, ${count(undefined)} could not be graded` : ''}.`,
-      'Failing them means the review caught a real bug. Passing them does not prove the review wrong: the defect it named may be one the hidden tests do not look for.',
+      `Reviews rejected ${turned.length} attempt${turned.length === 1 ? '' : 's'} that had passed ${turned.length === 1 ? 'its' : 'their'} own tests: ${count(false)} failed the hidden tests, ${count(true)} passed them${count(undefined) ? `, ${count(undefined)} ${count(undefined) === 1 ? 'was' : 'were'} not graded` : ''}.`,
+      'Failing them means the attempt really had a bug, though not always the one the review named. Passing them does not prove the review wrong: the defect it named may be one the hidden tests do not look for. Parts Kai added to help are not graded, because they do only a piece of the task.',
       '', '| Task | Rerun | Reviewer | Hidden tests | What the review said |', '|---|---|---|---|---|',
       ...turned.map((x) => `| ${x.task} | ${x.trial} | ${cell(x.by ?? 'unknown')} | ${x.heldOut === undefined ? 'not graded' : x.heldOut ? 'passed' : 'failed'} | ${cell(x.reason)} |`));
   }

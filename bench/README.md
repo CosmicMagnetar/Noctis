@@ -24,7 +24,7 @@ A trial passes only if it passes twice:
 
 The report counts "false passes caught": runs whose own verify said pass and the hidden grading did not. That number is the point of Noctis's verify and reviewer, so it is reported for every configuration alike.
 
-An attempt that Noctis's reviewer rejected gets the same hidden grading, although a retry replaced it. "Were the rejections right?" in the report lists each one: failing the hidden tests means the review caught a real bug. Passing them is only a hint that the review was wrong, because the defect it named may be one those tests do not look for.
+An attempt that Noctis's reviewer rejected gets the same hidden grading, although a retry replaced it. "Were the rejections right?" in the report lists each one: failing the hidden tests means the attempt really had a bug, though not always the one the review named. Passing them is only a hint that the review was wrong, because the defect it named may be one those tests do not look for. Parts Kai added to help are listed but not graded, because they do only a piece of the task.
 
 Held-out tests check only what the prompt asks for (edge cases it states, inputs it implies), never a behaviour the prompt leaves open.
 
