@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { codeReviewPrompt } from '../src/core/check.js';
+import { codeReviewPrompt, reviewCode } from '../src/core/check.js';
 import { quote, runSpecTests, specRunner, writeSpecTests } from '../src/core/spec-tests.js';
 
 /** Tests written from the request by a model that never saw the solution. */
@@ -56,4 +56,28 @@ test('no usable answer means no extra check, never a held-up part', async () => 
   const dir = repo();
   const say = (text: string) => ({ id: 'w', label: 'w', ask: async () => { if (!text) throw new Error('down'); return text; } });
   for (const text of ['NONE', '```js\nconst x = 1;\n```', '']) assert.equal(await writeSpecTests(say(text), { repo: dir, ref: 'HEAD', task: 'half.js' }), undefined);
+});
+
+const fileDiff = (name: string, lines: number) => `diff --git a/${name} b/${name}\n--- a/${name}\n+++ b/${name}\n@@ -1 +1,${lines} @@\n${`+// ${name} line\n`.repeat(lines)}`;
+
+test('the reviewer sees a change of ordinary size in full', async () => {
+  // The benchmark's sheet-recalc: 17,498 characters, cut before the file the task was about.
+  const diff = fileDiff('evaluate.js', 900) + fileDiff('sheet.js', 40);
+  assert.ok(diff.length > 17_498);
+  let seen = '';
+  await reviewCode({ id: 'j', label: 'j', ask: async (p) => { seen = p; return '{}'; } }, { task: 't', diff, tested: true });
+  assert.ok(seen.includes(diff));
+  assert.doesNotMatch(seen, /not shown/);
+});
+
+test('a change too big to show loses the ends of its biggest files, never a whole file', () => {
+  const small = fileDiff('sheet.js', 10);
+  const diff = fileDiff('a-big.js', 2000) + fileDiff('b-big.js', 2000) + small;
+  const prompt = (tested: boolean) => codeReviewPrompt('t', ['c'], '', diff, false, 10_000, undefined, tested);
+  for (const name of ['a-big.js', 'b-big.js']) assert.match(prompt(true), new RegExp(`diff --git a/${name}`));
+  assert.ok(prompt(true).includes(small), 'the small file is whole');
+  assert.equal(prompt(true).match(/characters of this file's diff are not shown/g)?.length, 2);
+  assert.ok(prompt(true).length < 11_500);
+  assert.match(prompt(true), /not a reason to fail/);
+  assert.doesNotMatch(prompt(false), /not a reason to fail/, 'without tests the review is the only check, so it stays strict');
 });

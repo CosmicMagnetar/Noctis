@@ -16,6 +16,7 @@ paths: src/core/check.ts, src/core/orchestrate.ts, src/core/climb.ts
 ## Traps
 
 - **Show the reviewer everything the part changed.** A retry starts from the earlier attempt's branch, so compare with `baseSha`, where the part began. Compared with the latest attempt only, finished work failed because the reviewer saw a six-line note.
+- **A long diff must not hide a file.** The first 14,000 characters used to be all the reviewer got, so it failed good work because the main file came later. `fitDiff` in `src/core/check.ts` shows up to 60,000, then cuts only the biggest files. After passing tests, a part that is not shown is no reason to fail.
 - **A retry that changes nothing still needs a review.** It may have found the earlier work complete, so a word like "refused" in its summary must not fail it (`continues` in `src/core/run.ts`). A first try that changed nothing and says it could not is still a failure, and so is a second try with no reviewer behind it when the tests never failed.
 - **A reviewer that could not run is not a "no"** for code whose tests passed. For a task without tests, it is.
 - **An unmet check fails the part** even when the reviewer says "passed", except for checks that start with `Extra: `.
