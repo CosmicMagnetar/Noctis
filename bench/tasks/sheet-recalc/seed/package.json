@@ -1,0 +1,1 @@
+{ "name": "bench-sheet-recalc", "type": "module", "scripts": { "test": "node --test" } }

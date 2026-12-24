@@ -90,6 +90,8 @@ export interface BenchResult {
   version?: string;
   suite?: 'tasks' | 'builds';
   open?: { coder: string; manager: string };
+  /** Claude Code ran without the person's own hooks, notes and plugins. Missing on runs before 2026-12-24, where a memory hook could pass answers on. */
+  clean?: true;
   startedAt: string;
   endedAt: string;
   dryRun: boolean;
@@ -137,9 +139,12 @@ export async function loadTasks(dir = tasksDir(), only?: string[]): Promise<Benc
   return out;
 }
 
-/** The fixed 20 tasks for results worth quoting (bench/tasks/core.json): chosen before any run, so nobody can pick the ones that flatter Noctis. */
-export async function coreTasks(): Promise<string[]> {
-  return JSON.parse(await readFile(join(tasksDir(), 'core.json'), 'utf8')) as string[];
+/**
+ * A fixed list of tasks for results worth quoting (bench/tasks/<set>.json): chosen before any run, so nobody can
+ * pick the ones that flatter Noctis. `core` has 20 everyday ones, `hard` 10 that need careful reasoning.
+ */
+export async function taskSet(set: 'core' | 'hard'): Promise<string[]> {
+  return JSON.parse(await readFile(join(tasksDir(), `${set}.json`), 'utf8')) as string[];
 }
 
 /** Each installed agent alone (Claude pinned to Opus, or mechanical tasks would go to Haiku and the row would mix models; and also on the cheaper model Noctis starts with, or starting cheap would look like Noctis's doing), then Noctis's manager with the rule router and with the learning router. */
@@ -225,7 +230,7 @@ export interface BenchOptions {
   maxUsd?: number;
   /** Keeps what a failed trial changed and what the tests said; returns the file's name. */
   keepEvidence?: (t: Pick<Trial, 'task' | 'config' | 'trial'>, text: string) => Promise<string>;
-  about?: Pick<BenchResult, 'version' | 'suite' | 'open'>;
+  about?: Pick<BenchResult, 'version' | 'suite' | 'open' | 'clean'>;
   signal?: AbortSignal;
   /** Replaces the real trial (tests). */
   runTrial?: (task: BenchTask, cfg: BenchConfig, trial: number, o: BenchOptions) => Promise<Trial>;
@@ -560,6 +565,18 @@ export async function saveReport(r: BenchResult, dir = resultsDir()): Promise<st
   return `${base}.md`;
 }
 
+/** Run `fn` with the person's own Claude Code setup left out of every run (see `cleanArgs`). */
+async function withoutOwnSetup<T>(fn: () => Promise<T>): Promise<T> {
+  const before = process.env.KAIZEN_BENCH_CLEAN;
+  process.env.KAIZEN_BENCH_CLEAN = '1';
+  try {
+    return await fn();
+  } finally {
+    if (before === undefined) delete process.env.KAIZEN_BENCH_CLEAN;
+    else process.env.KAIZEN_BENCH_CLEAN = before;
+  }
+}
+
 /** Run `fn` with only the stand-in agents on PATH and a scratch KAIZEN_HOME, so nothing real is spent or recorded. */
 export async function withStandIns<T>(fn: () => Promise<T>): Promise<T> {
   const old = { PATH: process.env.PATH, KAIZEN_HOME: process.env.KAIZEN_HOME, NODE_TEST_CONTEXT: process.env.NODE_TEST_CONTEXT, KAIZEN_DESKTOP_AGENTS: process.env.KAIZEN_DESKTOP_AGENTS };
@@ -588,7 +605,7 @@ export interface BenchCommand {
   /** Only these agents: their solo runs, and the only agents Noctis may route to. */
   agents?: string[];
   /** "tasks" (default): focused fixes and functions. "builds": small products from a brief. */
-  suite?: 'tasks' | 'builds' | 'core';
+  suite?: 'tasks' | 'builds' | 'core' | 'hard';
   /** The .json of a stopped run: run only what is missing, with the same tasks, agents and reruns. */
   resume?: string;
   /** Stop once this much is spent, as far as agents report prices. */
@@ -653,13 +670,14 @@ export async function benchCommand(c: BenchCommand = {}): Promise<string | undef
   const old = c.resume ? (JSON.parse(await readFile(c.resume.replace(/\.md$/, '.json'), 'utf8')) as BenchResult) : undefined;
   if (old) {
     if (old.version !== version) throw new Error(`That run used Noctis ${old.version ?? '(unknown)'}, and this is ${version}. Mixing versions would spoil the comparison: start a new run.`);
+    if (!old.clean && !old.dryRun) throw new Error('That run used your own Claude Code setup, whose hooks can show one run the answers of another. Runs now leave it out, so the two cannot be mixed: start a new run.');
     const agents = old.configs.flatMap((x) => (x.harness ? [x.harness] : []));
     c = { ...c, k: old.k, retries: old.retries, tasks: old.tasks, suite: old.suite, open: old.open, dryRun: old.dryRun, agents, outDir: c.outDir ?? dirname(resolve(c.resume!)) };
   }
   const k = Math.max(1, Math.min(c.k ?? 3, 20));
   const retries = Math.max(0, Math.min(c.retries ?? 2, 5));
   const suite = c.suite === 'builds' ? 'builds' : 'tasks';
-  const tasks = await loadTasks(suite === 'builds' ? buildsDir() : tasksDir(), c.tasks ?? (c.suite === 'core' ? await coreTasks() : undefined));
+  const tasks = await loadTasks(suite === 'builds' ? buildsDir() : tasksDir(), c.tasks ?? (c.suite === 'core' || c.suite === 'hard' ? await taskSet(c.suite) : undefined));
   const open = c.open ? openSetup(c.open) : undefined;
   if (open) c = { ...c, agents: ['opencode'] };
   // The learner is read from the person's own history before any stand-in setup, read only.
@@ -691,7 +709,7 @@ export async function benchCommand(c: BenchCommand = {}): Promise<string | undef
     const dir = c.outDir ?? resultsDir();
     const startedAt = old?.startedAt ?? new Date().toISOString();
     const result = await runBench({
-      about: { version, suite, ...(c.open ? { open: c.open } : {}) },
+      about: { version, suite, clean: true, ...(c.open ? { open: c.open } : {}) },
       earlier: { startedAt, trials: old?.trials ?? [] },
       ...(c.maxUsd !== undefined ? { maxUsd: c.maxUsd } : {}),
       save: (r) => saveReport(r, dir),
@@ -707,7 +725,7 @@ export async function benchCommand(c: BenchCommand = {}): Promise<string | undef
     });
     return result;
   };
-  const result = c.dryRun ? await withStandIns(go) : await go();
+  const result = c.dryRun ? await withStandIns(go) : await withoutOwnSetup(go);
   if (!result) return undefined;
   if (result.stopped?.budget) log(`Stopped early: the spending cap was reached (${result.stopped.reason}).`);
   else if (result.stopped) log(`Stopped early: a usage limit ran out (${result.stopped.reason}).${result.stopped.resetsAt ? ` Resets ${new Date(result.stopped.resetsAt).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : ''}`);

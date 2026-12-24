@@ -1,0 +1,1 @@
+{"kind": "implement", "prompt": "Finish Sheet in sheet.js; SPEC.md says what it must do, in full. Split it into more files if you like. Do not change the tests.", "verify": "node --test"}

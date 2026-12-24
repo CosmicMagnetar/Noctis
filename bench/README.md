@@ -28,7 +28,7 @@ Held-out tests check only what the prompt asks for (edge cases it states, inputs
 
 ## The tasks
 
-The suite has 46 tasks, 20 of them in the **core set**:
+The suite has 56 tasks, 20 of them in the **core set** and 10 in the **hard set**:
 
 - **debug:** a failing function with a stated bug.
 - **implement:** a function or class from a spec.
@@ -36,6 +36,29 @@ The suite has 46 tasks, 20 of them in the **core set**:
 - **Multi-file features:** `todo-priority`, `config-env`, `migration-email`, `cart-pricing`.
 - **Hard, across files:** `async-store`, `http-router`, `import-contacts`, `invoice-rounding`, `job-queue`, `stale-cache`. Long specs with many edge cases. The visible tests cover a few; the hidden ones cover the rest.
 - **Longer tasks:** `cart-pricing`, `line-diff`, `semver-compare`. These are the ones most likely to fail a first try.
+
+## The hard set
+
+Sonnet alone passed all 20 core tasks, so that set may not show whether Noctis adds quality. (That run needs repeating: see the note at the top of its report.) `tasks/hard.json` names 10 tasks made to find where a cheaper model stops being enough: 8 implement, 2 debug. In the first clean run (one run per task, `results/2026-12-24T07-03-56.md`) Sonnet alone, Opus alone and Noctis all passed all 10, so this set is **still too easy to show a difference in quality**. Sonnet alone cost the least and Noctis the most. The list was fixed before any run; the core set's rule about not changing it applies here too.
+
+| Task | What makes it hard |
+|---|---|
+| `crash-store` | power cuts at every disk operation; no finished write may be lost |
+| `offline-sync` | several bugs that hide each other, lost answers, repeated messages |
+| `txn-store` | conflicts on missing keys and ranges, and dropping old versions |
+| `live-doc` | several people typing at once, with undo, over slow connections |
+| `build-graph` | the least possible work, with circles and overlapping builds |
+| `linear-regex` | JavaScript's exact matches without backtracking |
+| `shift-roster` | needs an exact algorithm; a greedy one is close but wrong |
+| `sheet-recalc` | a long spec with many rules that meet each other |
+| `json-stream` | any cut between bytes, exact error positions, deep nesting |
+| `recurring-events` | clock changes, moved dates, months without that day |
+
+Most hidden tests compare thousands of random cases with a simple model of the right answer, so code that only looks right fails.
+
+```sh
+noctis bench --suite hard --k 1 --agents claude --max-usd 15   # asks first
+```
 
 ## The core set
 
@@ -47,6 +70,7 @@ noctis bench --resume bench/results/<run>.json  # after a usage limit, a cap or 
 ```
 
 - Every finished trial is saved. `--resume` runs only what is missing, on the same Noctis version.
+- Claude Code runs without your own hooks, `CLAUDE.md`, plugins and MCP servers. Other agents still load theirs, so switch off any memory plugin there first. Runs saved before 2026-12-24 did load them, and `--resume` refuses those.
 - `--max-usd` counts only what agents report. Codex reports no price, so it does not count towards the cap, and any cost comparison that includes it reads "unknown".
 - A failed trial leaves its changes and test output in `results/<run>-failures/`, which stays out of git.
 

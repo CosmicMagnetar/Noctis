@@ -40,6 +40,7 @@ ${DONE_ANSWER}`;
  */
 export const CODE_REVIEW_SYSTEM = `You are a skeptical reviewer from a different company than the AI agent that wrote this change. The repository's tests already passed; your job is to catch what tests miss: parts of the task left out, stubs or TODOs, hard-coded results, tests weakened or deleted to pass, changes outside the task, and anything that contradicts a check.
 You see the task, its "done" checks, the agent's handoff and the diff. Judge the code against the checks only. Do not judge style or ask for extras.
+The diff names every file that changed. A file it does not name was not changed, so a specification or test missing from it is untouched. Not being shown such a file is not a defect.
 ${DONE_ANSWER}`;
 
 export async function workspaceDigest(dir: string | undefined, maxFiles = 12, maxChars = 6000): Promise<string> {
@@ -81,10 +82,30 @@ function specNote({ code, result }: { code: string; result: VerifyResult }): str
   return `\n\nExtra tests, written from the task by someone who never saw this change, FAILED. For each failure decide who is right by the task's own words. If the change breaks what the task says, the matching check is not met: name the requirement and the wrong result. If the test expects something the task does not say, ignore it.\nOutput:\n${result.tail.slice(-3000)}\n\nThe tests:\n${code.slice(0, 8000)}`;
 }
 
-export function codeReviewPrompt(task: string, done: string[] | undefined, summary: string | undefined, diff: string, retried = false, maxDiff = 14_000, spec?: { code: string; result: VerifyResult }): string {
-  const d = diff.length > maxDiff ? `${diff.slice(0, maxDiff)}\n… (diff cut at ${maxDiff} of ${diff.length} characters)` : diff;
+/** The whole diff, or when it is too long, every file with only the biggest ones cut: a reviewer that never sees the main file fails good work. */
+function fitDiff(diff: string, max: number): string {
+  if (diff.length <= max) return diff;
+  const files = diff.split(/^(?=diff --git )/m);
+  // Smallest first, so what a small file leaves over goes to the bigger ones.
+  const share = new Map<number, number>();
+  let left = max;
+  [...files.keys()].sort((a, b) => files[a]!.length - files[b]!.length).forEach((at, i) => {
+    const size = Math.min(files[at]!.length, Math.floor(left / (files.length - i)));
+    share.set(at, size);
+    left -= size;
+  });
+  return files.map((f, i) => {
+    const size = share.get(i)!;
+    return size < f.length ? `${f.slice(0, size)}\n… (${f.length - size} of ${f.length} characters of this file's diff are not shown)\n` : f;
+  }).join('');
+}
+
+/** `tested`: the tests passed, so what the reviewer cannot see is not held against the work. */
+export function codeReviewPrompt(task: string, done: string[] | undefined, summary: string | undefined, diff: string, retried = false, maxDiff = 60_000, spec?: { code: string; result: VerifyResult }, tested = false): string {
+  const d = fitDiff(diff, maxDiff);
+  const cut = tested && diff.length > maxDiff ? '\n\nThis diff was too long to show in full. A part that is not shown is not a reason to fail a check: the tests passed with it in place. Fail a check only for a problem you can point at in what is shown.' : '';
   const attempts = retried ? '\n\nThis part took several attempts. The task above is what the last one was asked; the diff shows the work of all of them together, so grade the whole.' : '';
-  return `Task:\n${task.slice(0, 4000)}${attempts}\n\nDone checks:\n${checklist(done)}\n\nAgent's handoff:\n${summary?.slice(0, 2000) || '(none)'}\n\nDiff:\n${d || '(no changes)'}${spec ? specNote(spec) : ''}`;
+  return `Task:\n${task.slice(0, 4000)}${attempts}\n\nDone checks:\n${checklist(done)}\n\nAgent's handoff:\n${summary?.slice(0, 2000) || '(none)'}\n\nDiff:\n${d || '(no changes)'}${cut}${spec ? specNote(spec) : ''}`;
 }
 
 /**
@@ -126,7 +147,7 @@ export async function reviewTask(judge: Backend, input: { task: string; done?: s
 
 /** `tested`: the repo's tests passed, so this is a second gate and a lighter, cheaper read is enough. */
 export async function reviewCode(judge: Backend, input: { task: string; done?: string[]; summary?: string; diff: string; retried?: boolean; tested?: boolean; spec?: { code: string; result: VerifyResult } }, signal?: AbortSignal): Promise<ReviewResult> {
-  return grade(judge, CODE_REVIEW_SYSTEM, codeReviewPrompt(input.task, input.done, input.summary, input.diff, input.retried, undefined, input.spec), input.done, signal, input.tested);
+  return grade(judge, CODE_REVIEW_SYSTEM, codeReviewPrompt(input.task, input.done, input.summary, input.diff, input.retried, undefined, input.spec, input.tested), input.done, signal, input.tested);
 }
 
 /** Which company made a harness or a manager backend; undefined when it depends on the model (OpenCode, Hermes, local). */

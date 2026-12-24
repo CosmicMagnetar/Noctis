@@ -78,6 +78,25 @@
         "includes": "several attempts"
       },
       "why": "The reviewer is told that the diff covers every attempt"
+    },
+    {
+      "name": "long-diff-names-every-file",
+      "module": "src/core/check.ts",
+      "fn": "codeReviewPrompt",
+      "args": [
+        "t",
+        [
+          "c"
+        ],
+        "",
+        "diff --git a/a-big.js b/a-big.js\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\n+x\ndiff --git a/sheet.js b/sheet.js\n+x\n+x\n+x\n",
+        false,
+        200
+      ],
+      "expected": {
+        "includes": "diff --git a/sheet.js b/sheet.js\n+x\n+x\n+x\n"
+      },
+      "why": "The reviewer once failed good work because the diff was cut before the main file"
     }
   ]
 }

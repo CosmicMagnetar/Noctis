@@ -151,6 +151,15 @@ test('the chat endpoint streams a fast reply and turns change requests into runs
       const run = (await (await post({ message: '/run fix the failing slugify test' })).text()).trim().split('\n').map((l) => JSON.parse(l));
       assert.equal(run[0].type, 'run');
       assert.match(run[0].id, /^\d{8}-\d{6}-[0-9a-f]{4}$/);
+      // The run goes on after the reply. Leaving now takes the stand-in off PATH and starts the real Claude, on the person's plan.
+      const status = async () => ((await (await fetch(`${base}/api/runs`, { headers: { authorization: 'Bearer tok' } })).json()) as { id: string; status: string }[]).find((r) => r.id === run[0].id)?.status;
+      const deadline = Date.now() + 30_000;
+      let now = await status();
+      while ((!now || now === 'running') && Date.now() < deadline) {
+        await new Promise((ok) => setTimeout(ok, 50));
+        now = await status();
+      }
+      assert.ok(now && now !== 'running', `the run ended (${now})`);
       assert.equal((await post({ message: '' })).status, 400);
     } finally {
       server.close();

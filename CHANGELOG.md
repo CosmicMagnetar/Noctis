@@ -16,6 +16,7 @@
 - `"manager": { "specTests": true }`: while an agent codes, a model that never sees its work writes tests from the request, and the reviewer weighs their result. Off by default: it adds about $0.08 to each code part, and in our measurements the reviewer alone caught the same planted bugs.
 
 **Fixed**
+- The reviewer sees changes of up to 60,000 characters in full, not 14,000. In a longer one only the biggest files are cut, and after passing tests a part it was not shown no longer fails the work.
 - A retry that finds the earlier work already complete is judged by the tests and the review. Before, a word like "refused" or "couldn't" in its summary marked finished work as failed.
 
 **Hosting**
@@ -23,6 +24,7 @@
 
 **Benchmark**
 - `noctis bench --suite core`: a fixed set of 20 tasks, with six new, harder ones across several files.
+- `noctis bench --suite hard`: 10 new tasks that need careful reasoning, to find where a cheaper model stops being enough.
 - The report answers "same quality at lower cost?" for each agent, and lists who Noctis gave the work to.
 - Every trial is saved as it finishes, and `--resume` carries on after a usage limit or Ctrl+C. `--max-usd` caps the spending.
 - Claude alone is pinned to Opus. It is also measured alone on Sonnet, so Noctis cannot take credit for simply using a cheaper model.
