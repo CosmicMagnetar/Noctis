@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { compile, defaultHomes, HARNESSES, type ModHarness } from '../mods/compile.js';
+import { CLAUDE_MANIFEST } from '../mods/claude-plugin.js';
 import { loadMod, modRuns } from '../mods/format.js';
 import { installStatusline, planStatusline, removeStatusline } from '../mods/statusline.js';
 import { addMod, installMod, isGitUrl, listMods, modsRoot, removeMod, storedMod } from '../mods/store.js';
@@ -63,7 +64,7 @@ export async function modsCommand(args: string[], flags: ModsFlags): Promise<num
     case 'build': {
       // Compile without installing: a folder per harness to read, or to pass to claude --plugin-dir.
       if (!target) throw new Error('Usage: noctis mods build <dir|name> [--to …]');
-      const mod = existsSync(join(target, 'kaizen-mod.json')) ? await loadMod(resolve(target)) : (await storedMod(target)).mod;
+      const mod = existsSync(join(target, 'kaizen-mod.json')) || existsSync(join(target, CLAUDE_MANIFEST)) ? await loadMod(resolve(target)) : (await storedMod(target)).mod;
       for (const h of parseTo(flags.to)) {
         const out = resolve('dist-mods', mod.manifest.name, h);
         const r = await compile(mod, out, h);

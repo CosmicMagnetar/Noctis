@@ -7,7 +7,7 @@ import { body, type HookEvent, type Mod, type ModHook } from './format.js';
 /**
  * Compilers from one Noctis mod to each harness's native layout. Each produces only what that
  * harness supports and lists the rest as gaps, so nothing is silently dropped. Checked against
- * Claude Code 2.1.332, Codex CLI 0.169.0 and OpenCode 1.18.11 (November 2026).
+ * Claude Code 2.1.357, Codex CLI 0.169.0 (layout only), OpenCode 1.18.11 (layout only) and OpenCode 2.4.4.
  */
 export type ModHarness = 'claude' | 'codex' | 'opencode';
 export const HARNESSES: ModHarness[] = ['claude', 'codex', 'opencode'];
@@ -54,13 +54,19 @@ export async function compile(mod: Mod, out: string, h: ModHarness, opts: { root
     await writeFile(join(out, rel), text);
     res.files.push(rel);
   };
-  if (h === 'claude') await compileClaude(mod, out, write, res);
+  if (h === 'claude' && mod.claude) {
+    await copyPayload(mod, out, res);
+  } else if (h === 'claude') await compileClaude(mod, out, write, res);
   else if (h === 'codex') await compileCodex(mod, out, root, write, res);
   else await compileOpenCode(mod, out, root, write, res);
+  if (mod.claude && h !== 'claude') res.gaps.push(...mod.claude.gaps);
   if (mod.manifest.panel) res.gaps.push(`panel "${mod.manifest.panel.title}": shown in Noctis's own app only; ${h} has no place for it`);
   await write(MARKER, JSON.stringify({ name: mod.manifest.name, version: mod.manifest.version, harness: h }, null, 2) + '\n');
   return res;
 }
+
+/** Files of a Claude Code plugin that only Claude Code reads. Codex would take the same hooks.json for its own. */
+const CLAUDE_ONLY = /^(\.claude-plugin|agents|hooks\/hooks\.json|\.mcp\.json|\.lsp\.json)(\/|$)/;
 
 type Write = (rel: string, text: string) => Promise<void>;
 
@@ -71,7 +77,7 @@ async function copyPayload(mod: Mod, out: string, res: CompileResult, skip: (rel
     filter: (src) => {
       const rel = src.slice(mod.dir.length).replace(/^[\\/]/, '');
       if (!rel) return true;
-      return rel !== 'kaizen-mod.json' && !rel.split(/[\\/]/).includes('.git') && !skip(rel.replace(/\\/g, '/'));
+      return rel !== 'kaizen-mod.json' && !rel.split(/[\\/]/).includes('.git') && !skip(rel.replace(/\\/g, '/')) && !(mod.claude && res.harness !== 'claude' && CLAUDE_ONLY.test(rel.replace(/\\/g, '/')));
     },
   });
   res.files.push('(mod files)');
@@ -97,10 +103,10 @@ async function compileClaude(mod: Mod, out: string, write: Write, res: CompileRe
 async function compileCodex(mod: Mod, out: string, root: string, write: Write, res: CompileResult): Promise<void> {
   const m = mod.manifest;
   await copyPayload(mod, out, res, (rel) => rel.startsWith('commands/') || rel.startsWith('skills/'));
-  for (const s of mod.skills) await copySkill(mod, s, join(out, 'skills', s.split('/').pop()!), res);
+  for (const s of mod.skills) await copySkill(mod, s, join(out, 'skills', s.split('/').pop()!), res, root);
   // Codex plugins carry no slash commands: each command becomes a skill of the same name ($name).
   for (const c of mod.commands) {
-    const text = body(await readFile(join(mod.dir, c.file), 'utf8')).replaceAll('$ARGUMENTS', 'the text the person gave with the request');
+    const text = body(await readFile(join(mod.dir, c.file), 'utf8')).replaceAll('${CLAUDE_PLUGIN_ROOT}', root).replaceAll('$ARGUMENTS', 'the text the person gave with the request');
     await write(`skills/${c.name}/SKILL.md`, `---\nname: ${c.name}\ndescription: ${yamlStr(`Use when the person types /${c.name} or $${c.name}, or asks to: ${c.description}`)}\n---\n\n${text}\n`);
   }
   if (mod.commands.length) res.gaps.push(`commands (${mod.commands.map((c) => '/' + c.name).join(', ')}): Codex plugins have no slash commands, so each is a skill; invoke it as $${mod.commands[0]!.name}`);
@@ -133,10 +139,10 @@ async function compileOpenCode(mod: Mod, out: string, root: string, write: Write
   // Scripts live in their own folder so nothing else in the config folder is touched.
   await copyPayload(mod, own, res, (rel) => rel.startsWith('commands/') || rel.startsWith('skills/'));
   const modRoot = join(root, 'kaizen-mods', m.name);
-  for (const s of mod.skills) await copySkill(mod, s, join(out, 'skills', s.split('/').pop()!), res);
+  for (const s of mod.skills) await copySkill(mod, s, join(out, 'skills', s.split('/').pop()!), res, modRoot);
   for (const c of mod.commands) {
     const text = await readFile(join(mod.dir, c.file), 'utf8');
-    await write(`commands/${c.name}.md`, `---\ndescription: ${yamlStr(c.description)}\n---\n\n${body(text)}\n`);
+    await write(`commands/${c.name}.md`, `---\ndescription: ${yamlStr(c.description)}\n---\n\n${body(text).replaceAll('${CLAUDE_PLUGIN_ROOT}', modRoot)}\n`);
   }
   if (m.hooks?.length) await write(`plugins/kaizen-mod-${m.name}.js`, openCodePlugin(m.name, m.hooks, modRoot));
   if (m.mcp && Object.keys(m.mcp).length) {
@@ -145,7 +151,12 @@ async function compileOpenCode(mod: Mod, out: string, root: string, write: Write
   }
 }
 
-/** An OpenCode plugin that runs the mod's hook commands, with the event as JSON on stdin. Exit 2 from a before-tool hook blocks the tool. */
+/**
+ * An OpenCode plugin that runs the mod's hook commands. OpenCode 1 calls `server`, OpenCode 2 calls `setup`.
+ * Hooks are written with Claude Code's tool names, so the payload on stdin carries those too (`tool_name`,
+ * `tool_input`) beside OpenCode's own (`tool`, `args`). Exit 2 or a JSON "deny" from a before-tool hook
+ * blocks the tool.
+ */
 export function openCodePlugin(name: string, hooks: ModHook[], root: string): string {
   return `// Generated by Noctis from mod "${name}". Edit the mod, not this file.
 import { spawnSync } from "node:child_process";
@@ -153,29 +164,72 @@ import { spawnSync } from "node:child_process";
 const NAME = ${JSON.stringify(name)};
 const ROOT = ${JSON.stringify(root)};
 const HOOKS = ${JSON.stringify(hooks.map((h) => ({ ...h, command: h.command.replaceAll('${MOD_ROOT}', root) })))};
+const CLAUDE = { bash: ["Bash"], shell: ["Bash"], edit: ["Edit"], patch: ["Edit", "Write"], apply_patch: ["Edit", "Write"], write: ["Write"], read: ["Read"], glob: ["Glob"], grep: ["Grep"], webfetch: ["WebFetch"], websearch: ["WebSearch"], task: ["Task", "Agent"], subagent: ["Task", "Agent"], skill: ["Skill"], todowrite: ["TodoWrite"] };
+const EVENTS = { "before-tool": "PreToolUse", "after-tool": "PostToolUse", "session-start": "SessionStart", stop: "Stop" };
 
 function run(h, payload) {
-  return spawnSync(h.command, { shell: true, input: JSON.stringify(payload), encoding: "utf8", timeout: (h.timeoutSec ?? 60) * 1000, env: { ...process.env, MOD_ROOT: ROOT } });
+  return spawnSync(h.command, { shell: true, input: JSON.stringify(payload), encoding: "utf8", timeout: (h.timeoutSec ?? 60) * 1000, env: { ...process.env, MOD_ROOT: ROOT, CLAUDE_PLUGIN_ROOT: ROOT } });
 }
 function matching(event, tool) {
-  return HOOKS.filter((h) => h.event === event && (!h.matcher || new RegExp("^(" + h.matcher + ")$", "i").test(tool ?? "")));
+  const names = [tool ?? "", ...(CLAUDE[tool] ?? [])];
+  return HOOKS.filter((h) => h.event === event && (!h.matcher || h.matcher === "*" || names.some((n) => new RegExp("^(" + h.matcher + ")$", "i").test(n))));
+}
+function toolPayload(event, session, cwd, tool, args) {
+  const a = args && typeof args === "object" ? args : {};
+  const file = a.filePath ?? a.path;
+  const input = { ...a, ...(file !== undefined ? { file_path: file } : {}), ...(a.oldString !== undefined ? { old_string: a.oldString } : {}), ...(a.newString !== undefined ? { new_string: a.newString } : {}) };
+  return { event, session, tool, args, hook_event_name: EVENTS[event], session_id: session, cwd, tool_name: CLAUDE[tool]?.[0] ?? tool, tool_input: input };
+}
+function refusal(r) {
+  if (r.status === 2) return (r.stderr || "blocked by " + NAME).trim();
+  if (r.status !== 0) return undefined;
+  let out;
+  try { out = JSON.parse(r.stdout); } catch { return undefined; }
+  const own = out?.hookSpecificOutput;
+  if (own?.permissionDecision === "deny") return own.permissionDecisionReason || "blocked by " + NAME;
+  if (out?.decision === "block") return out.reason || "blocked by " + NAME;
+}
+function before(session, cwd, tool, args) {
+  for (const h of matching("before-tool", tool)) {
+    const why = refusal(run(h, toolPayload("before-tool", session, cwd, tool, args)));
+    if (why) throw new Error(why);
+  }
+}
+function after(session, cwd, tool, args, output) {
+  for (const h of matching("after-tool", tool)) run(h, { ...toolPayload("after-tool", session, cwd, tool, args), output, tool_response: output });
+}
+function lifecycle(event, session, cwd) {
+  for (const h of matching(event)) run(h, { event, session, hook_event_name: EVENTS[event], session_id: session, cwd });
 }
 
-export const KaizenMod = async () => ({
-  "tool.execute.before": async (input, output) => {
-    for (const h of matching("before-tool", input.tool)) {
-      const r = run(h, { event: "before-tool", tool: input.tool, args: output.args });
-      if (r.status === 2) throw new Error((r.stderr || "blocked by " + NAME).trim());
-    }
-  },
-  "tool.execute.after": async (input, output) => {
-    for (const h of matching("after-tool", input.tool)) run(h, { event: "after-tool", tool: input.tool, output: output?.output });
-  },
+export const KaizenMod = async (host) => ({
+  "tool.execute.before": async (input, output) => before(input.sessionID, host?.directory, input.tool, output.args),
+  "tool.execute.after": async (input, output) => after(input.sessionID, host?.directory, input.tool, input.args, output?.output),
   event: async ({ event }) => {
     const which = event?.type === "session.created" ? "session-start" : event?.type === "session.idle" ? "stop" : undefined;
-    if (which) for (const h of matching(which)) run(h, { event: which, session: event.properties?.info?.id ?? event.properties?.sessionID });
+    if (which) lifecycle(which, event.properties?.info?.id ?? event.properties?.sessionID, host?.directory);
   },
 });
+
+export default {
+  id: ${JSON.stringify(`kaizen-mod-${name}`)},
+  server: KaizenMod,
+  setup: async (ctx) => {
+    const cwd = ctx.location?.directory;
+    const started = new Set();
+    // OpenCode 2 creates the session before plugins can listen, so the start hook runs on its first model call or tool.
+    const start = (session) => {
+      if (started.has(session)) return;
+      started.add(session);
+      lifecycle("session-start", session, cwd);
+    };
+    await ctx.tool.hook("execute.before", (e) => { start(e.sessionID); before(e.sessionID, cwd, e.tool, e.input); });
+    await ctx.tool.hook("execute.after", (e) => after(e.sessionID, cwd, e.tool, e.input, e.status === "completed" ? e.result?.output : e.error?.message));
+    if (HOOKS.some((h) => h.event === "session-start")) await ctx.session.hook("context", (e) => start(e.sessionID));
+    // Marked experimental by OpenCode: without it only the stop hooks are lost, so the guards must still load.
+    if (HOOKS.some((h) => h.event === "stop")) await Promise.resolve(ctx.session.hook("experimental.idle", (e) => lifecycle("stop", e.sessionID, cwd))).catch(() => {});
+  },
+};
 `;
 }
 
@@ -195,8 +249,12 @@ function mcpJson(mcp: NonNullable<Mod['manifest']['mcp']>, root: string): Record
   );
 }
 
-async function copySkill(mod: Mod, rel: string, dest: string, res: CompileResult): Promise<void> {
+async function copySkill(mod: Mod, rel: string, dest: string, res: CompileResult, root?: string): Promise<void> {
   await cp(join(mod.dir, rel), dest, { recursive: true });
+  if (mod.claude && root) {
+    const file = join(dest, 'SKILL.md');
+    await writeFile(file, (await readFile(file, 'utf8')).replaceAll('${CLAUDE_PLUGIN_ROOT}', root));
+  }
   res.files.push(`skills/${rel.split('/').pop()}/SKILL.md`);
 }
 

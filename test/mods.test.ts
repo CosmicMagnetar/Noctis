@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -107,6 +107,135 @@ test('the generated OpenCode plugin runs hooks and blocks on exit 2', async () =
   await hooks['tool.execute.before']({ tool: 'bash' }, { args: { command: 'ls' } });
   await assert.rejects(hooks['tool.execute.before']({ tool: 'bash' }, { args: { command: 'rm -rf x' } }));
   await hooks['tool.execute.before']({ tool: 'edit' }, { args: { command: 'rm' } }); // matcher: Bash only
+});
+
+/** OpenCode 2's plugin host, as far as mods use it. Event and tool names are the ones 2.4.4 really sends. */
+async function openCode2(file: string) {
+  const { default: plugin } = await import(file);
+  const tool: Record<string, (e: any) => Promise<void> | void> = {};
+  const session: Record<string, (e: any) => Promise<void> | void> = {};
+  await plugin.setup({ location: { directory: '/repo' }, tool: { hook: async (n: string, f: any) => { tool[n] = f; } }, session: { hook: async (n: string, f: any) => { session[n] = f; } } });
+  return { plugin, tool, session };
+}
+
+test('the generated plugin works on OpenCode 2, where the shell tool is called "shell"', async () => {
+  const dir = sampleMod({
+    hooks: [
+      { event: 'before-tool', matcher: 'Bash', command: 'node "${MOD_ROOT}/bin/guard.mjs"' },
+      ...['session-start', 'after-tool', 'stop'].map((event) => ({ event, command: `node "\${MOD_ROOT}/bin/mark.mjs" ${event}` })),
+    ],
+  });
+  writeFileSync(join(dir, 'bin', 'guard.mjs'), 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const e=JSON.parse(s);if(e.tool_name==="Bash"&&e.tool_input.command.includes("rm")){console.error("no rm here");process.exit(2)}})\n');
+  const marks = join(tmp(), 'marks');
+  writeFileSync(join(dir, 'bin', 'mark.mjs'), `import fs from 'node:fs'; const e = JSON.parse(fs.readFileSync(0, 'utf8')); fs.appendFileSync(${JSON.stringify(marks)}, process.argv[2] + ':' + e.session_id + '\\n');\n`);
+  const out = tmp();
+  await compile(await loadMod(dir), out, 'opencode');
+  const oc = await openCode2(join(out, 'plugins', 'kaizen-mod-sample.js'));
+  assert.equal(oc.plugin.id, 'kaizen-mod-sample');
+  assert.equal(typeof oc.plugin.server, 'function', 'OpenCode 1 loads the same file');
+  const call = { sessionID: 's1', tool: 'shell' };
+  await oc.tool['execute.before']!({ ...call, input: { command: 'ls' } });
+  await oc.tool['execute.after']!({ ...call, input: { command: 'ls' }, status: 'completed', result: { output: 'x' } });
+  await assert.rejects(async () => oc.tool['execute.before']!({ ...call, input: { command: 'rm -rf x' } }), /no rm here/);
+  await oc.tool['execute.before']!({ ...call, tool: 'edit', input: { command: 'rm' } }); // matcher: Bash only
+  await oc.session['experimental.idle']!({ sessionID: 's1', background: [] });
+  assert.deepEqual(readFileSync(marks, 'utf8').trim().split('\n'), ['session-start:s1', 'after-tool:s1', 'stop:s1'], 'the start hook runs once');
+});
+
+test('a hook sees files under the names Claude Code uses, and can refuse with a JSON decision', async () => {
+  const dir = sampleMod({ hooks: [{ event: 'before-tool', matcher: 'Edit|Write', command: 'node "${MOD_ROOT}/bin/guard.mjs"' }] });
+  writeFileSync(join(dir, 'bin', 'guard.mjs'), 'import fs from "node:fs";const e=JSON.parse(fs.readFileSync(0,"utf8"));if(/\\.env$/.test(e.tool_input.file_path))console.log(JSON.stringify({hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:"secret file"}}))\n');
+  const out = tmp();
+  await compile(await loadMod(dir), out, 'opencode');
+  const oc = await openCode2(join(out, 'plugins', 'kaizen-mod-sample.js'));
+  await oc.tool['execute.before']!({ sessionID: 's', tool: 'write', input: { path: 'a.txt' } });
+  await assert.rejects(async () => oc.tool['execute.before']!({ sessionID: 's', tool: 'write', input: { path: '.env' } }), /secret file/);
+});
+
+/** A plugin as Claude Code's own docs lay it out, with an interface mod (a hooks module). */
+function claudePlugin(): string {
+  const dir = join(tmp(), 'guardrail');
+  for (const d of ['.claude-plugin', 'hooks', 'skills/tidy', 'commands', 'agents', 'scripts']) mkdirSync(join(dir, d), { recursive: true });
+  writeFileSync(join(dir, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'guardrail', description: 'Guards things.', author: { name: 'Ann' } }));
+  writeFileSync(join(dir, 'hooks', 'register.tsx'), 'export const register = (on) => {};\n');
+  writeFileSync(join(dir, 'hooks', 'hooks.json'), JSON.stringify({
+    modules: ['./register.tsx'],
+    hooks: {
+      PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: '"${CLAUDE_PLUGIN_ROOT}/scripts/guard.sh"', timeout: 5 }, { type: 'prompt', prompt: 'Is this safe?' }] }],
+      UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'echo prompt' }] }],
+    },
+  }));
+  writeFileSync(join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { notes: { command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/notes.mjs'] }, web: { type: 'http', url: 'https://example.com/mcp' } } }));
+  writeFileSync(join(dir, 'skills', 'tidy', 'SKILL.md'), '---\nname: tidy\ndescription: Use when tidying.\n---\nRun ${CLAUDE_PLUGIN_ROOT}/scripts/guard.sh.\n');
+  writeFileSync(join(dir, 'commands', 'check.md'), '---\ndescription: Check it\n---\nCheck $ARGUMENTS.\n');
+  writeFileSync(join(dir, 'agents', 'critic.md'), '---\nname: critic\ndescription: Critic\n---\nBe strict.\n');
+  writeFileSync(join(dir, 'scripts', 'guard.sh'), '#!/bin/sh\nexit 0\n');
+  return dir;
+}
+
+test('a Claude Code plugin is added as it is, and Claude gets every file of it', async () => {
+  useHome();
+  const mod = await addMod(claudePlugin());
+  assert.equal(mod.manifest.name, 'guardrail');
+  const out = tmp();
+  const r = await compile(mod, out, 'claude');
+  assert.deepEqual(readJson(join(out, 'hooks', 'hooks.json')).modules, ['./register.tsx']);
+  for (const f of ['.claude-plugin/plugin.json', 'hooks/register.tsx', 'agents/critic.md', '.mcp.json', 'commands/check.md']) assert.equal(readFileSync(join(out, f), 'utf8'), readFileSync(join(mod.dir, f), 'utf8'), f);
+  assert.deepEqual(r.gaps, []);
+});
+
+test('a Claude Code plugin always asks first, naming the interface code and every hook', async () => {
+  useHome();
+  await addMod(claudePlugin());
+  let asked: string[] = [];
+  await assert.rejects(installMod('guardrail', { to: ['claude'], homes: homes(), approve: async (runs) => { asked = runs; return false; } }), /did not approve/);
+  const all = asked.join('\n');
+  for (const want of [/hooks\/register\.tsx/, /guard\.sh/, /PreToolUse.*prompt/, /UserPromptSubmit.*echo prompt/, /"notes"/, /https:\/\/example\.com\/mcp/]) assert.match(all, want);
+  assert.match((await resolveRunMods('claude', ['guardrail'])).skipped[0]!, /not yet approved/);
+});
+
+test('a Claude Code plugin with nothing but a skill still asks: Claude loads the whole folder', async () => {
+  const dir = join(tmp(), 'plain');
+  mkdirSync(join(dir, '.claude-plugin'), { recursive: true });
+  writeFileSync(join(dir, '.claude-plugin', 'plugin.json'), '{"name":"plain"}');
+  assert.equal(modRuns((await loadMod(dir)).manifest).length, 1);
+});
+
+test('the parts of a Claude Code plugin that others can take go to them, and the rest is said', async () => {
+  const mod = await loadMod(claudePlugin());
+  const codex = tmp();
+  const c = await compile(mod, codex, 'codex', { root: '/inst' });
+  assert.equal(readJson(join(codex, 'hooks', 'hooks.json')).hooks.PreToolUse[0].hooks[0].command, '"/inst/scripts/guard.sh"');
+  assert.equal(readJson(join(codex, 'hooks', 'hooks.json')).modules, undefined);
+  assert.match(readFileSync(join(codex, 'skills', 'tidy', 'SKILL.md'), 'utf8'), /Run \/inst\/scripts\/guard\.sh/);
+  assert.deepEqual(Object.keys(readJson(join(codex, '.mcp.json')).mcpServers), ['notes']);
+  assert.ok(!existsSync(join(codex, '.claude-plugin')));
+  const oc = tmp();
+  const o = await compile(mod, oc, 'opencode');
+  assert.ok(existsSync(join(oc, 'commands', 'check.md')));
+  assert.ok(existsSync(join(oc, 'kaizen-mods', 'guardrail', 'scripts', 'guard.sh')));
+  for (const gaps of [c.gaps, o.gaps]) for (const want of [/register\.tsx/, /UserPromptSubmit/, /prompt hook/, /critic/, /web/]) assert.ok(gaps.some((g) => want.test(g)), `${want} in ${gaps.join(' | ')}`);
+});
+
+test('a marketplace repository with one plugin adds that plugin; with several it lists them', async () => {
+  useHome();
+  const plugin = claudePlugin();
+  const repo = join(plugin, '..');
+  mkdirSync(join(repo, '.claude-plugin'));
+  const market = (sources: unknown[]) => writeFileSync(join(repo, '.claude-plugin', 'marketplace.json'), JSON.stringify({ name: 'm', plugins: sources.map((source, i) => ({ name: `p${i}`, source })) }));
+  market(['./guardrail']);
+  assert.equal((await addMod(repo)).manifest.name, 'guardrail');
+  market(['./guardrail', './other']);
+  await assert.rejects(addMod(repo), /several plugins.*guardrail.*other/s);
+  market(['../outside']);
+  await assert.rejects(addMod(repo), /no plugin inside/);
+});
+
+test('a mod with a link in it is not added: the pin would not cover what it points at', async () => {
+  useHome();
+  const dir = claudePlugin();
+  symlinkSync(join(tmp(), 'later.sh'), join(dir, 'scripts', 'later.sh'));
+  await assert.rejects(addMod(dir), /later\.sh is a link/);
 });
 
 test('a bad manifest is refused with every problem listed', async () => {

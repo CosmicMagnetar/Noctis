@@ -146,6 +146,10 @@ export async function executeRun(opts: StartRun): Promise<RunRecord> {
   // Profile mods: paths as given, or stored mods compiled for this harness (approved ones only).
   const runMods = await resolveRunMods(opts.profile.harness, agent?.mods);
   for (const why of runMods.skipped) await emit({ t: Date.now(), kind: 'log', text: `mod not loaded: ${why}` });
+  const { model, effort } = opts.profile;
+  const connectors = [...(opts.tools ?? []), ...(opts.servers ?? [])].map((s) => s.name).join(', ');
+  const lost = Object.entries({ model, effort, connectors }).filter(([k, v]) => v && adapter.ignores?.includes(k as 'model')).map(([k, v]) => `${k} (${v})`);
+  if (lost.length) await emit({ t: Date.now(), kind: 'log', text: `${adapter.name} does not take these settings from Noctis, so it runs without them: ${lost.join(', ')}` });
   // Any adapter's error or log text may say the plan ran out; the parsers catch the structured cases.
   let seenAccountFailure = false;
   let seenProviderFailure = false;

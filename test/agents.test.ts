@@ -112,6 +112,20 @@ test('an ACP agent does a run: edits through Noctis, asks the manager over MCP, 
   });
 });
 
+test('a setting the agent cannot take is said in the run, not lost', async () => {
+  await env(async () => {
+    const repo = repoWith({ standin: { name: 'Stand-in ACP', acp: { command: 'acp-agent' } } });
+    await loadAgents(repo);
+    const notes = async (profile: object) => {
+      const events: KaizenEvent[] = [];
+      await executeRun({ repo, task: 'Write notes', kind: 'implement', profile: { harness: 'standin', ...profile }, config: await loadConfig(repo), onEvent: (e) => events.push(e) });
+      return events.filter((e) => /does not take/.test(e.text ?? '')).map((e) => e.text);
+    };
+    assert.deepEqual(await notes({ model: 'big', effort: 'high' }), ['Stand-in ACP does not take these settings from Noctis, so it runs without them: model (big), effort (high)']);
+    assert.deepEqual(await notes({}), []);
+  });
+});
+
 test('installed Grok Build uses ACP stdio and follows xAI exclusions', async () => {
   await env(async () => {
     const fake = mkdtempSync(join(tmpdir(), 'kz-grok-bin-'));

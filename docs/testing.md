@@ -47,7 +47,7 @@ The **Verified by** column names the automated coverage for each feature. **Not 
 | Automations (cron, webhook, file) | automations, cli-e2e | unit, CLI `list` | A scheduler running for hours |
 | Profiles | policy, cli-e2e | unit, CLI `init` and `--json` | |
 | Skills and gap filler | skillgaps, cli-e2e | unit, CLI `list` and `check` | |
-| Mods compiled into each harness | mods, cli-e2e | unit, CLI `list` | Loading the compiled mod in real Claude Code, Codex and OpenCode |
+| Mods compiled into each harness | mods, cli-e2e | unit, CLI `list` | Loading the compiled mod in real Codex. Claude Code 2.1.357 and OpenCode 2.4.4 were checked by hand on 2026-12-24 |
 | Web API (`serve`), token auth, multiple projects, static browser assets | cli-e2e, app, phone | real server process and asset checks | Interactive browser workflows |
 | Phone pairing, Web Push | phone | RFC 8291 vector, HTTP | A real phone |
 | Devices, nodes, `link` / `unlink`, pool, tunnel pairing and remote runs | node, pool, device, cli-e2e | loopback integration and stand-in agents | A second machine, LAN discovery and CLI sharing |

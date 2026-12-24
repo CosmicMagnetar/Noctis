@@ -45,6 +45,7 @@ export const hermesAdapter: Adapter = {
   bin: 'hermes',
   configDir: join(homedir(), '.hermes'),
   runnable: true,
+  ignores: ['effort', 'connectors'],
   async run(opts: RunOptions): Promise<AdapterResult> {
     const dir = await mkdtemp(join(tmpdir(), 'kaizen-hermes-'));
     const usageFile = join(dir, 'usage.json');

@@ -64,6 +64,7 @@ export function acpAdapter(spec: AcpSpec): Adapter {
     bin: spec.command,
     configDir: spec.configDir ?? '',
     runnable: true,
+    ignores: ['model', 'effort'],
     async run(opts: RunOptions): Promise<AdapterResult> {
       const child = spawn(spec.command, spec.args, { cwd: opts.cwd, env: { ...process.env, ...spec.env }, stdio: ['pipe', 'pipe', 'pipe'] });
       const emit = (e: Omit<KaizenEvent, 't'>) => opts.onEvent({ t: now(), ...e });

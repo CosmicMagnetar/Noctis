@@ -69,6 +69,8 @@ export function buildOpenCodeArgs(opts: Pick<RunOptions, 'prompt' | 'profile' | 
   if (model) args.push('--model', model);
   if (help.includes('--format')) args.push('--format', 'json');
   if (help.includes('--archived')) args.push('--archived');
+  // OpenCode 2 hands runs to a shared background server, which never sees this run's environment: its connectors, `ask_manager` and mods.
+  if (help.includes('--standalone')) args.push('--standalone');
   args.push(`${briefFor(opts, Boolean(opts.mcp))}\n\nTask: ${opts.prompt}`);
   return args;
 }
@@ -89,6 +91,7 @@ export const opencodeAdapter: Adapter = {
   bin: 'opencode',
   configDir: join(homedir(), '.config', 'opencode'),
   runnable: true,
+  ignores: ['effort'],
   async run(opts: RunOptions): Promise<AdapterResult> {
     // Asked once per process: the help text does not change between parts.
     const help = await (runHelp ??= capture(this.bin, ['run', '--help'], { timeoutMs: 10_000 }).then((r) => r.stdout));

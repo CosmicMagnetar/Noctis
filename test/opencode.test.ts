@@ -85,6 +85,13 @@ test('opencode: ELLERY_AGENTS limits the agents, and an unset model falls back t
   }
 });
 
+test('opencode 2: a run gets its own server, or the shared one ignores its connectors and mods', async () => {
+  const { buildOpenCodeArgs } = await import('../src/adapters/opencode.js');
+  const args = (help: string) => buildOpenCodeArgs({ prompt: 'p', profile: { harness: 'opencode', model: 'm' } } as any, help);
+  assert.ok(args('--format --standalone').includes('--standalone'));
+  assert.ok(!args('--format').includes('--standalone'), 'OpenCode 1 has no such flag');
+});
+
 test("opencode: OpenRouter's daily free cap is a usage limit, so the part fails over without a retry", async () => {
   const { mkdtempSync, writeFileSync, chmodSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

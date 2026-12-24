@@ -46,15 +46,15 @@ noctis keep <id>                     # merge the result, or: noctis drop <id>
 
 ## Does it beat one agent on its own?
 
-Not shown so far. In [one real run](bench/results/2026-12-23T08-29-13.md) of five small tasks, once each:
+Not shown so far. In [one real run](bench/results/2026-12-24T07-03-56.md) of ten hard tasks, once each:
 
-| | Passed | Average time |
-|---|---|---|
-| Claude Code alone | 4 of 5 | 23 s |
-| Codex alone | 3 of 5 | 99 s |
-| Noctis | 4 of 5 | 35 s |
+| | Passed | Total cost | Average time |
+|---|---|---|---|
+| Claude Opus alone | 10 of 10 | $4.95 | 126 s |
+| Claude Sonnet alone | 10 of 10 | $2.04 | 70 s |
+| Noctis | 10 of 10 | $6.70 | 194 s |
 
-Five tasks are too few to separate them. One task was also graded on a rule its prompt did not state, which cost all three a point. Run it yourself with `noctis bench`, which uses your plan.
+Everyone passed, so this shows no difference in quality, and Noctis cost the most. One bug that raised its cost has been fixed since, and the run has not been repeated in full. What Noctis adds today is the independent check and a project that stays untouched until you keep the result. Run it yourself with `noctis bench`, which uses your plan.
 
 ## More
 

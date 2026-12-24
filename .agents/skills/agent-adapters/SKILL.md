@@ -32,5 +32,7 @@ Most agents need no adapter: see "Adding an agent" in `CONTRIBUTING.md`.
 - **A stopped agent leaves loose edits.** `executeRun` commits them, because `keep` merges commits and then deletes the checkout.
 - **The Mac's `mktemp` ignores `TMPDIR`.** Commands in the native shell may write only to their own temporary folder, so `native.ts` puts a small `mktemp` first on the PATH. Test real tools, not only `$TMPDIR`, when you tighten that sandbox.
 - **A key in the environment beats the person's plan.** Claude Code bills `ANTHROPIC_API_KEY` even when a plan is signed in. Start it with `planEnv` (`src/core/claude-login.ts`), which drops the key only when a plan login exists (`claude.ai` or a `setup-token` login). No answer from `claude auth status` is not "no plan": it is asked again, never remembered.
+- **OpenCode 2 runs on a shared background server** that never sees the environment of the run, so connectors, `ask_manager` and mods are lost without an error. Keep `--standalone`.
+- **OpenCode 2 names tools differently** (`shell`, not `bash`) and refuses a plugin without a default `{ id, setup }`. A guard that never loads looks exactly like one that found nothing: test it by making it refuse something.
 - Flags differ between versions of the same agent. Check the installed one, not memory.
 - **The person's own hooks run inside every Claude run.** A memory hook gave benchmark runs the answers of earlier runs of the same task. `cleanArgs` leaves that setup out while a benchmark runs. Normal work keeps it.
