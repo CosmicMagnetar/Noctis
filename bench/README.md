@@ -39,7 +39,7 @@ The suite has 56 tasks, 20 of them in the **core set** and 10 in the **hard set*
 
 ## The hard set
 
-Sonnet alone passed all 20 core tasks, so that set may not show whether Noctis adds quality. (That run needs repeating: see the note at the top of its report.) `tasks/hard.json` names 10 tasks made to find where a cheaper model stops being enough: 8 implement, 2 debug. **How hard they are has not been measured yet.** The list was fixed before any run; the core set's rule about not changing it applies here too.
+Sonnet alone passed all 20 core tasks, so that set may not show whether Noctis adds quality. (That run needs repeating: see the note at the top of its report.) `tasks/hard.json` names 10 tasks made to find where a cheaper model stops being enough: 8 implement, 2 debug. In the first clean run (one run per task, `results/2026-12-24T07-03-56.md`) Sonnet alone, Opus alone and Noctis all passed all 10, so this set is **still too easy to show a difference in quality**. Sonnet alone cost the least and Noctis the most. The list was fixed before any run; the core set's rule about not changing it applies here too.
 
 | Task | What makes it hard |
 |---|---|
