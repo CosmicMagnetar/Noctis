@@ -1,0 +1,268 @@
+/* The Live view: one open conversation with Claude or Codex in the project's own files. Every step is
+   shown as it happens, requests are answered in place, and Stop or Esc ends the turn at once.
+   src/daemon/direct.ts keeps the history, so a reload shows the whole conversation again. */
+'use strict';
+(() => {
+  const K = () => window.kaizen;
+  const $ = (id) => document.getElementById(id);
+  const NAMES = { claude: 'Claude', codex: 'Codex' };
+  const DID = { allow: 'You allowed', refuse: 'You refused', text: 'You answered', expired: 'No answer in time, so refused', cancelled: 'No longer needed' };
+  const WANTS = { command: 'run a command', network: 'use the internet', file: 'change a file', question: 'ask you something' };
+
+  let id = '';
+  let harness = '';
+  let steer = false;
+  let turn = false;
+  let ended = false;
+  let cursor = 0;
+  let project = '';
+  let busy = false;
+  let acting = false;
+  let asksKey = '';
+  let reply = null; // the text block still growing: { el, text }
+  let tools = new Map();
+  let files = new Map(); // path -> patches, oldest first
+  let picked = '';
+
+  const visible = () => document.body.dataset.view === 'live';
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const say = (where, err) => { $(where).textContent = err && err.message !== 'auth' ? err.message || String(err) : ''; };
+
+  function reset() {
+    id = ''; harness = ''; steer = false; turn = false; ended = false; cursor = 0; asksKey = ''; reply = null; picked = '';
+    tools = new Map();
+    files = new Map();
+    $('live-log').replaceChildren();
+    $('live-asks').replaceChildren();
+    say('live-error');
+    renderFiles();
+    renderState();
+  }
+
+  function renderState() {
+    $('live-start').hidden = Boolean(id);
+    $('live-session').hidden = !id;
+    $('live-dot').hidden = !id || ended;
+    $('live-title').textContent = NAMES[harness] || harness;
+    $('live-state').textContent = ended ? 'Ended' : $('live-asks').childElementCount ? 'Needs you' : turn ? 'Working' : 'Waiting for you';
+    $('live-state').dataset.state = ended ? 'ended' : $('live-asks').childElementCount ? 'ask' : turn ? 'work' : 'idle';
+    $('live-close').textContent = ended ? 'Start another' : 'End session';
+    $('live-send').hidden = ended;
+    $('live-stop').hidden = !turn;
+    $('live-go').textContent = !turn ? 'Send' : steer ? 'Send now' : 'Stop and send';
+    $('live-message').placeholder = turn ? 'Change what it is doing' : 'What next?';
+  }
+
+  // ---------- the conversation ----------
+  /** A tool call in a few words: the command, the file or what it looks for. */
+  function gist(name, input) {
+    let v = input || '';
+    try {
+      const o = JSON.parse(v);
+      if (o && typeof o === 'object') v = o.command ?? o.file_path ?? o.path ?? o.pattern ?? o.query ?? o.url ?? o.description ?? v;
+    } catch { /* already plain text */ }
+    return `${name}  ${String(v).split('\n')[0].slice(0, 160)}`;
+  }
+
+  /** What a request is about, without the wrapping: a shell command as it will run, anything else in full.
+      A command that asks for more, such as running outside the sandbox, stays in full so nobody allows that unseen. */
+  function plain(text) {
+    const site = text.match(/^SandboxNetworkAccess \{"host":"([^"\\]+)"\}$/);
+    if (site) return `Connect to ${site[1]}`;
+    const m = text.match(/^Bash (\{[\s\S]*\})$/);
+    try {
+      const { command, description, timeout, ...more } = JSON.parse(m[1]);
+      return command && !Object.keys(more).length ? command : text;
+    } catch { return text; }
+  }
+
+  function toolRow(e) {
+    let row = tools.get(e.id);
+    if (!row) {
+      row = el('details', 'live-tool');
+      row.append(el('summary'), el('pre', 'in'), el('pre', 'out'));
+      row.dataset.name = gist(e.name, e.input);
+      tools.set(e.id, row);
+      $('live-log').append(row);
+      reply = null;
+    }
+    row.dataset.state = e.state;
+    const [head, input, output] = row.children;
+    head.textContent = `${{ running: '◐', done: '✓', failed: '✗', stopped: '–' }[e.state]} ${row.dataset.name}${e.state === 'failed' ? ' · failed' : ''}`;
+    if (e.input) input.textContent = e.input.slice(0, 20_000);
+    if (e.output) output.textContent = e.output.slice(0, 20_000);
+    input.hidden = !input.textContent;
+    output.hidden = !output.textContent;
+  }
+
+  function line(cls, text) { reply = null; $('live-log').append(el('p', cls, text)); }
+
+  function show(e) {
+    if (e.type === 'text') {
+      if (!reply) { reply = { el: el('div', 'live-reply'), text: '' }; $('live-log').append(reply.el); }
+      reply.text += e.delta;
+      reply.el.innerHTML = K().md(reply.text);
+    } else if (e.type === 'tool') toolRow(e);
+    else if (e.type === 'sent') line('live-you', e.text);
+    else if (e.type === 'unsent') line('live-line bad', `Not sent: ${e.error}`);
+    else if (e.type === 'answered') line('live-line', `${DID[e.answer]}: ${(e.reply ?? plain(e.text)).split('\n')[0].slice(0, 200)}`);
+    else if (e.type === 'diff') {
+      if (!files.has(e.path)) files.set(e.path, []);
+      files.get(e.path).push(e.patch);
+      picked = e.path;
+    } else if (e.type === 'turn') {
+      // Steps cut off by a stop never report an end.
+      if (e.state !== 'started') for (const [key, row] of tools) if (row.dataset.state === 'running') toolRow({ id: key, state: 'stopped' });
+      if (e.state === 'interrupted') line('live-line', 'Stopped.');
+      if (e.state === 'failed') line('live-line bad', e.error);
+      reply = null;
+    } else if (e.type === 'closed') line(e.error ? 'live-line bad' : 'live-line', e.error || 'Session ended.');
+  }
+
+  // ---------- files changed ----------
+  function renderFiles() {
+    const host = $('live-files');
+    host.replaceChildren(el('h3', '', files.size ? `Files changed · ${files.size}` : 'Files changed'));
+    if (!files.size) return host.append(el('p', 'muted', 'Nothing yet.'));
+    const list = el('ul');
+    for (const path of files.keys()) {
+      const b = el('button', '', path.split('/').slice(-2).join('/'));
+      b.type = 'button';
+      b.title = path;
+      b.setAttribute('aria-pressed', path === picked);
+      b.addEventListener('click', () => { picked = path; renderFiles(); });
+      const li = el('li');
+      li.append(b);
+      list.append(li);
+    }
+    const pre = el('pre', 'live-diff');
+    pre.tabIndex = 0;
+    pre.setAttribute('aria-label', `Changes in ${picked}`);
+    for (const l of (files.get(picked) || []).join('\n').split('\n').slice(0, 2000)) {
+      pre.append(el('span', l.startsWith('@@') ? 'h' : l.startsWith('+') ? 'a' : l.startsWith('-') ? 'd' : '', l + '\n'));
+    }
+    host.append(list, pre);
+  }
+
+  // ---------- requests ----------
+  function renderAsks(requests) {
+    const key = requests.map((r) => r.id).join();
+    if (key === asksKey) return; // keeps an answer being typed
+    asksKey = key;
+    $('live-asks').replaceChildren(...requests.map((r) => {
+      const form = el('form', 'live-ask');
+      form.append(el('b', '', `${NAMES[r.harness] || r.harness} wants to ${WANTS[r.kind]}`), el('pre', '', plain(r.text)));
+      const row = el('div', 'live-ask-row');
+      const button = (label, value, cls) => { const b = el('button', cls, label); b.value = value; row.append(b); };
+      if (r.kind === 'question') {
+        const t = el('textarea');
+        t.rows = 2; t.maxLength = 4000;
+        t.setAttribute('aria-label', 'Your answer');
+        form.append(t);
+        button('Answer', 'text', 'btn primary');
+      } else button('Allow once', 'allow', 'btn primary');
+      button('Refuse', 'refuse', 'btn');
+      form.append(row);
+      form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const action = ev.submitter?.value;
+        const text = form.querySelector('textarea')?.value.trim();
+        if (!action || (action === 'text' && !text)) return;
+        void act(() => K().api('/api/direct/answer', { method: 'POST', body: JSON.stringify({ id: r.id, action, text }) }));
+      });
+      return form;
+    }));
+  }
+
+  // ---------- talking to the server ----------
+  async function refresh() {
+    if (busy || !K()) return;
+    if (K().isDevice()) { $('view-live').hidden = $('tab-live').hidden = true; return; } // Live sessions are run from the computer.
+    busy = true;
+    const at = K().projectId();
+    try {
+      if (at !== project) { project = at; reset(); }
+      if (!id) {
+        const { session } = await K().api('/api/direct');
+        if (at !== K().projectId() || !session) return;
+        id = session.id;
+      }
+      if (ended) return;
+      const s = await K().api(`/api/direct/${encodeURIComponent(id)}?after=${cursor}`);
+      if (at !== K().projectId() || s.id !== id) return;
+      if (s.truncated && !cursor) line('live-line', 'The start of this long session is no longer shown.');
+      ({ harness, turn, cursor } = s);
+      steer = s.can.steer;
+      ended = s.closed;
+      const log = $('live-log');
+      const follow = log.scrollHeight - log.clientHeight - log.scrollTop < 40;
+      const changed = s.events.some((x) => x.event.type === 'diff');
+      for (const { event } of s.events) show(event);
+      if (changed) renderFiles();
+      renderAsks(s.requests);
+      renderState();
+      if (follow) log.scrollTop = log.scrollHeight;
+    } catch (err) {
+      if (at === K().projectId()) say('live-error', err);
+    } finally { busy = false; }
+  }
+
+  /** One action at a time, then the newest state. Returns whether it worked. */
+  async function act(fn, where = 'live-error') {
+    if (acting) return false;
+    acting = true;
+    say(where);
+    for (const b of $('live').querySelectorAll('button[type=submit], .live-ask button')) b.disabled = true;
+    try { await fn(); return true; } catch (err) { say(where, err); return false; } finally {
+      acting = false;
+      for (const b of $('live').querySelectorAll('button[type=submit], .live-ask button')) b.disabled = false;
+      await refresh();
+    }
+  }
+  const control = (action, text) => K().api(`/api/direct/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ action, text }) });
+  async function stop() {
+    if (!turn || !id) return;
+    $('live-stop').disabled = true; // Not through act(): Stop works while a message is on its way.
+    try { await control('interrupt'); } catch (err) { say('live-error', err); }
+    $('live-stop').disabled = false;
+    await refresh();
+  }
+
+  addEventListener('DOMContentLoaded', () => {
+    $('live-start').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = $('live-first').value.trim();
+      if (!text) return;
+      void act(async () => {
+        const opened = await K().api('/api/direct', { method: 'POST', body: JSON.stringify({ harness: $('live-agent').value }) });
+        id = opened.id;
+        harness = opened.harness;
+        renderState();
+        await control('send', text);
+        $('live-first').value = '';
+      }, 'live-start-error').then((ok) => { if (ok) $('live-message').focus(); else if (id) { say('live-error', { message: $('live-start-error').textContent }); say('live-start-error'); } });
+    });
+    $('live-send').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = $('live-message');
+      const text = input.value.trim();
+      if (text) void act(() => control(turn ? 'redirect' : 'send', text)).then((ok) => { if (ok && input.value.trim() === text) input.value = ''; });
+    });
+    for (const [box, form] of [['live-message', 'live-send'], ['live-first', 'live-start']]) $(box).addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $(form).requestSubmit(); }
+    });
+    $('live-stop').addEventListener('click', () => void stop());
+    $('live-close').addEventListener('click', () => { if (ended) { reset(); $('live-first').focus(); } else void act(() => control('close')); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && visible() && turn && !e.isComposing) { e.preventDefault(); void stop(); } });
+    document.addEventListener('kz:view', () => { if (visible()) void refresh(); });
+    document.addEventListener('kz:project', () => void refresh());
+    // Fast while it is on screen; slow otherwise, to light the dot in the tab.
+    let ticks = 0;
+    setInterval(() => { if (!document.hidden && (visible() || ticks++ % 10 === 0)) void refresh(); }, 500);
+  });
+})();

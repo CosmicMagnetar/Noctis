@@ -76,7 +76,7 @@ function office3dFiles(): Record<string, string> {
 const STATIC: Record<string, string> = {
   '/launch': 'launch.html', '/launch.html': 'launch.html', '/launch.css': 'launch.css', '/launch.js': 'launch.js',
   '/': 'index.html', '/app.css': 'app.css', '/app.js': 'app.js', '/office.css': 'office.css', '/office.js': 'office.js', '/mascot.js': 'mascot.js', '/portrait-layers.js': 'portrait-layers.js', '/face.js': 'face.js', '/face.css': 'face.css', '/map.css': 'map.css', '/map.js': 'map.js',
-  '/studio.css': 'studio.css', '/call.js': 'call.js', '/speech.js': 'speech.js', '/call-mic.js': 'call-mic.js', '/pool.js': 'pool.js', '/work.js': 'work.js', '/result.js': 'result.js', '/result.css': 'result.css', '/fuel.js': 'fuel.js', '/crew.js': 'crew.js', '/keys.js': 'keys.js', '/work.css': 'work.css',
+  '/studio.css': 'studio.css', '/call.js': 'call.js', '/speech.js': 'speech.js', '/call-mic.js': 'call-mic.js', '/pool.js': 'pool.js', '/work.js': 'work.js', '/live.js': 'live.js', '/live.css': 'live.css', '/result.js': 'result.js', '/result.css': 'result.css', '/fuel.js': 'fuel.js', '/crew.js': 'crew.js', '/keys.js': 'keys.js', '/work.css': 'work.css',
   '/studio/kai-reactions.webp': 'studio/kai-reactions.webp',
   ...Object.fromEntries(['room', ...['kai', 'claude', 'codex', 'opencode', 'hermes', 'gemini', 'aider', 'goose', 'qwen', 'other'].flatMap((n) => [n, `${n}-face`])].map((n) => [`/studio/${n}.webp`, `studio/${n}.webp`])),
   // The installable phone app: manifest, service worker, its own script and the icons.

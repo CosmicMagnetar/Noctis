@@ -6,6 +6,15 @@ import { appLimit, codexAppPlan } from './codex-app.js';
 
 type Reply = (response: { result: unknown } | { error: { code: number; message: string } }) => void;
 
+/** Codex sends a real diff for an edit, but only the plain content for a file it adds or deletes. */
+export function codexPatch(change: { diff: string; kind?: { type?: string } }): string {
+  const mark = change.kind?.type === 'add' ? '+' : change.kind?.type === 'delete' ? '-' : '';
+  if (!mark || !change.diff || change.diff.startsWith('@@')) return change.diff;
+  const lines = change.diff.replace(/\n$/, '').split('\n');
+  const range = `1,${lines.length}`;
+  return [mark === '+' ? `@@ -0,0 +${range} @@` : `@@ -${range} +0,0 @@`, ...lines.map((l) => mark + l)].join('\n');
+}
+
 export async function openCodexSession(bin: string, opts: SessionOptions): Promise<AgentSession> {
   const plan = codexAppPlan(opts);
   const child = spawn(bin, plan.args, { cwd: opts.cwd, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -268,7 +277,7 @@ function emitTool(events: EventFeed, item: any, done: boolean): void {
     case 'fileChange':
       name = 'Edit';
       if (done) for (const change of item.changes ?? []) {
-        events.push({ type: 'diff', path: change.path, patch: change.diff });
+        events.push({ type: 'diff', path: change.path, patch: codexPatch(change) });
       }
       break;
     case 'mcpToolCall':

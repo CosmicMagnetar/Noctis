@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/map.css">
 <link rel="stylesheet" href="/studio.css">
 <link rel="stylesheet" href="/work.css">
+<link rel="stylesheet" href="/live.css">
 <link rel="stylesheet" href="/face.css">
 <link rel="stylesheet" href="/result.css">
 <script src="/face.js" defer></script>
@@ -34,6 +35,7 @@
 <script src="/phone.js" defer></script>
 <script src="/app.js" defer></script>
 <script src="/work.js" defer></script>
+<script src="/live.js" defer></script>
 <script src="/result.js" defer></script>
 <script src="/fuel.js" defer></script>
 <script src="/crew.js" defer></script>
@@ -54,6 +56,7 @@
   </div>
   <nav class="views" aria-label="View">
     <button id="view-chat" aria-pressed="true">Chat</button>
+    <button id="view-live" aria-pressed="false">Live <span class="dot-live" id="live-dot" hidden></span></button>
     <button id="view-result" class="only-slim" aria-pressed="false">Result</button>
     <button id="view-inbox" aria-pressed="false">Inbox <span class="count" id="desktop-inbox-count" hidden></span></button>
     <button id="view-work" aria-pressed="false" title="Work board (W)">Work <span class="count" id="work-count" hidden></span></button>
@@ -146,6 +149,39 @@
       </form>
     </section>
 
+    <section class="live" id="live" aria-label="Live session" hidden>
+      <form class="live-start" id="live-start">
+        <h2>Work with an agent live</h2>
+        <p class="muted">Say what you want. You see every step, and you can stop or redirect it at any time.</p>
+        <textarea id="live-first" rows="4" maxlength="12000" aria-label="What do you want done?" placeholder="For example: make the sign-up form work on phones" required></textarea>
+        <div class="live-start-row">
+          <label for="live-agent">Agent</label>
+          <select id="live-agent"><option value="claude">Claude</option><option value="codex">Codex</option></select>
+          <button class="btn primary" type="submit">Start</button>
+        </div>
+        <p class="live-note">Changes go straight into your project files. For a separate copy you can keep or drop, ask in Chat instead.</p>
+        <p class="live-error" id="live-start-error" role="alert"></p>
+      </form>
+      <div class="live-session" id="live-session" hidden>
+        <header class="live-head">
+          <h2 id="live-title"></h2><span class="live-state" id="live-state" role="status"></span>
+          <button class="btn" id="live-close" type="button">End session</button>
+        </header>
+        <div class="live-body">
+          <div class="live-main">
+            <div class="live-log" id="live-log" tabindex="0" aria-label="What the agent is doing"></div>
+            <div id="live-asks" aria-live="polite"></div>
+            <form class="live-send" id="live-send">
+              <textarea id="live-message" rows="2" maxlength="12000" aria-label="Message"></textarea>
+              <button class="btn live-stop" id="live-stop" type="button" hidden>Stop</button>
+              <button class="btn primary" id="live-go" type="submit">Send</button>
+            </form>
+            <p class="live-error" id="live-error" role="alert"></p>
+          </div>
+          <aside class="live-files" id="live-files" aria-label="Files changed"></aside>
+        </div>
+      </div>
+    </section>
     <section class="work" id="work" aria-label="Work board" hidden>
       <div class="work-head">
         <div><h2>Work</h2><p class="muted" id="work-sum"></p></div>
@@ -211,24 +247,6 @@
           </div>
         </div>
         <p class="empty-note" id="inbox-empty" hidden>You're caught up. New approvals and questions will appear here.</p>
-        <details class="card big-card" id="direct-panel">
-          <summary>Live terminal sessions</summary>
-          <form id="direct-start">
-            <label for="direct-agent">Agent</label>
-            <select id="direct-agent"><option value="codex">Codex</option><option value="claude">Claude</option></select>
-            <button class="btn" type="submit">Open live session</button>
-            <p class="note">Codex and Claude support live terminal sessions. Assign an agent above for other harnesses.</p>
-          </form>
-          <p id="direct-status" role="status"></p>
-          <pre id="direct-text" tabindex="0" aria-label="Live agent transcript" hidden></pre>
-          <form id="direct-send" hidden>
-            <label for="direct-message">Message</label>
-            <textarea id="direct-message" rows="2" maxlength="12000" required></textarea>
-            <div><button class="btn primary" type="submit">Send</button>
-              <button class="btn" id="direct-interrupt" type="button">Interrupt</button>
-              <button class="btn" id="direct-close" type="button">Close session</button></div>
-          </form>
-        </details>
         <div id="inbox-approvals"></div>
         <div id="inbox-asks"></div>
         <div id="inbox-plan"></div>
@@ -376,6 +394,7 @@
 
 <nav class="tabs only-narrow" aria-label="Sections">
   <button id="tab-chat" aria-pressed="true">Chat</button>
+  <button id="tab-live" aria-pressed="false">Live</button>
   <button id="tab-work" aria-pressed="false">Work</button>
   <button id="tab-team" aria-pressed="false">Office</button>
   <button id="tab-inbox" aria-pressed="false">Inbox <span class="count" id="inbox-count" hidden></span></button>

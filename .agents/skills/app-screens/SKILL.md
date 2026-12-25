@@ -10,6 +10,7 @@ paths: ui/**
 
 - `ui/index.html`, `ui/app.css` and `ui/app.js`: the chat and everything around it. The colours, spacing and fonts are variables at the top of `ui/app.css`.
 - `ui/work.js`: the plan and its parts. `ui/office.js` and `ui/office3d.js`: the office. `ui/phone.js`: the phone.
+- `ui/live.js` and `ui/live.css`: the Live view, one open conversation with Claude or Codex. `src/daemon/direct.ts` keeps its history, so anything the screen must show after a reload has to be recorded there.
 - `ui/result.js` and `ui/result.css`: the Result view and the panel beside chat. It uses the work board’s session feed. Guard asynchronous updates when a person switches projects.
 - `src/daemon/server.ts`: what the screens call.
 

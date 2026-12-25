@@ -36,19 +36,8 @@
     });
     if (window.kzPairing) window.kzPairing.catch(() => { $('pair-error').textContent = window.kzPairError || 'Pairing failed.'; });
     for (const id of ['tab-inbox', 'view-inbox']) $(id).addEventListener('click', () => { K().closeDrawers(); K().setView('inbox'); });
-    document.addEventListener('kz:view', (event) => { if (event.detail === 'inbox') { loadInbox(); refreshDirect(); } });
-    document.addEventListener('kz:project', () => { inboxPlan = undefined; resetDirect(); $('inbox-approvals').replaceChildren(); approvalKey = ''; loadInbox(); });
-    $('direct-start').addEventListener('submit', (e) => {
-      e.preventDefault();
-      void directAction('/api/direct', { harness: $('direct-agent').value }, e.submitter);
-    });
-    $('direct-send').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const input = $('direct-message');
-      const text = input.value.trim();
-      if (text && await sendDirect('send', e.submitter, text) && input.value.trim() === text) input.value = '';
-    });
-    for (const action of ['interrupt', 'close']) $('direct-' + action).addEventListener('click', (e) => { void sendDirect(action, e.currentTarget); });
+    document.addEventListener('kz:view', (event) => { if (event.detail === 'inbox') { loadInbox(); } });
+    document.addEventListener('kz:project', () => { inboxPlan = undefined; $('inbox-approvals').replaceChildren(); approvalKey = ''; loadInbox(); });
     $('inbox-refresh').addEventListener('click', () => { void loadInbox(); void loadInboxAgents(); });
     $('inbox-call-kai').addEventListener('click', () => callKai(inboxPlan));
     $('chat-call-kai').addEventListener('click', () => callKai(currentPlan()));
@@ -190,65 +179,6 @@
   // ---------- Inbox ----------
   let busy = false;
   let approvalKey = '';
-  let directId = '';
-  let cursor = 0;
-  let directBusy = false;
-  function resetDirect() {
-    directId = '';
-    cursor = 0;
-    $('direct-text').textContent = '';
-    $('direct-status').textContent = '';
-    $('direct-text').hidden = true;
-    $('direct-start').hidden = K()?.isDevice() ?? false;
-    $('direct-send').hidden = true;
-  }
-  async function sendDirect(action, btn, text) {
-    if (directId) return directAction('/api/direct/' + encodeURIComponent(directId), { action, text }, btn);
-    return false;
-  }
-  async function directAction(path, body, btn) {
-    const project = K().projectId();
-    btn.disabled = true;
-    try {
-      await K().api(path, { method: 'POST', body: JSON.stringify(body) });
-      if (K().projectId() !== project) return false;
-      await refreshDirect();
-      return true;
-    } catch (err) {
-      if (K().projectId() === project) $('direct-status').textContent = err.message;
-      return false;
-    } finally { btn.disabled = false; }
-  }
-  async function refreshDirect() {
-    if (!K() || K().isDevice() || directBusy || document.body.dataset.view !== 'inbox') return;
-    directBusy = true;
-    const project = K().projectId();
-    try {
-      const { session } = await K().api('/api/direct');
-      if (project !== K().projectId()) return;
-      if (session && session.id !== directId) { resetDirect(); directId = session.id; $('direct-panel').open = true; }
-      if (!directId) return;
-      const item = await K().api(`/api/direct/${encodeURIComponent(directId)}?after=${cursor}`);
-      if (project !== K().projectId() || directId !== item.id) return;
-      cursor = item.cursor;
-      $('direct-start').hidden = !item.closed;
-      $('direct-send').hidden = item.closed;
-      $('direct-text').hidden = false;
-      $('direct-status').textContent = item.closed ? 'Session closed' : `${AGENTS[item.harness] || item.harness} · live`;
-      const transcript = $('direct-text');
-      const follow = transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop < 24;
-      const lines = item.events.map(({ event }) => event.type === 'text' ? event.delta
-        : event.type === 'diff' ? `\n${event.path}\n${event.patch}\n`
-        : event.type === 'tool' && event.state === 'running' ? `\nTool · ${event.name}\n`
-        : event.type === 'closed' && event.error ? `\n${event.error}\n`
-        : event.type === 'turn' && event.state !== 'started' ? `\n${event.error || event.state}\n` : '').join('');
-      if (lines) transcript.textContent = (transcript.textContent + lines).slice(-100_000);
-      if (follow) transcript.scrollTop = transcript.scrollHeight;
-      if (item.closed) directId = '';
-    } catch (err) {
-      if (project === K().projectId() && err.message !== 'auth') $('direct-status').textContent = err.message;
-    } finally { directBusy = false; }
-  }
   function renderApprovals(approvals) {
     const project = K().projectId();
     const key = JSON.stringify([project, approvals]);
@@ -391,9 +321,7 @@
       const tab = new URLSearchParams(location.search).get('tab');
       if (tab === 'inbox') { K().setView('inbox'); }
       if (tab === 'plan') document.getElementById('tab-plan').click();
-      $('direct-panel').hidden = K().isDevice();
       loadInbox();
-      setInterval(() => { if (!document.hidden) refreshDirect(); }, 1_000);
       setInterval(() => { if (!document.hidden) loadInbox(); }, 10_000);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) loadInbox(); });
       // A notification tapped while the app is open.

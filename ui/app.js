@@ -160,6 +160,8 @@
     $('chat').hidden = v !== 'chat';
     $('team').hidden = v !== 'team';
     $('work').hidden = v !== 'work';
+    $('live').hidden = v !== 'live';
+    for (const id of ['view-live', 'tab-live']) $(id).setAttribute('aria-pressed', v === 'live');
     $('crew').hidden = v !== 'agents';
     $('view-agents').setAttribute('aria-pressed', v === 'agents');
     $('view-work').setAttribute('aria-pressed', v === 'work');
@@ -178,6 +180,7 @@
   $('view-chat').addEventListener('click', () => setView('chat'));
   $('view-team').addEventListener('click', () => setView('team'));
   $('view-work').addEventListener('click', () => setView('work'));
+  for (const id of ['view-live', 'tab-live']) $(id).addEventListener('click', () => { closeDrawers(); setView('live'); });
   $('view-agents').addEventListener('click', () => setView('agents'));
   $('manage-agents').addEventListener('click', () => { closeDrawers(); setView('agents'); });
   $('tab-chat').addEventListener('click', () => { closeDrawers(); setView('chat'); });

@@ -39,6 +39,11 @@ createInterface({ input: process.stdin }).on('line', line => {
       send({ type: 'control_request', request_id: 'p1', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls' }, tool_use_id: 't1' } });
       return;
     }
+    if (first.text === 'ask network') {
+      send({ ...message, isReplay: true });
+      send({ type: 'control_request', request_id: 'p2', request: { subtype: 'can_use_tool', tool_name: 'SandboxNetworkAccess', input: { host: 'example.com' }, tool_use_id: 't2' } });
+      return;
+    }
     for (const recorded of captured) {
       const event = { ...recorded, session_id: sessionId };
       if (event.isReplay) event.uuid = message.uuid;

@@ -23,6 +23,8 @@ Most agents need no adapter: see "Adding an agent" in `CONTRIBUTING.md`.
 
 ## Traps
 
+- **Claude cannot take a message while it works; Codex can** (`can.steer`). To redirect Claude, stop the turn, wait until it has ended, then send. `redirect` in `src/daemon/direct.ts` does this.
+
 - **An agent's own "tests pass" is a claim.** Noctis runs the check itself.
 - **A sandboxed Claude cannot start a local server** unless `network.allowLocalBinding` is on. Without it the agent cannot open the app it built.
 - **Never answer a permission request with "allow" for the person.** With nobody there, refuse.
