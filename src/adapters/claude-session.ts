@@ -15,6 +15,18 @@ function imageBlock(path: string): object {
   return { type: 'image', source: { type: 'base64', media_type: type, data: readFileSync(path).toString('base64') } };
 }
 
+/** What an edit changed, from the structured result Claude Code sends beside a tool's text output. */
+export function claudeDiff(result: any): { path: string; patch: string } | undefined {
+  if (typeof result?.filePath !== 'string' || !Array.isArray(result.structuredPatch)) return undefined;
+  const hunks = result.structuredPatch.map((h: any) => [`@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@`, ...h.lines].join('\n'));
+  // A new file comes with its content and no hunks.
+  if (!hunks.length && result.type === 'create' && typeof result.content === 'string' && result.content) {
+    const lines = result.content.replace(/\n$/, '').split('\n');
+    hunks.push([`@@ -0,0 +1,${lines.length} @@`, ...lines.map((l: string) => `+${l}`)].join('\n'));
+  }
+  return hunks.length ? { path: result.filePath, patch: hunks.join('\n') } : undefined;
+}
+
 export async function openClaudeSession(bin: string, opts: SessionOptions, flags: Set<string>): Promise<AgentSession> {
   const id = opts.resume && !opts.resume.fork ? opts.resume.id : randomUUID();
   const sessionFlags = new Set(flags);
@@ -117,7 +129,7 @@ export async function openClaudeSession(bin: string, opts: SessionOptions, flags
     }
 
     const kind: Extract<SessionEvent, { type: 'request' }>['kind'] =
-      name === 'Bash' ? 'command' : name === 'WebFetch' || name === 'WebSearch' ? 'network' : 'file';
+      name === 'Bash' ? 'command' : ['WebFetch', 'WebSearch', 'SandboxNetworkAccess'].includes(name) ? 'network' : 'file';
     approvals.set(requestId, { controlId: requestId, answer: (answer) => {
       if (answer.type === 'text') throw new Error('This request needs allow or refuse.');
       if (answer.type === 'allow') sendControlResponse(requestId, { behavior: 'allow', updatedInput: input, toolUseID });
@@ -171,6 +183,8 @@ export async function openClaudeSession(bin: string, opts: SessionOptions, flags
         tools.delete(block.tool_use_id);
         const output = typeof block.content === 'string' ? block.content : JSON.stringify(block.content);
         events.push({ type: 'tool', id: block.tool_use_id, name, state: block.is_error ? 'failed' : 'done', output });
+        const diff = block.is_error ? undefined : claudeDiff(msg.tool_use_result);
+        if (diff) events.push({ type: 'diff', ...diff });
       }
     } else if (msg.type === 'result') {
       acceptTurn();

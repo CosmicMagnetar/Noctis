@@ -415,9 +415,7 @@ dialog.sheet::backdrop { background: rgba(10, 10, 12, .35); }
 
 .provider-notice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 10px; color: var(--muted); font-size: 0.875em; }
 
-#direct-text, .approval-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-#direct-text { max-height: 32vh; overflow: auto; }
-#direct-send textarea { display: block; width: 100%; margin: 6px 0; }
+.approval-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* The character office is an optional presentation layer. */
 .product-mark { display: block; flex: none; border-radius: 6px; }
@@ -457,7 +455,7 @@ body[data-character-theme="true"] .office-entry { display: none; }
 .setup-group { margin: 16px 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--r); }
 .setup-group h3 { color: var(--text); font-size: 14px; }
 .setup-group .setup-check { display: flex; align-items: center; gap: 8px; margin-bottom: 0; }
-.setup-field select, .inbox-tools select, #direct-agent { display: block; width: 100%; min-height: 38px; margin-top: 4px; padding: 6px 10px; font: inherit; color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); }
+.setup-field select, .inbox-tools select { display: block; width: 100%; min-height: 38px; margin-top: 4px; padding: 6px 10px; font: inherit; color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); }
 .provider-choice-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; font-size: 13px; }
 #provider-switch-settings-status:empty { display: none; }
 .profile-entry { min-width: 0; border: 1px solid var(--line); border-radius: var(--r); }
@@ -477,15 +475,13 @@ body[data-character-theme="true"] .office-entry { display: none; }
 .inbox-head h2 { font-size: 24px; }
 .inbox-tools { align-items: end; gap: 10px; margin: 0; }
 .inbox-agent-picker { border: 0; padding: 0; background: none; }
-.inbox-agent-form, #direct-start { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0; }
-.inbox-agent-form label, #direct-start label { color: var(--muted); font-size: 13px; }
-.inbox-agent-form select, #direct-agent { width: auto; max-width: 100%; margin-top: 0; }
-#inbox-status:empty, #direct-status:empty, .inbox-inner > div:empty { display: none; }
+.inbox-agent-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0; }
+.inbox-agent-form label { color: var(--muted); font-size: 13px; }
+.inbox-agent-form select { width: auto; max-width: 100%; margin-top: 0; }
+#inbox-status:empty, .inbox-inner > div:empty { display: none; }
 #inbox-empty { margin: 0; color: var(--muted); }
-#direct-panel { margin: 0; box-shadow: none; }
-#direct-panel > summary, .inbox-usage > summary { cursor: pointer; font-weight: 600; }
-#direct-panel[open] > summary, .inbox-usage[open] > summary { margin-bottom: 10px; }
-#direct-start .note { flex-basis: 100%; }
+.inbox-usage > summary { cursor: pointer; font-weight: 600; }
+.inbox-usage[open] > summary { margin-bottom: 10px; }
 @media (max-width: 480px) {
   .inbox-tools { display: grid; justify-items: start; }
   .profile-entry .profile { grid-template-columns: minmax(0, 1fr); }

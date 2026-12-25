@@ -382,7 +382,7 @@ export function createHandler(repo: string, token: string, scheduler?: Scheduler
         const body = await readBody(req);
         const action = body.action;
         const text = typeof body.text === 'string' ? body.text.trim() : '';
-        if (!['send', 'interrupt', 'close'].includes(action) || (action === 'send' && (!text || text.length > 12_000))) {
+        if (!['send', 'redirect', 'interrupt', 'close'].includes(action) || ((action === 'send' || action === 'redirect') && (!text || text.length > 12_000))) {
           return send(res, 400, { error: 'Choose a session action or enter a message.' });
         }
         if (!await liveDirect.control(liveSession[1]!, action, text)) return send(res, 404, { error: 'This session is unavailable.' });

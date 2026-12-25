@@ -73,3 +73,16 @@ test('Claude is told plainly that the person refused, and receives images', { ti
   assert.equal(await collectTurn(events), `base64 image/png ${Buffer.from('pixels').toString('base64')}`);
   await assert.rejects(session.send([{ type: 'image', path: join(dir, 'notes.pdf') }]), /PNG, JPEG, GIF and WebP/);
 });
+
+test('a command that wants the internet asks for the internet, not for a file', { timeout: 15_000 }, async (t) => {
+  const session = await adapter.open!({ cwd: process.cwd(), profile: { harness: 'claude' } });
+  t.after(() => session.close());
+  await session.send([{ type: 'text', text: 'ask network' }]);
+  for await (const event of session.events) {
+    assert.notEqual(event.type, 'closed');
+    if (event.type !== 'request') continue;
+    assert.equal(event.kind, 'network');
+    assert.match(event.text, /example\.com/);
+    break;
+  }
+});
