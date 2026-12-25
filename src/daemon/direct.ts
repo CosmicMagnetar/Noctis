@@ -51,6 +51,7 @@ export class DirectSessions {
     closed: boolean;
   };
   private starting = false;
+  private stopped = false;
   private pending = new Map<string, Pending>();
   private workerRequests = new Map<string, { request: InboxRequest; resolve: (answer: boolean) => void }>();
 
@@ -80,6 +81,10 @@ export class DirectSessions {
     this.starting = true;
     try {
       const agent = await launch();
+      if (this.stopped) {
+        await agent.close().catch(() => undefined);
+        throw new Error('Noctis is closing.');
+      }
       const session = { id: randomUUID(), harness, agent, entries: [], size: 0, sequence: 0, turn: false, turnEnded: new Set<() => void>(), closed: false };
       this.current = session;
       void this.read(session);
@@ -87,6 +92,12 @@ export class DirectSessions {
     } finally {
       this.starting = false;
     }
+  }
+
+  /** Noctis is closing or moving to another project: an agent nobody can see must not go on working. */
+  async shutdown(): Promise<void> {
+    this.stopped = true;
+    if (this.current && !this.current.closed) await this.current.agent.close().catch(() => undefined);
   }
 
   private record(session: NonNullable<DirectSessions['current']>, event: LiveEvent) {

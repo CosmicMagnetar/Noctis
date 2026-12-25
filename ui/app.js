@@ -455,7 +455,7 @@
       settings.type = 'button';
       settings.className = 'text-btn';
       settings.textContent = 'Settings';
-      settings.addEventListener('click', () => openSetup(false));
+      settings.addEventListener('click', () => openSetup());
       out.append(' ', settings);
     }
     return note.textContent;
@@ -517,7 +517,7 @@
               out.before(notice);
             }
             notice.innerHTML = `<span>${esc(e.text)}</span> <button class="text-btn" type="button">Settings</button>`;
-            notice.querySelector('button').addEventListener('click', () => openSetup(false));
+            notice.querySelector('button').addEventListener('click', () => openSetup());
           }
           else if (e.type === 'adapt') body.querySelector('.debate-slot').innerHTML = `<p class="shape-chip is-${esc(e.mode)}"><b>${e.mode === 'solo' ? 'Solo' : 'Team'}</b> ${esc(e.why)}</p>`;
           else if (e.type === 'voice' && e.role !== 'manager') {
@@ -1173,8 +1173,8 @@
   const stepOff = (i) => i === 2 && !voiceReady;
   let step = 0;
   const INSTALL = { claude: 'npm install -g @anthropic-ai/claude-code', codex: 'npm install -g @openai/codex', opencode: 'npm install -g opencode-ai', gemini: 'npm install -g @google/gemini-cli', hermes: 'see hermes-agent install docs' };
-  async function openSetup(first, target = 0) {
-    $('setup-title').textContent = first ? 'Welcome to Noctis' : 'Setup';
+  async function openSetup(target = 0) {
+    $('setup-title').textContent = 'Setup';
     step = target;
     if (target === 2) voiceCaps = await api('/api/voice').catch(() => voiceCaps);
     await renderStep();
@@ -1493,12 +1493,19 @@
     $('setup').close();
     ta.focus();
   });
-  $('open-settings').addEventListener('click', () => openSetup(false));
+  $('open-settings').addEventListener('click', () => openSetup());
 
   // The office (office.js) and the mascot builder (mascot.js) read the team through this.
   window.kaizenTeam = { api, plan: () => plan, decide, feedPush, who, agentName, fuelBar, STATUS, mood, kaiEl, agents: async () => (doctorCache || (doctorCache = await api('/api/doctor'))).clis };
 
   // ---------- boot ----------
+  // The computer opens on Live once; a phone or a link to a result opens on its own screen.
+  let opened = false;
+  function openFirstView() {
+    if (opened || !token) return;
+    opened = true;
+    if (!window.kaizen.isDevice() && !new URLSearchParams(location.search).has('result')) setView('live');
+  }
   async function boot() {
     // Opened from the pairing QR: wait for phone.js to trade the code for this phone's token.
     if (pairing) await pairing;
@@ -1510,6 +1517,7 @@
       if (err.message !== 'auth') flash(err.message);
       return;
     }
+    openFirstView();
     openConvo(currentConvoId());
     renderPlan();
     renderTeam();
@@ -1520,16 +1528,15 @@
     window.kaizenMascot?.load();
     api('/api/voice').then((v) => { voiceCaps = v; }).catch(() => {});
     setInterval(() => { if (!document.hidden) loadRuns(); }, 8000);
-    const s = await api('/api/setup').catch(() => ({ done: true }));
-    if (!s.done && !link.has('result') && !window.kaizen.isDevice()) openSetup(true);
     if (link.has('talk') && !link.has('result')) window.kaizenTalk();
     document.dispatchEvent(new Event('kz:ready'));
     if (window.kzPhone) window.kzPhone.boot();
-    if (!link.has('result')) ta.focus();
+    if (!link.has('result')) (document.body.dataset.view === 'live' ? $('live-first') : ta).focus();
   }
   addEventListener('hashchange', () => { takeTokenFromHash(); });
   // phone.js (the inbox, pairing and push) uses the same API helper and views.
-  window.kaizen = { api, openVoiceSettings: () => openSetup(false, 2), projectId: () => project, setView, compose, openPlugins, esc, md, closeDrawers, loadNodes, say: (text) => { setView('chat'); ta.value = text; send(); }, isDevice: () => Boolean(token) && token === store.get('kz:device', '') };
+  window.kaizen = { api, install: INSTALL, openVoiceSettings: () => openSetup(2), projectId: () => project, setView, compose, openPlugins, esc, md, closeDrawers, loadNodes, say: (text) => { setView('chat'); ta.value = text; send(); }, isDevice: () => Boolean(token) && token === store.get('kz:device', '') };
   setView('chat');
+  openFirstView();
   boot();
 })();

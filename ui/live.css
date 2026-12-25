@@ -8,6 +8,16 @@
 .live-start-row label { color: var(--muted); font-size: 14px; }
 .live-start-row select { width: auto; margin: 0; min-height: 40px; padding: 6px 10px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; }
 .live-start-row .btn { margin-left: auto; }
+.live-agent-state { font-size: 14px; color: var(--muted); }
+.live-agent-state:empty { display: none; }
+.live-agent-state p { margin: 0 0 8px; color: var(--text); }
+.live-agent-state .live-fix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.live-agent-state code { flex: 1 1 240px; min-width: 0; padding: 8px 12px; font: 13px var(--mono); color: var(--text); background: var(--sunken); border-radius: var(--r-sm); overflow-wrap: anywhere; user-select: all; }
+.live-agent-state .live-more { margin: 8px 0 0; color: var(--muted); }
+.live-agent-state a { color: var(--accent); }
+.live-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.live-examples .chip { padding: 6px 12px; font-size: 13px; text-align: left; border-radius: var(--r); }
+.live-examples .chip:hover { background: var(--sunken); }
 .live-note { font-size: 14px; color: var(--muted); }
 .live-error { color: var(--bad); font-size: 14px; margin: 0; }
 .live-error:empty { display: none; }
@@ -59,6 +69,7 @@
   .live-files { border-left: 0; border-top: 1px solid var(--line); max-height: 32vh; padding: 10px 16px; }
 }
 @media (max-width: 520px) {
+  .live-examples .chip { flex: 1 0 100%; min-height: 44px; }
   .live-send { flex-wrap: wrap; }
   .live-send textarea { flex: 1 0 100%; font-size: 16px; }
   .live-send .btn { flex: 1; min-height: 44px; }

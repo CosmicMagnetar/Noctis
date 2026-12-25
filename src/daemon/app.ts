@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, dirname, join } from 'node:path';
 import { assetsDir } from '../cli/pet.js';
-import { repoRoot } from '../core/git.js';
+import { GitMissingError, repoRoot } from '../core/git.js';
 import { kaizenHome, linkNode, listNodes, nodeInfo, unlinkNode } from '../node/client.js';
 import { CODEX_ROW, SPRITE_ROWS, useMascot } from '../cli/kai.js';
 import { loadLooks, LOOK_PARTS, saveLook } from '../core/looks.js';
@@ -48,7 +48,8 @@ export async function listProjects(current: string): Promise<Project[]> {
 }
 
 export async function addProject(current: string, path: string): Promise<Project> {
-  const root = await repoRoot(path).catch(() => {
+  const root = await repoRoot(path).catch((err) => {
+    if (err instanceof GitMissingError) throw err;
     throw new Error('That folder is not inside a git repository.');
   });
   const p = { id: projectId(root), name: basename(root), path: root };

@@ -1,7 +1,8 @@
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { capture } from './exec.js';
+import { capture, type CaptureResult } from './exec.js';
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
   const res = await capture('git', args, { cwd });
@@ -9,8 +10,23 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
   return res.stdout.trim();
 }
 
+/** Git is not there. A Mac without Apple's tools has a `git` that only asks to install them. */
+export function gitMissing(res: Pick<CaptureResult, 'code' | 'stderr'>): boolean {
+  return (res.code === null && /ENOENT/.test(res.stderr)) || (res.code !== 0 && /xcode-select|xcrun: error|no developer tools/i.test(res.stderr));
+}
+
+export class GitMissingError extends Error {
+  constructor() {
+    super(`Noctis needs Git, and it is not installed. ${process.platform === 'darwin' ? 'Run: xcode-select --install' : process.platform === 'win32' ? 'Get it from https://git-scm.com' : 'Install the package named "git"'}`);
+  }
+}
+
 export async function repoRoot(cwd: string): Promise<string> {
   const res = await capture('git', ['rev-parse', '--show-toplevel'], { cwd });
+  if (gitMissing(res)) {
+    if (!existsSync(cwd)) throw new Error('That folder does not exist.'); // Starting git there fails the same way.
+    throw new GitMissingError();
+  }
   if (/not a git repository/i.test(res.stderr)) throw new Error('This folder is not a git project. Open one, or run "git init" here and commit your files.');
   if (res.code !== 0) throw new Error(`git could not read this folder: ${res.stderr.trim() || res.stdout.trim()}`);
   return res.stdout.trim();

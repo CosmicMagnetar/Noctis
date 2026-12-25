@@ -2,14 +2,14 @@
 // menu-bar / tray Kai and a global shortcut to talk to Kai from anywhere.
 // Everything stays on this machine: the server listens on 127.0.0.1 with a random port and token.
 import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, nativeTheme, session, shell, Tray } from 'electron';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 const here = import.meta.dirname;
 const kaizen = (p) => join(here, 'kaizen', 'dist', 'src', p);
 const { startServer } = await import(kaizen('daemon/server.js'));
-const { repoRoot } = await import(kaizen('core/git.js'));
+const { prepareFolder } = await import(kaizen('core/open-folder.js'));
 
 // Apps opened from Finder get a minimal PATH, so `claude`, `codex` and `git` from Homebrew,
 // nvm or ~/.local would be invisible. Borrow the PATH your login shell would have.
@@ -53,25 +53,29 @@ const isMac = process.platform === 'darwin';
 async function chooseProject() {
   const r = await dialog.showOpenDialog(win ?? undefined, {
     title: 'Open a project',
-    message: 'Choose a project folder. Noctis works in git repositories.',
+    message: 'Choose the folder of one project. It can be any folder, even an empty one.',
     buttonLabel: 'Open',
     properties: ['openDirectory'],
   });
   return r.canceled ? undefined : r.filePaths[0];
 }
 
+/** Check a folder and, if needed and agreed, save its first version. The project's root, or undefined. */
+const prepare = (folder) => prepareFolder(folder, {
+  ask: async ({ message, detail, buttons }) => {
+    const options = { type: 'question', message, detail, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true };
+    return (win ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options)).response;
+  },
+  choose: chooseProject,
+  getGit: async () => {
+    if (isMac) execFile('/usr/bin/xcode-select', ['--install'], () => {}); // Fails when Apple's window is already open.
+    else await shell.openExternal('https://git-scm.com/downloads');
+  },
+});
+
 async function openProject(folder) {
-  let repo;
-  try {
-    repo = await repoRoot(folder);
-  } catch {
-    await dialog.showMessageBox(win ?? undefined, {
-      type: 'warning',
-      message: 'That folder is not a git repository.',
-      detail: 'Noctis runs every task in its own git worktree so your checkout stays untouched. Run "git init" there, or pick another folder.',
-    });
-    return false;
-  }
+  const repo = await prepare(folder);
+  if (!repo) return false;
   if (server) await server.close();
   server = await startServer({ repo, port: 0, host: '127.0.0.1' });
   currentRepo = repo;
@@ -87,7 +91,8 @@ async function openProject(folder) {
 
 /** Add another repository to the open window's project list (switch to it in the sidebar). */
 async function addProject() {
-  const folder = await chooseProject();
+  const chosen = await chooseProject();
+  const folder = chosen && server && (await prepare(chosen));
   if (!folder || !server) return;
   const res = await fetch(`${server.url}/api/projects`, { method: 'POST', headers: { authorization: `Bearer ${server.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path: folder }) });
   if (!res.ok) {
@@ -198,7 +203,7 @@ function welcome() {
   const dark = nativeTheme.shouldUseDarkColors;
   const [bg, fg, muted, accent] = dark ? ['#121316', '#e7e7e4', '#a0a1a7', '#7d9bff'] : ['#f7f6f3', '#1c1c1a', '#66645f', '#3563e9'];
   return `<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-items:center;background:${bg};color:${fg};font:16px -apple-system,'Segoe UI',system-ui;-webkit-app-region:drag">
-  <div style="text-align:center"><h1 style="color:${accent};margin:0 0 8px;font-weight:650">Noctis</h1><p style="color:${muted}">Open a project to start: File → Open Project… (${isMac ? '⌘O' : 'Ctrl+O'})</p></div></body>`;
+  <div style="text-align:center"><h1 style="color:${accent};margin:0 0 8px;font-weight:650">Noctis</h1><p style="color:${muted}">Choose a folder to work in: File → Open Project… (${isMac ? '⌘O' : 'Ctrl+O'}). Any folder is fine, even an empty one.</p></div></body>`;
 }
 
 const single = app.requestSingleInstanceLock();
@@ -226,6 +231,14 @@ else {
   });
   app.on('window-all-closed', () => { if (!tray) app.quit(); });
   app.on('activate', () => (win ? showWindow() : createWindow()));
-  app.on('before-quit', () => { quitting = true; server?.close(); });
+  app.on('before-quit', (e) => {
+    quitting = true;
+    if (!server) return;
+    // Stop a live agent first, or it would go on changing files with nobody watching.
+    e.preventDefault();
+    const closing = server.close();
+    server = undefined;
+    void Promise.race([closing, new Promise((ok) => setTimeout(ok, 5000))]).catch(() => {}).then(() => app.quit());
+  });
   app.on('will-quit', () => globalShortcut.unregisterAll());
 }
