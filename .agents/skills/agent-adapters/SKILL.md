@@ -23,6 +23,8 @@ Most agents need no adapter: see "Adding an agent" in `CONTRIBUTING.md`.
 
 ## Traps
 
+- **Never try a real `codex login` in a test, even with a throwaway `CODEX_HOME`.** It opens the person's real browser, which can finish the sign-in by itself. `test/agent-setup.test.ts` uses stand-ins.
+- **A new agent is in `~/.local/bin`, which an app opened from the Dock does not search.** `useLocalBin` in `src/core/agent-setup.ts` adds it. Without it the screen says "ready" and the start fails.
 - **Claude cannot take a message while it works; Codex can** (`can.steer`). To redirect Claude, stop the turn, wait until it has ended, then send. `redirect` in `src/daemon/direct.ts` does this.
 
 - **An agent's own "tests pass" is a claim.** Noctis runs the check itself.

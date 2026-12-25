@@ -225,6 +225,7 @@
     looking = (async () => {
       if (fresh) renderAgent('Checking…');
       try {
+        setups = await K().api('/api/agent-setup').catch(() => ({})); // An install goes on while this page is reloaded.
         const { clis } = await K().api(`/api/doctor${fresh ? '?fresh=1' : ''}`);
         agents = Object.fromEntries(Object.keys(NAMES).map((name) => {
           const c = clis.find((x) => x.id === name);
@@ -235,44 +236,112 @@
         if (!chosen && !works(pick.value)) pick.value = Object.keys(NAMES).find(works) || pick.value;
       } catch { agents = null; looking = null; }
       renderAgent();
+      void watchSetup();
     })();
     return looking;
+  }
+
+  const COMPANY = { claude: 'Anthropic', codex: 'OpenAI' };
+  const ACCOUNT = { claude: 'You need a paid Claude plan or an Anthropic Console account.', codex: 'You need a ChatGPT account.' };
+  const ALSO = { claude: '', codex: ' It also adds a line to your shell settings, so Terminal finds it.' };
+  // The same installers the button runs, for people who would rather do it themselves.
+  const WINDOWS = /Win/.test(navigator.platform);
+  const BY_HAND = WINDOWS
+    ? { claude: 'irm https://claude.ai/install.ps1 | iex', codex: 'irm https://chatgpt.com/codex/install.ps1 | iex' }
+    : { claude: 'curl -fsSL https://claude.ai/install.sh | bash', codex: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh' };
+  let setups = {}; // agent -> how its install or sign-in is going, from the server
+  let watching = false;
+
+  function button(label, onClick, cls = 'btn') {
+    const b = el('button', cls, label);
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  async function setUp(agent, action) {
+    try {
+      setups = await K().api('/api/agent-setup', { method: 'POST', body: JSON.stringify({ agent, action }) });
+    } catch (err) {
+      setups = { ...setups, [agent]: { step: 'failed', error: err.message } };
+    }
+    renderAgent();
+    void watchSetup();
+  }
+
+  /** Follow a running install or sign-in until it ends, then look at the agents again. */
+  async function watchSetup() {
+    if (watching) return;
+    watching = true;
+    const busyNow = () => Object.values(setups).some((s) => s.step === 'installing' || s.step === 'signing-in');
+    let changed = false;
+    try {
+      while (busyNow()) {
+        changed = true;
+        await new Promise((r) => setTimeout(r, 1000));
+        const before = JSON.stringify(setups);
+        setups = await K().api('/api/agent-setup').catch(() => setups);
+        if (JSON.stringify(setups) !== before) renderAgent();
+      }
+    } finally { watching = false; }
+    if (changed) await checkAgents(true);
   }
 
   function renderAgent(note) {
     const host = $('live-agent-state');
     const name = $('live-agent').value;
+    const label = NAMES[name];
     const state = agents?.[name];
+    const setup = setups[name] || { step: 'idle' };
     const blocked = state === 'missing' || state === 'signed-out';
     $('live-begin').dataset.blocked = blocked || '';
     $('live-begin').disabled = acting || blocked;
     if (note) { host.textContent = note; return; }
-    if (!blocked) { host.textContent = state === 'ready' ? `${NAMES[name]} is ready.` : ''; return; }
-    const command = state === 'missing' ? K().install[name] : SIGN_IN[name];
-    const fix = el('div', 'live-fix');
-    const code = el('code', '', command);
-    const copy = el('button', 'btn', 'Copy');
-    const again = el('button', 'btn', 'Check again');
-    copy.type = again.type = 'button';
-    copy.addEventListener('click', () => {
+    if (!blocked) { host.textContent = state === 'ready' ? `${label} is ready.` : ''; return; }
+
+    const row = el('div', 'live-fix');
+    if (setup.step === 'installing' || setup.step === 'signing-in') {
+      row.append(button('Cancel', () => void setUp(name, 'stop')));
+      const parts = [el('p', '', setup.step === 'installing'
+        ? `Installing ${label}. This can take a few minutes.`
+        : `Finish signing in to ${label} in your browser. This page notices when you are done.`)];
+      if (setup.url) {
+        const open = el('a', '', 'Browser did not open? Open the sign-in page');
+        open.href = setup.url;
+        open.target = '_blank';
+        open.rel = 'noopener noreferrer';
+        row.append(open);
+      }
+      host.replaceChildren(...parts, row);
+      return;
+    }
+
+    const missing = state === 'missing';
+    row.append(
+      button(missing ? `Install ${label}` : `Sign in to ${label}`, () => void setUp(name, missing ? 'install' : 'sign-in'), 'btn primary'),
+      button('Check again', () => void checkAgents(true)),
+    );
+    const parts = [
+      el('p', '', missing ? `${label} is not installed on this computer.` : `${label} is installed. Sign in once to use it.`),
+      row,
+      el('p', 'live-more', missing
+        ? `Downloads and runs ${COMPANY[name]}’s own installer. It goes in your own folder and needs no administrator password.${WINDOWS ? '' : ALSO[name]} ${ACCOUNT[name]}`
+        : `Opens ${COMPANY[name]}’s sign-in page in your browser. Noctis never sees your password. ${ACCOUNT[name]}`),
+    ];
+    if (setup.step === 'failed') parts.unshift(el('p', 'live-error', setup.error));
+
+    const own = el('details', 'live-more');
+    const code = el('code', '', missing ? BY_HAND[name] : SIGN_IN[name]);
+    const copy = button('Copy', () => {
       // The desktop app refuses the clipboard permission; copying a selection needs none.
       getSelection().selectAllChildren(code);
       copy.textContent = document.execCommand('copy') ? 'Copied' : 'Press Ctrl or ⌘ + C';
     });
-    again.addEventListener('click', () => void checkAgents(true));
-    fix.append(code, copy, again);
-    host.replaceChildren(el('p', '', state === 'missing'
-      ? `${NAMES[name]} is not installed on this computer. Open your Terminal app, paste this line and press Enter:`
-      : `${NAMES[name]} is installed but not signed in. Open your Terminal app, paste this line and press Enter:`), fix);
-    if (state === 'missing') {
-      const guide = el('a', '', 'Open the install guides');
-      guide.href = '/launch#install-agents';
-      guide.target = '_blank';
-      guide.rel = 'noopener';
-      const more = el('p', 'live-more', 'If Terminal says npm was not found: ');
-      more.append(guide);
-      host.append(more);
-    }
+    const line = el('div', 'live-fix');
+    line.append(code, copy);
+    own.append(el('summary', '', `Do it in ${WINDOWS ? 'PowerShell' : 'Terminal'} instead`), line);
+    parts.push(own);
+    host.replaceChildren(...parts);
   }
 
   /** One action at a time, then the newest state. Returns whether it worked. */

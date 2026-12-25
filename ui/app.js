@@ -1535,7 +1535,7 @@
   }
   addEventListener('hashchange', () => { takeTokenFromHash(); });
   // phone.js (the inbox, pairing and push) uses the same API helper and views.
-  window.kaizen = { api, install: INSTALL, openVoiceSettings: () => openSetup(2), projectId: () => project, setView, compose, openPlugins, esc, md, closeDrawers, loadNodes, say: (text) => { setView('chat'); ta.value = text; send(); }, isDevice: () => Boolean(token) && token === store.get('kz:device', '') };
+  window.kaizen = { api, openVoiceSettings: () => openSetup(2), projectId: () => project, setView, compose, openPlugins, esc, md, closeDrawers, loadNodes, say: (text) => { setView('chat'); ta.value = text; send(); }, isDevice: () => Boolean(token) && token === store.get('kz:device', '') };
   setView('chat');
   openFirstView();
   boot();

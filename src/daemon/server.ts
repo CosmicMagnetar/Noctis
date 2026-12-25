@@ -45,6 +45,7 @@ import { detectEngines, ENGINES, engineOrder, parseSpeak, parseKaiVoice, DEFAULT
 import { nodeRoutes } from '../node/serve.js';
 import { allDrafts, decideNodeDraft } from '../node/client.js';
 import { createApp } from './app.js';
+import { AgentSetup, useLocalBin } from '../core/agent-setup.js';
 import { automationStatus, checkHookToken, loadAutomations, Scheduler, setEnabled, whenKind } from '../core/automations.js';
 import { authorise } from './devices.js';
 import { keysVersion } from '../core/keys.js';
@@ -765,7 +766,9 @@ export async function startServer(opts: ServeOptions): Promise<{ url: string; to
   const off = opts.automations === false || (process.env.NODE_TEST_CONTEXT && !process.env.KAIZEN_HOME);
   const scheduler = off ? undefined : new Scheduler({ repo: opts.repo, backends: () => (backends ??= pickBackends()) });
   const lives = new Set<DirectSessions>();
-  const handler = createApp(opts.repo, token, (repo) => createHandler(repo, token, repo === opts.repo ? scheduler : undefined, lives));
+  const agentSetup = new AgentSetup();
+  if (!process.env.NODE_TEST_CONTEXT) useLocalBin(); // Tests choose their agents through PATH.
+  const handler = createApp(opts.repo, token, (repo) => createHandler(repo, token, repo === opts.repo ? scheduler : undefined, lives), agentSetup);
   const server = createServer((req, res) => void handler(req, res));
   await new Promise<void>((ok, fail) => server.once('error', fail).listen(opts.port, opts.host, ok));
   scheduler?.start();
@@ -773,6 +776,7 @@ export async function startServer(opts: ServeOptions): Promise<{ url: string; to
   setServePort(port, opts.host);
   return { url: `http://${opts.host}:${port}`, token, port, close: async () => {
     scheduler?.stop();
+    agentSetup.stop();
     await Promise.all([new Promise<void>((ok) => server.close(() => ok())), ...[...lives].map((live) => live.shutdown())]);
   } };
 }

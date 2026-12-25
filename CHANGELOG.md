@@ -24,7 +24,7 @@
 
 **Live**
 - The app has a Live view: tell Claude or Codex what you want, watch each step and the files it changes, answer its requests, and stop or redirect it at any time. It replaces the plain panel in the Inbox.
-- The app opens on Live and says whether Claude and Codex are ready. When one is not installed or signed in, it shows the one line that fixes it.
+- The app opens on Live and says whether Claude and Codex are ready. When one is missing, a button runs the company's own installer, with no `npm` or Terminal needed. When one is not signed in, a button opens its sign-in page.
 - A live session keeps its whole conversation when you reload, and gives you 10 minutes to answer a request instead of 2.
 - Quitting the app or opening another project stops a live agent. It used to go on working unseen.
 
