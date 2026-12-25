@@ -110,6 +110,13 @@ if (/^LIMIT\b/.test(task)) {
   out({ type: 'result', subtype: 'success', is_error: true, result: "You've hit your 5-hour limit · resets 3pm", total_cost_usd: 0.02, usage: { input_tokens: 40, output_tokens: 10 } });
   process.exit(1);
 }
+if (/^CRASH\b/.test(task)) {
+  // Writes its file, then dies before finishing.
+  const file = task.match(/WRITE (\S+)/)?.[1];
+  if (file) fs.writeFileSync(file, 'half by claude\n');
+  out({ type: 'result', subtype: 'error_during_execution', is_error: true, result: 'stand-in crashed on purpose' });
+  process.exit(1);
+}
 if (/^BLOCKED\b/.test(task)) {
   // The agent ends cleanly but every write was refused, the way Claude Code reports a denied permission.
   out({ type: 'result', subtype: 'success', result: "I couldn't create notes.md. Writing it needs approval, so the write was denied.", total_cost_usd: 0.01, usage: { input_tokens: 50, output_tokens: 20 } });

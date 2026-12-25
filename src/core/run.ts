@@ -65,7 +65,7 @@ const BLOCKED = /\b(couldn'?t|could not|can'?t|cannot|unable to|was (denied|bloc
 export async function saveUnfinished(run: RunRecord): Promise<void> {
   if (!run.branch) return;
   await commitAll(run.cwd, `wip: ${run.task.slice(0, 50)} (stopped on ${run.profile.harness})`);
-  if (run.startSha && !run.planId) run.diff = await diffStat(run.repo, run.startSha, run.branch);
+  if (run.startSha) run.diff = await diffStat(run.repo, run.startSha, run.branch);
 }
 
 export async function executeRun(opts: StartRun): Promise<RunRecord> {

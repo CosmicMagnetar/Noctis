@@ -26,6 +26,7 @@
 - Ctrl+C during `noctis bench` stops the agent too. It used to keep working on your plan.
 - The reviewer sees changes of up to 60,000 characters in full, not 14,000. In a longer one only the biggest files are cut, and after passing tests a part it was not shown no longer fails the work.
 - A retry that finds the earlier work already complete is judged by the tests and the review. Before, a word like "refused" or "couldn't" in its summary marked finished work as failed.
+- When an agent crashes after changing files and Kai gives up on the part, its branch is kept. Before, the unfinished work was deleted.
 
 **Hosting**
 - `deploy/hostinger.yml`, a Compose file that needs no checkout. Its image will be published to GitHub's registry on every release and installs your agents on the first start. The "Deploy on Hostinger" button stays hidden until that image exists.
