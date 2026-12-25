@@ -22,6 +22,11 @@
 - When Git is missing, the app says so and offers a way to get it.
 - The setup screens no longer open by themselves. They are in Settings.
 
+**Desktop downloads**
+- The desktop app says once when a newer version is out, and "Get it" opens the download page. Nothing is installed by itself. The Help menu has "Check for Updates" and a switch for the daily check, which asks GitHub for the latest version number and sends nothing about you or your project.
+- The Mac app is signed as a whole, without an Apple account. macOS still asks you to confirm the first start.
+- Each release carries the app for Mac, Windows and Linux next to the terminal version.
+
 **Live**
 - The app has a Live view: tell Claude or Codex what you want, watch each step and the files it changes, answer its requests, and stop or redirect it at any time. It replaces the plain panel in the Inbox.
 - The app opens on Live and says whether Claude and Codex are ready. When one is missing, a button runs the company's own installer, with no `npm` or Terminal needed. When one is not signed in, a button opens its sign-in page.

@@ -1,10 +1,8 @@
 # Publishes the server image that deploy/hostinger.yml runs: ghcr.io/cosmicmagnetar/noctis.
-# Runs on a version tag, or from the Actions tab ("Run workflow").
+# Runs only from the Actions tab ("Run workflow"), so that a release does not publish an untested image.
 name: Server image
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
 permissions:
   contents: read
   packages: write

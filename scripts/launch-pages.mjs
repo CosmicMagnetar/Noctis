@@ -33,7 +33,7 @@ const pages = {
       <button type="button" class="button copy-command" hidden>Copy command</button><span id="copy-status" role="status"></span></div>
       <p>After installing, open Noctis with <code>noctis</code>. If your shell cannot find it, open <code>~/.local/bin/noctis</code>.</p>
       <a class="button" href="${repo}/releases/latest">Downloads and checksums</a></section>
-      <section class="section"><h2>Desktop and browser</h2><p>Desktop installers are pending platform checks. To open the browser workspace from a working CLI installation, run <code>noctis serve</code> and open the local address it prints.</p></section>
+      <section class="section"><h2>Desktop and browser</h2><p><a href="https://noctis-launch.vercel.app/install.html#downloads">Download the desktop app</a> for Mac, Windows or Linux. To open the browser workspace from a working CLI installation, run <code>noctis serve</code> and open the local address it prints.</p></section>
       <section class="section"><h2>Pair a phone</h2><p>Open <strong>Phone</strong> on the computer and scan its QR code. Your phone needs a route to the Noctis workspace. Home-screen installation and notifications require HTTPS.</p></section>`,
   },
   contribute: {

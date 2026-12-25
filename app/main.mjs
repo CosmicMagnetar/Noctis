@@ -10,6 +10,7 @@ const here = import.meta.dirname;
 const kaizen = (p) => join(here, 'kaizen', 'dist', 'src', p);
 const { startServer } = await import(kaizen('daemon/server.js'));
 const { prepareFolder } = await import(kaizen('core/open-folder.js'));
+const { DOWNLOADS_URL, isNewer, latestVersion, shouldTell, updateCheckDue } = await import(kaizen('core/updates.js'));
 
 // Apps opened from Finder get a minimal PATH, so `claude`, `codex` and `git` from Homebrew,
 // nvm or ~/.local would be invisible. Borrow the PATH your login shell would have.
@@ -103,6 +104,39 @@ async function addProject() {
   await win.webContents.executeJavaScript('window.kaizenProjectsChanged && window.kaizenProjectsChanged()');
 }
 
+const rememberUpdate = (changes) => {
+  const s = loadSettings();
+  saveSettings({ ...s, updates: { ...s.updates, ...changes } });
+};
+const updateSource = () => (app.isPackaged ? undefined : process.env.NOCTIS_UPDATE_URL); // A stand-in for trying the notice from source.
+
+/** Look for a newer version. By itself it speaks up once per version; when the person asked, it always answers. */
+async function checkForUpdates(asked) {
+  const current = app.getVersion();
+  if (!asked && !updateCheckDue(loadSettings().updates ?? {})) return;
+  const show = (options) => (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options));
+  let latest;
+  try {
+    latest = await latestVersion(fetch, updateSource());
+  } catch {
+    if (asked) await show({ type: 'warning', message: 'Could not check for updates.', detail: 'Check your internet connection and try again.' });
+    return;
+  }
+  rememberUpdate({ checkedAt: Date.now() });
+  if (asked ? !isNewer(latest, current) : !shouldTell(latest, current, loadSettings().updates ?? {})) {
+    if (asked) await show({ type: 'info', message: 'Noctis is up to date.', detail: `You have version ${current}.` });
+    return;
+  }
+  rememberUpdate({ told: latest });
+  const { response } = await show({
+    type: 'info',
+    message: `Noctis ${latest} is available.`,
+    detail: `You have ${current}. "Get it" opens the download page. Install the new version over this one; your projects and settings stay.`,
+    buttons: ['Get it', 'Later'], defaultId: 0, cancelId: 1, noLink: true,
+  });
+  if (response === 0) await shell.openExternal(DOWNLOADS_URL);
+}
+
 function showWindow() {
   if (!win) return;
   if (win.isMinimized()) win.restore();
@@ -130,7 +164,12 @@ function buildTray() {
 }
 
 function buildMenu() {
-  const recent = (loadSettings().recent ?? []).filter(existsSync);
+  const settings = loadSettings();
+  const recent = (settings.recent ?? []).filter(existsSync);
+  const updates = [
+    { label: 'Check for Updates…', click: () => void checkForUpdates(true) },
+    { label: 'Check Automatically', type: 'checkbox', checked: settings.updates?.auto !== false, click: (item) => rememberUpdate({ auto: item.checked }) },
+  ];
   const template = [
     ...(isMac ? [{ role: 'appMenu' }] : []),
     {
@@ -149,6 +188,7 @@ function buildMenu() {
     { role: 'editMenu' },
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' },
+    { role: 'help', submenu: updates },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -220,6 +260,8 @@ else {
     }
     if (voiceCalls && !globalShortcut.register(TALK_KEY, talkToKai)) console.warn(`Noctis: ${TALK_KEY} is taken by another app.`);
     await createWindow();
+    void checkForUpdates(false);
+    setInterval(() => void checkForUpdates(false), 60 * 60_000).unref?.(); // The app can stay open for weeks; at most one check a day is made.
     // Self-check used by the build script: capture the window and quit.
     if (process.env.KAIZEN_APP_SNAPSHOT) {
       setTimeout(async () => {

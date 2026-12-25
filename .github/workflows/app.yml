@@ -1,6 +1,8 @@
 # Builds the Noctis desktop app on real machines: .dmg (Mac), .exe installer (Windows),
 # AppImage and .deb (Linux). Mac and Linux run the full test suite first.
-# Trigger it from the Actions tab ("Run workflow"), or by pushing a tag like v0.3.0.
+# The Mac machine also builds the terminal version for Apple silicon.
+# Trigger it from the Actions tab ("Run workflow") to only build, or push a tag like v0.4.0 to also
+# collect everything in a draft release. A person looks at the draft and publishes it.
 name: Desktop app
 on:
   workflow_dispatch:
@@ -13,8 +15,10 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            script: dmg
-            files: app/release/*.dmg
+            script: dmg:all
+            files: |
+              app/release/*.dmg
+              cli/noctis-cli-*
           - os: windows-latest
             script: win
             files: app/release/*.exe
@@ -55,7 +59,41 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $null -ne $setup.repo -or $setup.ready -or !$setup.next.Count) { exit 1 }
       - run: cd app && npm ci --no-audit --no-fund && npm run ${{ matrix.script }}
         shell: bash
+      # Without a whole signature macOS calls a downloaded app damaged and offers no way to open it.
+      - name: The Mac apps are signed as a whole
+        if: runner.os == 'macOS'
+        run: |
+          for dmg in app/release/*.dmg; do
+            mount=$(mktemp -d)
+            hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
+            codesign --verify --deep --strict --verbose=2 "$mount/Noctis.app"
+            hdiutil detach "$mount"
+          done
+      - name: Terminal version for Apple silicon
+        if: runner.os == 'macOS'
+        run: |
+          mkdir cli
+          tarball=$(npm pack --pack-destination "$RUNNER_TEMP" --silent | tail -1)
+          npm install --prefix "$RUNNER_TEMP/cli" --install-strategy=nested --omit=dev --no-audit --no-fund "$RUNNER_TEMP/$tarball"
+          bash scripts/bundle-cli.sh "$RUNNER_TEMP/cli/node_modules/@cosmicmagnetar/noctis" "$(node -p process.execPath)" cli/noctis-cli-darwin-arm64.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: Noctis-${{ runner.os }}
           path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  draft:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: files }
+      - name: Put every file in a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: bash scripts/draft-release.sh "$TAG" files
