@@ -105,3 +105,19 @@ test("Codex's added and deleted files become diffs, and its edits stay as they a
   assert.equal(codexPatch({ diff: 'one\n', kind: { type: 'delete' } }), '@@ -1,1 +0,0 @@\n-one');
   assert.equal(codexPatch({ diff: '@@ -1 +1 @@\n-a\n+b\n', kind: { type: 'update' } }), '@@ -1 +1 @@\n-a\n+b\n');
 });
+
+test('closing Noctis ends a live session, also one that is still starting', async () => {
+  const { live, id } = await open();
+  await live.shutdown();
+  await delay(10);
+  assert.equal(live.status(id, 0)!.closed, true);
+
+  const slow = standIn(false);
+  let closed = false;
+  const agent = { ...slow.agent, close: async () => { closed = true; } };
+  const starting = new DirectSessions();
+  const opening = starting.open('claude', async () => { await delay(30); return agent; });
+  await starting.shutdown();
+  await assert.rejects(opening, /closing/);
+  assert.equal(closed, true);
+});

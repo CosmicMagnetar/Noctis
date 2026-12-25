@@ -129,9 +129,10 @@ async function hook(req: IncomingMessage, res: ServerResponse, id: string, sched
   return send(res, 202, { queued: true, id });
 }
 
-export function createHandler(repo: string, token: string, scheduler?: Scheduler) {
+export function createHandler(repo: string, token: string, scheduler?: Scheduler, lives?: Set<DirectSessions>) {
   const store = new RunStore(repo);
   const liveDirect = new DirectSessions();
+  lives?.add(liveDirect);
   const switches = new ProviderSwitches(repo);
   const conversational = (backends: Backends, preferred = backends.fast) =>
     availableManager([preferred, backends.strong, backends.top, backends.other, ...(backends.additional ?? []), backends.local],
@@ -763,13 +764,17 @@ export async function startServer(opts: ServeOptions): Promise<{ url: string; to
   // Tests that start a server without their own KAIZEN_HOME must never run the person's real automations.
   const off = opts.automations === false || (process.env.NODE_TEST_CONTEXT && !process.env.KAIZEN_HOME);
   const scheduler = off ? undefined : new Scheduler({ repo: opts.repo, backends: () => (backends ??= pickBackends()) });
-  const handler = createApp(opts.repo, token, (repo) => createHandler(repo, token, repo === opts.repo ? scheduler : undefined));
+  const lives = new Set<DirectSessions>();
+  const handler = createApp(opts.repo, token, (repo) => createHandler(repo, token, repo === opts.repo ? scheduler : undefined, lives));
   const server = createServer((req, res) => void handler(req, res));
   await new Promise<void>((ok, fail) => server.once('error', fail).listen(opts.port, opts.host, ok));
   scheduler?.start();
   const port = (server.address() as { port: number }).port;
   setServePort(port, opts.host);
-  return { url: `http://${opts.host}:${port}`, token, port, close: () => { scheduler?.stop(); return new Promise((ok) => server.close(() => ok())); } };
+  return { url: `http://${opts.host}:${port}`, token, port, close: async () => {
+    scheduler?.stop();
+    await Promise.all([new Promise<void>((ok) => server.close(() => ok())), ...[...lives].map((live) => live.shutdown())]);
+  } };
 }
 
 export async function serve(opts: ServeOptions): Promise<void> {

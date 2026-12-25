@@ -157,7 +157,14 @@
         <div class="live-start-row">
           <label for="live-agent">Agent</label>
           <select id="live-agent"><option value="claude">Claude</option><option value="codex">Codex</option></select>
-          <button class="btn primary" type="submit">Start</button>
+          <button class="btn primary" id="live-begin" type="submit">Start</button>
+        </div>
+        <div class="live-agent-state" id="live-agent-state" role="status"></div>
+        <div class="live-examples" id="live-examples" role="group" aria-label="Examples">
+          <span>Try one:</span>
+          <button class="chip" type="button">Make a one-page website for my recipes</button>
+          <button class="chip" type="button">Explain in plain words what is in this folder</button>
+          <button class="chip" type="button">Find a problem in this project and fix it</button>
         </div>
         <p class="live-note">Changes go straight into your project files. For a separate copy you can keep or drop, ask in Chat instead.</p>
         <p class="live-error" id="live-start-error" role="alert"></p>

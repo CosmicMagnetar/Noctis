@@ -24,6 +24,10 @@
   let files = new Map(); // path -> patches, oldest first
   let picked = '';
 
+  let agents = null; // id -> 'ready' | 'missing' | 'signed-out' | 'unknown', once checked
+  let looking = null;
+  let chosen = false; // the person picked an agent, so do not pick one for them
+
   const visible = () => document.body.dataset.view === 'live';
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -212,6 +216,65 @@
     } finally { busy = false; }
   }
 
+  // ---------- can the chosen agent work? ----------
+  const SIGN_IN = { claude: 'claude auth login', codex: 'codex login' };
+
+  /** Ask once per page, or again when the person says they fixed it. A failed check never blocks. */
+  function checkAgents(fresh) {
+    if (!K() || K().isDevice() || (looking && !fresh)) return looking;
+    looking = (async () => {
+      if (fresh) renderAgent('Checking…');
+      try {
+        const { clis } = await K().api(`/api/doctor${fresh ? '?fresh=1' : ''}`);
+        agents = Object.fromEntries(Object.keys(NAMES).map((name) => {
+          const c = clis.find((x) => x.id === name);
+          return [name, !c || !c.installed ? 'missing' : { 'signed-in': 'ready', 'signed-out': 'signed-out' }[c.auth?.state] || 'unknown'];
+        }));
+        const pick = $('live-agent');
+        const works = (name) => agents[name] === 'ready' || agents[name] === 'unknown';
+        if (!chosen && !works(pick.value)) pick.value = Object.keys(NAMES).find(works) || pick.value;
+      } catch { agents = null; looking = null; }
+      renderAgent();
+    })();
+    return looking;
+  }
+
+  function renderAgent(note) {
+    const host = $('live-agent-state');
+    const name = $('live-agent').value;
+    const state = agents?.[name];
+    const blocked = state === 'missing' || state === 'signed-out';
+    $('live-begin').dataset.blocked = blocked || '';
+    $('live-begin').disabled = acting || blocked;
+    if (note) { host.textContent = note; return; }
+    if (!blocked) { host.textContent = state === 'ready' ? `${NAMES[name]} is ready.` : ''; return; }
+    const command = state === 'missing' ? K().install[name] : SIGN_IN[name];
+    const fix = el('div', 'live-fix');
+    const code = el('code', '', command);
+    const copy = el('button', 'btn', 'Copy');
+    const again = el('button', 'btn', 'Check again');
+    copy.type = again.type = 'button';
+    copy.addEventListener('click', () => {
+      // The desktop app refuses the clipboard permission; copying a selection needs none.
+      getSelection().selectAllChildren(code);
+      copy.textContent = document.execCommand('copy') ? 'Copied' : 'Press Ctrl or ⌘ + C';
+    });
+    again.addEventListener('click', () => void checkAgents(true));
+    fix.append(code, copy, again);
+    host.replaceChildren(el('p', '', state === 'missing'
+      ? `${NAMES[name]} is not installed on this computer. Open your Terminal app, paste this line and press Enter:`
+      : `${NAMES[name]} is installed but not signed in. Open your Terminal app, paste this line and press Enter:`), fix);
+    if (state === 'missing') {
+      const guide = el('a', '', 'Open the install guides');
+      guide.href = '/launch#install-agents';
+      guide.target = '_blank';
+      guide.rel = 'noopener';
+      const more = el('p', 'live-more', 'If Terminal says npm was not found: ');
+      more.append(guide);
+      host.append(more);
+    }
+  }
+
   /** One action at a time, then the newest state. Returns whether it worked. */
   async function act(fn, where = 'live-error') {
     if (acting) return false;
@@ -220,7 +283,7 @@
     for (const b of $('live').querySelectorAll('button[type=submit], .live-ask button')) b.disabled = true;
     try { await fn(); return true; } catch (err) { say(where, err); return false; } finally {
       acting = false;
-      for (const b of $('live').querySelectorAll('button[type=submit], .live-ask button')) b.disabled = false;
+      for (const b of $('live').querySelectorAll('button[type=submit], .live-ask button')) b.disabled = Boolean(b.dataset.blocked);
       await refresh();
     }
   }
@@ -237,7 +300,8 @@
     $('live-start').addEventListener('submit', (e) => {
       e.preventDefault();
       const text = $('live-first').value.trim();
-      if (!text) return;
+      if (!text || $('live-begin').disabled) return;
+      $('live-begin').textContent = 'Starting…'; // An agent takes a few seconds to open.
       void act(async () => {
         const opened = await K().api('/api/direct', { method: 'POST', body: JSON.stringify({ harness: $('live-agent').value }) });
         id = opened.id;
@@ -245,7 +309,7 @@
         renderState();
         await control('send', text);
         $('live-first').value = '';
-      }, 'live-start-error').then((ok) => { if (ok) $('live-message').focus(); else if (id) { say('live-error', { message: $('live-start-error').textContent }); say('live-start-error'); } });
+      }, 'live-start-error').then((ok) => { $('live-begin').textContent = 'Start'; if (ok) $('live-message').focus(); else if (id) { say('live-error', { message: $('live-start-error').textContent }); say('live-start-error'); } });
     });
     $('live-send').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -259,7 +323,14 @@
     $('live-stop').addEventListener('click', () => void stop());
     $('live-close').addEventListener('click', () => { if (ended) { reset(); $('live-first').focus(); } else void act(() => control('close')); });
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && visible() && turn && !e.isComposing) { e.preventDefault(); void stop(); } });
-    document.addEventListener('kz:view', () => { if (visible()) void refresh(); });
+    $('live-agent').addEventListener('change', () => { chosen = true; renderAgent(); });
+    $('live-examples').addEventListener('click', (e) => {
+      if (!e.target.matches('.chip')) return;
+      $('live-first').value = e.target.textContent;
+      $('live-first').focus();
+    });
+    document.addEventListener('kz:view', () => { if (visible()) { void refresh(); void checkAgents(); } });
+    document.addEventListener('kz:ready', () => { if (visible()) void checkAgents(); });
     document.addEventListener('kz:project', () => void refresh());
     // Fast while it is on screen; slow otherwise, to light the dot in the tab.
     let ticks = 0;
