@@ -12,12 +12,21 @@
 - An `ANTHROPIC_API_KEY` in your shell no longer replaces the Claude plan you are signed in with, including a `claude setup-token` login. When Claude Code does not say how it is signed in, the key is used and the run's log says so. `ELLERY_CLAUDE_KEY=1` uses the key; without a plan login, or with `ANTHROPIC_BASE_URL` set, the key is used as before.
 - On a Mac with only the Claude or ChatGPT desktop app, Noctis finds and uses the Claude Code or Codex inside it.
 
+**Mods**
+- `noctis mods add` takes plugins made for Claude Code, including ones with an interface mod. Claude Code gets the folder unchanged; Codex and OpenCode get the parts they can run, and the rest is listed.
+- Mod hooks work on OpenCode 2. Before, OpenCode 2 refused the hook plugin, so a guard never ran.
+- A mod that contains a link is refused.
+
 **Checking**
 - `"manager": { "specTests": true }`: while an agent codes, a model that never sees its work writes tests from the request, and the reviewer weighs their result. Off by default: it adds about $0.08 to each code part, and in our measurements the reviewer alone caught the same planted bugs.
 
 **Fixed**
+- A run says when an agent cannot take the model, effort or connectors chosen for it. These used to be dropped without a word.
+- On OpenCode 2, a run gets its own server. The shared one ignored the connectors, `ask_manager` and mods Noctis gave it.
+- Ctrl+C during `noctis bench` stops the agent too. It used to keep working on your plan.
 - The reviewer sees changes of up to 60,000 characters in full, not 14,000. In a longer one only the biggest files are cut, and after passing tests a part it was not shown no longer fails the work.
 - A retry that finds the earlier work already complete is judged by the tests and the review. Before, a word like "refused" or "couldn't" in its summary marked finished work as failed.
+- When an agent crashes after changing files and Kai gives up on the part, its branch is kept. Before, the unfinished work was deleted.
 
 **Hosting**
 - `deploy/hostinger.yml`, a Compose file that needs no checkout. Its image will be published to GitHub's registry on every release and installs your agents on the first start. The "Deploy on Hostinger" button stays hidden until that image exists.

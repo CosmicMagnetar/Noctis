@@ -94,9 +94,10 @@ test('budget applies before the first call, each vote, and optional audits', asy
 });
 
 test('a deadline aborts an in-flight vote and prevents further calls', async () => {
-  const small = scripted('small', ['debug'], undefined, { ms: 100 });
+  const small = scripted('small', ['debug'], undefined, { ms: 2000 });
   const big = scripted('big', ['debug']);
-  const out = await decide(d(), [small, big], { policy: { maxLatencyMs: 10 } });
+  // Long enough for the first call to start on a slow machine, well short of its answer.
+  const out = await decide(d(), [small, big], { policy: { maxLatencyMs: 250 } });
   assert.equal(out.limited, 'latency');
   assert.equal(out.answer, undefined);
   assert.equal(small.calls, 1);

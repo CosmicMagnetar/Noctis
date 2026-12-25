@@ -236,6 +236,21 @@ test('a spending cap stops before the next trial', async () => {
   assert.match(benchReport(r), /spending cap was reached/);
 });
 
+test('Ctrl+C stops the run: the cut-off trial is not counted as a failure', async () => {
+  const task = (name: string): BenchTask => ({ name, seed: '', prompt: '', verify: '', kind: 'implement' });
+  const stop = new AbortController();
+  const r = await runBench({
+    tasks: [task('a'), task('b')], configs: two, k: 1, retries: 0, dryRun: false, available: new Set(), signal: stop.signal,
+    runTrial: async (t, c, n) => {
+      if (t.name === 'b') stop.abort();
+      return { task: t.name, config: c.id, trial: n, passed: !stop.signal.aborted, costUsd: 0.5, tokens: 1, ms: 1, runs: 1 };
+    },
+  });
+  assert.deepEqual(r.trials.map((t) => t.task), ['a', 'a']);
+  assert.equal(r.stopped?.person, true);
+  assert.match(benchReport(r), /Stopped early: you stopped it/);
+});
+
 test('an agent that cannot work on this account is left out, and the others are still measured', async () => {
   const task = (name: string): BenchTask => ({ name, seed: '', prompt: '', verify: '', kind: 'implement' });
   const seen: string[] = [];

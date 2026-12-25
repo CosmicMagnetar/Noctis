@@ -110,6 +110,8 @@ export interface Adapter {
   bin: string;
   configDir: string;
   runnable: boolean;
+  /** What Noctis has no way to pass on to this agent. A run that asks for one of these says so. */
+  ignores?: Array<'model' | 'effort' | 'connectors'>;
   run?(opts: RunOptions): Promise<AdapterResult>;
   /** A live session, for agents that support one; the others only have `run`. */
   open?(opts: SessionOptions): Promise<AgentSession>;

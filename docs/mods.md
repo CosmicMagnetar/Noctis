@@ -29,6 +29,18 @@ Hook events: `before-tool`, `after-tool`, `session-start`, `stop`. A hook gets t
 stdin; exit 2 from a `before-tool` hook blocks the tool. `${MOD_ROOT}` is the mod's installed folder.
 `commands` and `skills` may also be listed explicitly. `panel` is for Ellery's own app only.
 
+## Claude Code plugins and mods
+
+`noctis mods add` also takes a plugin made for Claude Code (a folder with `.claude-plugin/plugin.json`), or a
+marketplace repository that holds one plugin. Claude Code gets the folder unchanged: hooks of every kind, subagents,
+MCP servers, and an interface mod (`"modules"` in `hooks/hooks.json`). Codex and OpenCode get what they can run
+(skills, commands, local MCP servers, and command hooks for `PreToolUse`, `PostToolUse`, `SessionStart` and `Stop`);
+`install` and `build` list the rest. Because Claude Code loads the whole folder, such a plugin always asks before
+it is installed. A mod that contains a link is refused, since the pin covers files only.
+
+To use a mod in Noctis's runs only, install it once to approve it, then name it in `~/.kaizen/profiles.json`:
+`{ "claude": { "mods": ["<name>"] } }`.
+
 ## Commands
 
 ```
@@ -47,7 +59,9 @@ install put in.
 
 ## What each harness gets
 
-Checked against Claude Code 2.1.332, Codex CLI 0.169.0 and OpenCode 1.18.11 (November 2026).
+Written for Claude Code 2.1.332, Codex CLI 0.169.0 and OpenCode 1.18.11 (November 2026). Loaded for real on
+2026-12-24 in Claude Code 2.1.357 (skill, command, hooks, interface mod) and OpenCode 2.4.4 (skill, hooks).
+Not tried for real in Codex.
 
 | | Claude Code | Codex | OpenCode |
 |---|---|---|---|
@@ -55,7 +69,7 @@ Checked against Claude Code 2.1.332, Codex CLI 0.169.0 and OpenCode 1.18.11 (Nov
 | Installed to | `~/.claude/skills/<name>/` (loads as `<name>@skills-dir`) | `~/.agents/plugins/<name>/` + entry in `~/.agents/plugins/marketplace.json` | `~/.config/opencode/…` (files listed in the lock) and `mcp` merged into `opencode.json` |
 | Skills | yes | yes | yes |
 | Commands | yes | **no slash commands in plugins**: each becomes a skill (`$name`) | yes |
-| Hooks | yes, `${CLAUDE_PLUGIN_ROOT}` | **not from a plugin**: merged into `~/.codex/hooks.json`; trust them in `/hooks` | yes, through a generated JS plugin (`tool.execute.before/after`, `session.created`, `session.idle`) |
+| Hooks | yes, `${CLAUDE_PLUGIN_ROOT}` | **not from a plugin**: merged into `~/.codex/hooks.json`; trust them in `/hooks` | yes, through a generated JS plugin that works on OpenCode 1 and 2. A matcher such as `Bash` also matches OpenCode's own name for the tool (`shell`) |
 | MCP servers | yes | yes | yes |
 | Panel | no | no | no |
 | Per-run (agent profile `mods`) | `--plugin-dir` | MCP servers only (`-c mcp_servers…`); skills and hooks need install | `OPENCODE_CONFIG_DIR` (several mods merged into one folder) |

@@ -1,12 +1,13 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { kaizenHome } from '../core/ledger.js';
 import { hashDir, scanSkill } from '../skills/store.js';
+import { pluginFolder } from './claude-plugin.js';
 import { loadMod, modRuns, type Mod } from './format.js';
 import { compile, defaultHomes, HARNESSES, place, unplace, type CompileResult, type HarnessHomes, type ModHarness, type Placement } from './compile.js';
 
@@ -57,7 +58,12 @@ export async function addMod(src: string, opts: { force?: boolean } = {}): Promi
     await rm(join(dir, '.git'), { recursive: true, force: true });
   }
   try {
+    dir = await pluginFolder(dir);
     const mod = await loadMod(dir);
+    // The pin covers files, not what a link points at.
+    for (const f of await readdir(dir, { recursive: true })) {
+      if (!f.split(/[\\/]/).includes('.git') && (await lstat(join(dir, f))).isSymbolicLink()) throw new Error(`Not added: ${f} is a link. Noctis pins a mod's files, and a link can point at something else later.`);
+    }
     const findings = await scanSkill(dir);
     if (findings.length && !opts.force) throw new Error(`Not added: the scan found risky content. Read it, then re-run with --force if you trust it.\n- ${findings.join('\n- ')}`);
     const dest = join(modsRoot(), mod.manifest.name);

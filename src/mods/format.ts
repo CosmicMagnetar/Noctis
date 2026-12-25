@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, normalize, isAbsolute } from 'node:path';
 import { lintSkill } from '../skills/store.js';
+import { CLAUDE_MANIFEST, loadClaudePlugin } from './claude-plugin.js';
 
 /**
  * A Noctis mod: written once, compiled into each harness's own plugin layout.
@@ -59,6 +60,8 @@ export interface ModManifest {
   hooks?: ModHook[];
   mcp?: Record<string, ModMcp>;
   panel?: ModPanel;
+  /** Set for a Claude Code plugin: everything it runs in Claude Code, which is more than `hooks` and `mcp` hold. Never read from a file. */
+  runs?: string[];
 }
 
 export interface Mod {
@@ -67,6 +70,8 @@ export interface Mod {
   /** Resolved skill folders (relative to dir). */
   skills: string[];
   commands: ModCommand[];
+  /** A plugin written for Claude Code: Claude gets the folder unchanged, and `gaps` is what the others cannot take. */
+  claude?: { gaps: string[] };
 }
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -74,7 +79,10 @@ const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** Read and check a mod. Throws one error listing every problem. */
 export async function loadMod(dir: string): Promise<Mod> {
   const file = join(dir, MANIFEST);
-  if (!existsSync(file)) throw new Error(`${dir} has no ${MANIFEST}`);
+  if (!existsSync(file)) {
+    if (existsSync(join(dir, CLAUDE_MANIFEST))) return loadClaudePlugin(dir);
+    throw new Error(`${dir} has no ${MANIFEST} and is not a Claude Code plugin (${CLAUDE_MANIFEST})`);
+  }
   let m: ModManifest;
   try {
     m = JSON.parse(await readFile(file, 'utf8')) as ModManifest;
@@ -83,6 +91,7 @@ export async function loadMod(dir: string): Promise<Mod> {
   }
   const problems: string[] = [];
   if (!m || typeof m !== 'object') throw new Error(`${MANIFEST} must be an object`);
+  delete m.runs;
   if (typeof m.name !== 'string' || !NAME.test(m.name) || m.name.length > 64) problems.push('name must be lowercase words joined by hyphens, at most 64 characters');
   if (typeof m.version !== 'string' || !/^\d+\.\d+\.\d+([-+][\w.-]+)?$/.test(m.version)) problems.push('version must be semver, e.g. 0.1.0');
   if (typeof m.description !== 'string' || !m.description.trim()) problems.push('description is required');
@@ -146,6 +155,7 @@ export async function loadMod(dir: string): Promise<Mod> {
 
 /** Everything the mod would run on someone's machine, one line each, for the install question. */
 export function modRuns(m: ModManifest): string[] {
+  if (m.runs) return m.runs;
   return [
     ...(m.hooks ?? []).map((h) => `${h.event}${h.matcher ? ` (${h.matcher})` : ''} hook: ${h.command}`),
     ...Object.entries(m.mcp ?? {}).map(([n, s]) => `MCP server "${n}": ${[s.command, ...(s.args ?? [])].join(' ')}${s.env && Object.keys(s.env).length ? ` (env: ${Object.keys(s.env).join(', ')})` : ''}`),

@@ -46,6 +46,7 @@ export function cliAdapter(spec: CliSpec): Adapter {
     bin: spec.command,
     configDir: '',
     runnable: true,
+    ignores: ['effort', 'connectors'],
     async run(opts: RunOptions): Promise<AdapterResult> {
       const prompt = `${briefFor({ ...opts, tools: undefined }, false)}\n\nTask: ${opts.prompt}`;
       const out: string[] = [];
@@ -73,6 +74,7 @@ export function apiAdapter(spec: ApiSpec): Adapter {
     bin: '',
     configDir: '',
     runnable: true,
+    ignores: ['effort', 'connectors'],
     async run(opts: RunOptions): Promise<AdapterResult> {
       const key = spec.apiKeyEnv ? process.env[spec.apiKeyEnv] : undefined;
       if (spec.apiKeyEnv && !key) {

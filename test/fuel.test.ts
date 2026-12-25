@@ -438,9 +438,27 @@ test('when Kai gives up, the failed part keeps its branch: the report names it, 
     assert.deepEqual(branches(), [again.subtasks[0]!.branch], 'the old copy is gone once the new run has it');
 
     const other = await orchestrate({ ...base, config: failing, subtasks });
-    assert.equal(branches().length, 2);
+    assert.equal(branches().length, 2, JSON.stringify(other.subtasks[0]));
     await decidePlan(r, other.id, false);
     assert.deepEqual(branches(), [again.subtasks[0]!.branch], 'an explicit drop still deletes it');
+  });
+});
+
+test('when an agent crashes after writing files and Kai gives up, the part keeps its branch', async () => {
+  const r = repo();
+  const gaveUp = { id: 'kai', label: 'kai', ask: async () => JSON.stringify({ action: 'give_up', note: 'This needs you.' }) };
+  await withAgents([], async () => {
+    const plan = await orchestrate({
+      repo: r, request: 'one part', text: 'One part.', memory: '', available: new Set(['claude'] as const), brain: gaveUp,
+      config: { ...DEFAULT_CONFIG, manager: { retries: 1, reviewCode: false } },
+      subtasks: [{ id: 'a', title: 'Write a', kind: 'implement', harness: 'claude', prompt: 'CRASH WRITE a.txt' }],
+    });
+    const a = plan.subtasks[0]!;
+    assert.equal(a.status, 'error');
+    assert.ok(a.branch, 'the part still names its branch');
+    assert.equal(a.diff?.files, 1);
+    assert.match(execFileSync('git', ['show', '--stat', a.branch], { cwd: r, encoding: 'utf8' }), /a\.txt/, 'the work is on it');
+    assert.ok(planReport(plan).includes(a.branch), 'the report says where the work is');
   });
 });
 

@@ -473,8 +473,11 @@ async function main(argv: string[]): Promise<number> {
         if (!Number.isInteger(n) || n < 0) throw new Error(`--${name} needs a whole number.`);
         return n;
       };
+      // Without this, Ctrl+C ends Noctis and leaves the agent running on the person's plan.
+      const stop = new AbortController();
+      for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(sig, () => stop.abort());
       const file = await benchCommand({
-        dryRun: values['dry-run'], yes: values.yes, k: num(values.k, 'k'), retries: num(values.retries, 'retries'),
+        signal: stop.signal, dryRun: values['dry-run'], yes: values.yes, k: num(values.k, 'k'), retries: num(values.retries, 'retries'),
         tasks: values.tasks?.split(',').map((t) => t.trim()).filter(Boolean),
         agents: values.agents?.split(',').map((t) => t.trim()).filter(Boolean),
         suite: values.suite as 'tasks' | 'builds' | 'core' | 'hard' | undefined,

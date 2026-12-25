@@ -110,7 +110,7 @@ export interface BenchResult {
   configs: BenchConfig[];
   trials: Trial[];
   /** The run stopped early: a usage limit ran out, or --max-usd was reached. The trials after it never ran. */
-  stopped?: { reason: string; resetsAt?: number; budget?: true };
+  stopped?: { reason: string; resetsAt?: number; budget?: true; person?: true };
   /** Labelled rows the learner had per task kind, and its threshold. */
   learner: { rows: Record<string, number>; minRows: number } | null;
 }
@@ -379,6 +379,8 @@ export async function runBench(o: BenchOptions): Promise<BenchResult> {
           break run;
         }
         const done = await (o.runTrial ?? oneTrial)(task, cfg, t, o);
+        // Cut off halfway, it measured nothing: --resume runs it again.
+        if (o.signal?.aborted) break run;
         trials.push(done);
         o.onTrial?.(done, trials.length, total);
         if (done.unusable) unusable.add(cfg.id);
@@ -390,6 +392,7 @@ export async function runBench(o: BenchOptions): Promise<BenchResult> {
       }
     }
   }
+  if (o.signal?.aborted) stopped = { reason: 'stopped by you', person: true };
   return result();
 }
 
@@ -529,6 +532,7 @@ export function benchReport(r: BenchResult): string {
   if (r.dryRun) L.push('> **Dry run.** Stand-in agents from `test/fixtures/bin` did the work. These numbers test the bench itself, not any real agent.', '');
   L.push(`${r.tasks.length} tasks × ${r.k} reruns × ${r.configs.length} configurations = ${r.trials.length} trials, ${s.reduce((n, c) => n + c.runs, 0)} agent runs. Manager retries per part: ${r.retries}.`, '');
   if (r.stopped?.budget) L.push(`> **Stopped early: the spending cap was reached** (${r.stopped.reason}). The trials after it never ran.`, '');
+  else if (r.stopped?.person) L.push('> **Stopped early: you stopped it.** The trials after it never ran.', '');
   else if (r.stopped) L.push(`> **Stopped early: a usage limit ran out** (${r.stopped.reason}).${r.stopped.resetsAt ? ` It resets ${new Date(r.stopped.resetsAt).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : ''} Trials that hit the limit are left out of the pass rates below; the rest never ran. Rerun after the reset, or with fewer models.`, '');
   for (const t of r.trials.filter((x) => x.unusable)) L.push(`> **Left out: ${r.configs.find((c) => c.id === t.config)?.label ?? t.config}** (${t.note}). Fix that and use --resume to measure it.`, '');
   const limited = r.trials.filter((t) => t.limited && !t.unusable).length;
@@ -661,6 +665,8 @@ export interface BenchCommand {
    */
   open?: { coder: string; manager: string };
   yes?: boolean;
+  /** Stops the agent at work and the run; finished trials are kept. */
+  signal?: AbortSignal;
   outDir?: string;
   log?: (line: string) => void;
   /** Asks the person; defaults to a terminal prompt, and to "no" without a terminal. */
@@ -756,6 +762,7 @@ export async function benchCommand(c: BenchCommand = {}): Promise<string | undef
       about: { version, suite, clean: true, ...(c.open ? { open: c.open } : {}) },
       earlier: { startedAt, trials: old?.trials ?? [] },
       ...(c.maxUsd !== undefined ? { maxUsd: c.maxUsd } : {}),
+      ...(c.signal ? { signal: c.signal } : {}),
       save: (r) => saveReport(r, dir),
       keepEvidence: async (t, text) => {
         const folder = `${reportBase({ startedAt, dryRun: Boolean(c.dryRun) }, dir)}-failures`;
@@ -772,6 +779,7 @@ export async function benchCommand(c: BenchCommand = {}): Promise<string | undef
   const result = c.dryRun ? await withStandIns(go) : await withoutOwnSetup(go);
   if (!result) return undefined;
   if (result.stopped?.budget) log(`Stopped early: the spending cap was reached (${result.stopped.reason}).`);
+  else if (result.stopped?.person) log('Stopped. Finished trials are saved.');
   else if (result.stopped) log(`Stopped early: a usage limit ran out (${result.stopped.reason}).${result.stopped.resetsAt ? ` Resets ${new Date(result.stopped.resetsAt).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : ''}`);
   const file = await saveReport(result, c.outDir);
   for (const t of result.trials.filter((x) => x.unusable)) log(`Left out: ${result.configs.find((x) => x.id === t.config)?.label ?? t.config} (${t.note}).`);
