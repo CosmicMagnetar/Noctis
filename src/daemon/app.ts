@@ -14,6 +14,7 @@ import { DEFAULT_OFFICE, loadOffice, OFFICE_CHOICES, saveOffice } from '../core/
 import { KAI_MASCOT, loadMascot, MASCOT_PARTS, saveMascot } from '../core/mascot.js';
 import { nativeDef, saveAgent } from '../agents/registry.js';
 import { setKey } from '../core/keys.js';
+import { AgentSetup, isSetupAgent } from '../core/agent-setup.js';
 import { TIERS, type TierModels } from '../core/tiers.js';
 import { authorise } from './devices.js';
 import { poolRoutes } from './pool.js';
@@ -134,7 +135,7 @@ async function gzipped(path: string): Promise<Buffer> {
   return body;
 }
 
-export function createApp(repo: string, token: string, perProject: (repo: string) => Handler): Handler {
+export function createApp(repo: string, token: string, perProject: (repo: string) => Handler, agentSetup = new AgentSetup()): Handler {
   const voiceCalls = enabled('voice');
   const handlers = new Map<string, Handler>([[projectId(repo), perProject(repo)]]);
   return async (req, res) => {
@@ -177,7 +178,7 @@ export function createApp(repo: string, token: string, perProject: (repo: string
       if (who && (await connectRoutes(req, res, url, who))) return;
       // A phone is a remote: it talks, approves and answers. Linking machines, adding folders and
       // the node protocol stay with the computer's own token.
-      if (who?.kind === 'device' && (url.pathname.startsWith('/api/node/') || url.pathname.startsWith('/api/pool') || ((url.pathname.startsWith('/api/nodes') || url.pathname === '/api/projects' || url.pathname === '/api/setup' || url.pathname === '/api/native' || url.pathname === '/api/profiles' || url.pathname === '/api/voice/engines') && req.method !== 'GET'))) {
+      if (who?.kind === 'device' && (url.pathname.startsWith('/api/node/') || url.pathname === '/api/agent-setup' || url.pathname.startsWith('/api/pool') || ((url.pathname.startsWith('/api/nodes') || url.pathname === '/api/projects' || url.pathname === '/api/setup' || url.pathname === '/api/native' || url.pathname === '/api/profiles' || url.pathname === '/api/voice/engines') && req.method !== 'GET'))) {
         return json(res, 403, { error: 'Do this on your computer.' });
       }
 
@@ -235,6 +236,16 @@ export function createApp(repo: string, token: string, perProject: (repo: string
           return json(res, 200, { ...(await nativeState()), kept });
         }
         return json(res, 200, await nativeState());
+      }
+      if (url.pathname === '/api/agent-setup') {
+        // Install Claude or Codex, or sign in to it, when the person presses the button.
+        if (req.method === 'POST') {
+          const b = await body(req);
+          if (!isSetupAgent(b.agent) || !['install', 'sign-in', 'stop'].includes(b.action)) return json(res, 400, { error: 'Choose Claude or Codex, and what to do.' });
+          if (b.action === 'stop') agentSetup.stop(b.agent);
+          else agentSetup.start(b.agent, b.action);
+        }
+        return json(res, 200, { claude: agentSetup.state('claude'), codex: agentSetup.state('codex') });
       }
       if (url.pathname === '/api/setup') {
         if (req.method === 'POST') {

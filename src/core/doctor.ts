@@ -227,6 +227,11 @@ async function findBin(bin: string): Promise<string | undefined> {
   return undefined;
 }
 
+/** After a sign-in or an install, ask again. */
+export function forgetSignIn(id: string): void {
+  signInCache.delete(id);
+}
+
 /** Config folders of agents, by display name. Present folder + no CLI = "also set up". */
 export const CONFIG_DIRS: Array<[string, string]> = [
   ['Cursor', '.cursor'], ['Windsurf', '.windsurf'], ['Cline', '.cline'], ['Junie', '.junie'], ['Qoder', '.qoder'],
